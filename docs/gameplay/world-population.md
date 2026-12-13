@@ -19,12 +19,12 @@ The placement rules live in `biomes.ts`, for each biome and zone item:
 - **`placement.displacementRatio`**: random shift inside the cell. A shift that would leave the chunk is mirrored back.
 - **`placement.sizeRatio`**: random size variation. A few models are drawn 3 times bigger (`worldConfig.hugeSizeChance`).
 - **`placement.maxVerticalDisplacement`**: random sinking into the ground, as a ratio of the item height.
-- **`isGroundCover`** (grass): a small decoration. It never blocks space, is allowed near the player spawn, and is left out of chunks holding a zone.
-- **`chunkPlacement`** (zone items): one item at a fixed offset from the chunk center, such as the town ground, plaza and statue.
+- **`isGroundCover`** (grass): a small decoration. It never blocks space, and is left out of chunks holding a town.
+- **`chunkPlacement`** (zone items): one item at a fixed offset from the chunk center, such as the town ground, plaza and statue. It can also fix the rotation and the variant, as every hub item does.
 
 Items are placed in the order of the biome and zone lists, zone items first. A model is dropped when:
 
-- it is in the player spawn clearance;
+- it is a biome item inside the hub town circle (see `world-shape.md`);
 - it is outside the world;
 - its footprint sticks out of its chunk;
 - its footprint overlaps a solid item placed before it.

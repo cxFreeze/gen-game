@@ -19,7 +19,6 @@ export class WorldLayout extends WorldPlacement {
     readonly biome = BiomeType.forest;
     readonly ground = Biomes.biomes[BiomeType.forest].ground;
     private readonly zones = new Map<string, ZoneType>();
-    private readonly spawn: { playerInitX: number; playerInitY: number };
 
     constructor(spawn: { playerInitX: number; playerInitY: number }) {
         super({
@@ -27,15 +26,17 @@ export class WorldLayout extends WorldPlacement {
             y: spawn.playerInitY,
             minDistance: worldConfig.spawnMinDistanceFromPlayerSpawn,
         });
-        this.spawn = { ...spawn };
         for (let index = 0; index < worldConfig.zoneCount[ZoneType.town]; index++) {
             this.zones.set(this.getZoneRandomChunk(ZoneType.town, index), ZoneType.town);
         }
+        this.zones.set(this.getChunk(worldConfig.hub.x, worldConfig.hub.y), ZoneType.hub);
     }
 
     getItemsForChunk(x: number, y: number): ItemLoadRequest[] {
         const zone = this.zones.get(this.getChunk(x, y));
-        const biomeItems: ItemLoadRequest[] = Biomes.biomes[BiomeType.forest].items.map(item => ({ kind: 'biome', item, isInZone: !!zone }));
+        // The hub clears only its own circle, so the rest of its chunk keeps its ground cover.
+        const isInZone = !!zone && zone !== ZoneType.hub;
+        const biomeItems: ItemLoadRequest[] = Biomes.biomes[BiomeType.forest].items.map(item => ({ kind: 'biome', item, isInZone }));
         const zoneItems: ItemLoadRequest[] = zone ? Biomes.zones[zone].items.map(item => ({ kind: 'zone', item, zone })) : [];
         return [...zoneItems, ...biomeItems];
     }
@@ -61,8 +62,9 @@ export class WorldLayout extends WorldPlacement {
         return isInWorldBounds(x, y, worldConfig.safeDrawWorldSize);
     }
 
-    isInSpawnClearance(x: number, y: number) {
-        return Math.abs(x - this.spawn.playerInitX) < worldConfig.spawnNoDrawZone
-            && Math.abs(y - this.spawn.playerInitY) < worldConfig.spawnNoDrawZone;
+    /** Inside the hub town, where no biome item grows. */
+    isInHub(x: number, y: number) {
+        const { hub } = worldConfig;
+        return (x - hub.x) ** 2 + (y - hub.y) ** 2 < hub.radius ** 2;
     }
 }

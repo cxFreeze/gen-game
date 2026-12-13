@@ -1,7 +1,7 @@
 import type { Biome3DAssetType, BiomeAssetType, EnemyAsset, ZoneAssetType } from './asset-types.interface';
 
 export enum BiomeType { forest = 1 }
-export enum ZoneType { town = 1 }
+export enum ZoneType { town = 1, hub = 2 }
 
 export interface Biome {
     ground: Biome3DAssetType;
@@ -46,8 +46,18 @@ export type ZoneItem = {
     placement: PlacementRules;
 } | {
     asset: ZoneAssetType;
-    chunkPlacement: { x: number, y: number, z: number };
+    chunkPlacement: FixedPlacement;
 };
+
+export interface FixedPlacement {
+    x: number;
+    y: number;
+    z: number;
+    /** Rotation around the vertical axis, in radians; 0 by default. */
+    rotation?: number;
+    /** Visual variant, in catalog order; picked at random by default. */
+    variant?: number;
+}
 
 export interface EnemySpawn {
     enemy: EnemyAsset;

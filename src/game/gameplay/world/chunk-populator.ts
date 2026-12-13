@@ -38,7 +38,7 @@ export class ChunkPopulator {
                 const { item, zone } = request;
                 const asset: WorldAssetRef = { kind: 'zone', zone, asset: item.asset };
                 if ('chunkPlacement' in item) {
-                    const variant = this.pickVariant(asset, `${item.asset}${chunkX}${chunkY}${zone}${chunkX}${chunkY}`);
+                    const variant = item.chunkPlacement.variant ?? this.pickVariant(asset, `${item.asset}${chunkX}${chunkY}${zone}${chunkX}${chunkY}`);
                     this.placeFixedItem(item, asset, variant, chunkX, chunkY, items, solids);
                 }
                 else {
@@ -55,7 +55,8 @@ export class ChunkPopulator {
     }
 
     private placeFixedItem(item: FixedItem, asset: WorldAssetRef, variant: number, chunkX: number, chunkY: number, items: WorldItemPlacement[], solids: Footprint[]) {
-        const placement = { asset, variant, x: chunkX + item.chunkPlacement.x, y: chunkY + item.chunkPlacement.y, z: item.chunkPlacement.z, rotation: 0, sizeRatio: 1 };
+        const { x, y, z, rotation = 0 } = item.chunkPlacement;
+        const placement = { asset, variant, x: chunkX + x, y: chunkY + y, z, rotation, sizeRatio: 1 };
         const shape = this.shapes.getShape(asset, variant);
         if (shape.isSolid) {
             solids.push(this.getFootprint(shape, placement));
@@ -74,7 +75,7 @@ export class ChunkPopulator {
                 const cellX = chunkX + xIndex;
                 const cellY = chunkY + yIndex;
                 const variant = this.pickVariant(asset, getVariantSeed(cellX, cellY));
-                if (!isGroundCover && this.layout.isInSpawnClearance(cellX, cellY)) {
+                if (this.layout.isInHub(cellX, cellY)) {
                     continue;
                 }
                 const placementAsset = this.getPlacementAsset(`${item.asset}${variant}`, rules);

@@ -196,6 +196,7 @@ export class AssetManager {
             },
             zoneAssets: {
                 [ZoneType.town]: { ground: [], plazaGround: [], house: [], center: [], tower: [] },
+                [ZoneType.hub]: { ground: [], plazaGround: [], house: [], center: [], tower: [] },
             },
             projectile: this.createProjectile(scene),
             flareTexture: new Texture(`${texturesPath}/flare.png`, scene),
@@ -245,6 +246,10 @@ export class AssetManager {
 
         const plazaGround = this.createDiscGround(scene, 'plazaGround', 60, 48, 'town/plaza_ground_texture.jpg', { uvScale: 3 }, 'item');
         library.zoneAssets[ZoneType.town].plazaGround.push(plazaGround);
+
+        // The hub reuses the town models on a smaller ground.
+        const hubGround = this.createDiscGround(scene, 'hubGround', worldConfig.hub.radius, 96, 'town/ground_texture.jpg', { uvScale: 7, zOffset: 10 }, 'ground');
+        library.zoneAssets[ZoneType.hub] = { ...library.zoneAssets[ZoneType.town], ground: [hubGround] };
     }
 
     private static createDiscGround(scene: Scene, name: string, radius: number, tessellation: number, texture: string, textureOptions: { uvScale?: number; zOffset?: number }, type: 'ground' | 'item'): GG3DAsset {
