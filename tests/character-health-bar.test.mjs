@@ -8,6 +8,7 @@ import '@babylonjs/core/Materials/standardMaterial.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { loadTypeScript } from './load-typescript.mjs';
 
 function createView(t, isRightHanded = true) {
@@ -45,8 +46,41 @@ function createView(t, isRightHanded = true) {
         }
         scene.onAfterRenderObservable.notifyObservers(scene);
     };
-    const getPart = part => scene.getMeshByName(`enemy-health-bar-${part}`);
-    return { engine, scene, camera, source, mesh, sibling, view, step, getPart };
+    const getBar = () => scene.getMeshByName('enemy-health-bar');
+    return { engine, scene, camera, source, mesh, sibling, view, step, getBar };
+}
+
+const innerWidth = 68;
+const healthColor = [0.8, 0.35, 0.35];
+const damageColor = [0.7, 0.8, 0.8];
+
+/** Splits the bar into its colored rectangles, in bar-local pixels. */
+function getRects(bar) {
+    const positions = bar.getVerticesData(VertexBuffer.PositionKind);
+    const colors = bar.getVerticesData(VertexBuffer.ColorKind);
+    const rects = [];
+    for (let vertex = 0; vertex < positions.length / 3; vertex += 4) {
+        const xs = [0, 1, 2, 3].map(corner => positions[(vertex + corner) * 3]);
+        const ys = [0, 1, 2, 3].map(corner => positions[(vertex + corner) * 3 + 1]);
+        const color = [0, 1, 2].map(channel => colors[vertex * 4 + channel]);
+        rects.push({ left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys), color });
+    }
+    return rects;
+}
+
+function hasColor(rect, color) {
+    return rect.color.every((channel, index) => Math.abs(channel - color[index]) < 1e-6);
+}
+
+/** Visible health and damage-trail ratios, measured from the colored areas. */
+function getFill(bar) {
+    const rects = getRects(bar);
+    const left = Math.min(...rects.map(rect => rect.left)) + 1;
+    const width = color => rects.filter(rect => hasColor(rect, color)).reduce((sum, rect) => sum + rect.right - rect.left, 0);
+    const health = width(healthColor) / innerWidth;
+    const trailRects = rects.filter(rect => hasColor(rect, damageColor) && rect.right > rect.left);
+    const damage = trailRects.length ? (Math.max(...trailRects.map(rect => rect.right)) - left) / innerWidth : health;
+    return { health: Math.round(health * 1e5) / 1e5, damage: Math.round(damage * 1e5) / 1e5 };
 }
 
 function getProjectedWidth(mesh, camera, engine) {
@@ -64,26 +98,24 @@ function getProjectedWidth(mesh, camera, engine) {
 }
 
 test('floating health bar follows model bounds and keeps its screen size across camera changes', t => {
-    const { engine, camera, source, mesh, sibling, view, step, getPart } = createView(t);
+    const { engine, camera, source, mesh, sibling, view, step, getBar } = createView(t);
     const accessory = MeshBuilder.CreateBox('accessory', { size: 2 }, mesh.getScene());
     accessory.parent = mesh;
     accessory.position.y = 5;
-    assert.equal(getPart('background'), null, 'Undamaged enemies must not have a bar');
+    assert.equal(getBar(), null, 'Undamaged enemies must not have a bar');
     view.showDamage(100, 60, 100);
-    const background = getPart('background');
+    const background = getBar();
     const bounds = mesh.getHierarchyBoundingVectors();
     assert.ok(background.position.y > bounds.max.y, 'The bar must sit above every visible part of the model');
     assert.ok(Math.abs(getProjectedWidth(background, camera, engine) - 70) < 0.001);
     assert.equal(background.parent, null, 'Character scaling and rotation must not deform the bar');
-    for (const part of [background, getPart('health'), getPart('damage')]) {
-        assert.equal(part.isPickable, false);
-        assert.equal(part.checkCollisions, false);
-        assert.equal(part.material.disableLighting, true);
-    }
+    assert.equal(background.isPickable, false);
+    assert.equal(background.checkCollisions, false);
+    assert.equal(background.material.disableLighting, true);
     assert.equal(mesh.sourceMesh, source);
     assert.equal(sibling.sourceMesh, source);
     assert.equal(mesh.material, sibling.material, 'Health bars must not alter shared character materials');
-    assert.equal(mesh.getScene().getMeshByName('other-enemy-health-bar-background'), null);
+    assert.equal(mesh.getScene().getMeshByName('other-enemy-health-bar'), null);
 
     const oldPosition = background.position.clone();
     mesh.position.x += 10;
@@ -102,94 +134,84 @@ test('floating health bar follows model bounds and keeps its screen size across 
     assert.ok(Math.abs(getProjectedWidth(background, camera, engine) - 70) < 0.001);
 });
 
-test('bar layers keep distinct depths while enemies and the camera move', t => {
-    for (const isRightHanded of [true, false]) {
-        const { scene, mesh, camera, view, step, getPart } = createView(t, isRightHanded);
-        view.showDamage(100, 60, 100);
-        step(0.5);
-        for (let frame = 0; frame < 120; frame++) {
-            mesh.position.set(5000 + frame * 0.3, 9, 5000 + Math.sin(frame * 0.1) * 20);
-            camera.position.set(5000 + frame * 0.15, 250, 4830);
-            camera.setTarget(new Vector3(5000 + frame * 0.15, 0, 5000));
-            scene.incrementRenderId();
-            step(0);
-            const viewMatrix = camera.getViewMatrix();
-            const getDepth = part => {
-                const mesh = getPart(part);
-                mesh.computeWorldMatrix(true);
-                return Math.abs(Vector3.TransformCoordinates(mesh.getAbsolutePosition(), viewMatrix).z);
-            };
-            const backgroundDepth = getDepth('background');
-            const damageDepth = getDepth('damage');
-            const healthDepth = getDepth('health');
-            assert.ok(backgroundDepth - damageDepth > 0.01, 'The damage trail must be physically closer than the background');
-            assert.ok(damageDepth - healthDepth > 0.01, 'Health must be physically closer than the damage trail');
+test('bar parts never overlap, so they cannot z-fight, whatever the health values', t => {
+    const { scene, view, step, getBar } = createView(t);
+    view.showDamage(100, 60, 100);
+    const sceneMeshCount = scene.meshes.length;
+    for (const [seconds, nextHit] of [[0, null], [0.05, null], [0.1, [60, 20]], [0.05, null], [0.2, [20, 0]], [0.1, null], [0.5, null]]) {
+        if (nextHit) {
+            view.showDamage(nextHit[0], nextHit[1], 100);
+        }
+        step(seconds);
+        assert.equal(scene.meshes.length, sceneMeshCount, 'The bar must stay a single mesh');
+        const rects = getRects(getBar());
+        for (const [index, rect] of rects.entries()) {
+            assert.ok(rect.right >= rect.left && rect.top >= rect.bottom);
+            for (const other of rects.slice(index + 1)) {
+                const overlapWidth = Math.min(rect.right, other.right) - Math.max(rect.left, other.left);
+                const overlapHeight = Math.min(rect.top, other.top) - Math.max(rect.bottom, other.bottom);
+                assert.ok(overlapWidth <= 1e-6 || overlapHeight <= 1e-6, 'Two parts of the bar must not cover the same pixels');
+            }
         }
     }
+    assert.deepEqual(getFill(getBar()), { health: 0, damage: 0 });
 });
 
 test('health decreases smoothly while a delayed trail shows the previous value, then expires after ten seconds', t => {
-    const { scene, view, step, getPart } = createView(t);
+    const { scene, view, step, getBar } = createView(t);
     const meshCount = scene.meshes.length;
     const materialCount = scene.materials.length;
     view.showDamage(100, 60, 100);
-    const health = getPart('health');
-    const damage = getPart('damage');
-    const healthMaterial = health.material;
-    assert.equal(health.scaling.x, 1);
-    assert.equal(damage.scaling.x, 1);
+    const bar = getBar();
+    const material = bar.material;
+    assert.deepEqual(getFill(bar), { health: 1, damage: 1 });
     step(0.08);
-    assert.ok(health.scaling.x > 0.6 && health.scaling.x < 1);
-    assert.equal(damage.scaling.x, 1, 'Previous health must remain readable before the trail starts shrinking');
-    const previousDamageRatio = damage.scaling.x;
+    assert.ok(getFill(bar).health > 0.6 && getFill(bar).health < 1);
+    assert.equal(getFill(bar).damage, 1, 'Previous health must remain readable before the trail starts shrinking');
     step(0.12);
-    assert.equal(health.scaling.x, 0.6);
-    assert.ok(damage.scaling.x > health.scaling.x && damage.scaling.x < previousDamageRatio);
-    // Both fills shrink from the right, preserving the same left edge.
-    const halfFillWidth = health.getBoundingInfo().boundingBox.extendSize.x;
-    assert.ok(Math.abs(health.position.x - health.scaling.x * halfFillWidth + halfFillWidth) < 1e-8);
-    assert.ok(Math.abs(damage.position.x - damage.scaling.x * halfFillWidth + halfFillWidth) < 1e-8);
+    assert.equal(getFill(bar).health, 0.6);
+    assert.ok(getFill(bar).damage > 0.6 && getFill(bar).damage < 1);
     step(0.28);
-    assert.equal(damage.scaling.x, 0.6);
+    assert.equal(getFill(bar).damage, 0.6);
     step(9.519);
-    assert.ok(getPart('background'));
+    assert.ok(getBar());
     step(0.002);
-    assert.equal(getPart('background'), null);
+    assert.equal(getBar(), null);
     assert.equal(scene.meshes.length, meshCount);
-    assert.equal(scene.materials.length, materialCount + 3, 'Shared materials remain available until scene disposal');
+    assert.equal(scene.materials.length, materialCount + 1, 'The shared material remains available until scene disposal');
     assert.equal(scene.onBeforeRenderObservable.hasObservers(), false);
     view.showDamage(60, 50, 100);
-    assert.equal(getPart('health').scaling.x, 0.6, 'A later hit starts from current health, not full health');
-    assert.equal(getPart('health').material, healthMaterial, 'A recreated bar must reuse the shared material');
-    assert.equal(scene.materials.length, materialCount + 3);
+    assert.equal(getFill(getBar()).health, 0.6, 'A later hit starts from current health, not full health');
+    assert.equal(getBar().material, material, 'A recreated bar must reuse the shared material');
+    assert.equal(scene.materials.length, materialCount + 1);
 });
 
 test('successive hits reuse the bar, continue its animation and restart its visibility using render time', t => {
-    const { scene, view, step, getPart } = createView(t);
+    const { scene, view, step, getBar } = createView(t);
     view.showDamage(100, 60, 100);
-    const background = getPart('background');
+    const background = getBar();
     step(0.25);
-    const damageRatio = getPart('damage').scaling.x;
+    const damageRatio = getFill(background).damage;
     const observerCount = scene.onBeforeRenderObservable.observers.length;
     view.showDamage(60, 40, 100);
-    assert.equal(getPart('background'), background);
-    assert.equal(getPart('health').scaling.x, 0.6);
-    assert.equal(getPart('damage').scaling.x, damageRatio, 'Another hit must not jump the trail back to full health');
-    assert.equal(scene.onBeforeRenderObservable.observers.length, observerCount + 1, 'Only the new damage halo adds an observer; the bar reuses its own');
+    assert.equal(getBar(), background);
+    assert.equal(getFill(background).health, 0.6);
+    assert.equal(getFill(background).damage, damageRatio, 'Another hit must not jump the trail back to full health');
+    assert.equal(scene.onBeforeRenderObservable.observers.length, observerCount, 'Another hit must reuse the existing per-frame updates');
     for (let frame = 0; frame < 120; frame++) {
         step(0);
     }
-    assert.equal(getPart('damage').scaling.x, damageRatio, 'Without render time, pauses must not advance the animation');
+    assert.equal(getFill(background).damage, damageRatio, 'Without render time, pauses must not advance the animation');
     step(9.8);
-    assert.equal(getPart('background'), background, 'Visibility must restart from the most recent hit');
-    assert.equal(getPart('health').scaling.x, 0.4);
+    assert.equal(getBar(), background, 'Visibility must restart from the most recent hit');
+    assert.equal(getFill(background).health, 0.4);
     step(0.201);
-    assert.equal(getPart('background'), null);
+    assert.equal(getBar(), null);
 });
 
 test('character death and disposal release health bar meshes and observers while preserving shared materials', t => {
     for (const shouldDie of [false, true]) {
-        const { scene, view, mesh, step, getPart } = createView(t);
+        const { scene, view, mesh, step, getBar } = createView(t);
         const materialCount = scene.materials.length;
         view.showDamage(100, 75, 100);
         if (shouldDie) {
@@ -199,20 +221,20 @@ test('character death and disposal release health bar meshes and observers while
             view.dispose();
             view.dispose();
         }
-        assert.equal(getPart('background'), null);
-        assert.equal(getPart('health'), null);
-        assert.equal(getPart('damage'), null);
-        assert.equal(scene.materials.length, materialCount + 3);
-        assert.equal(scene.onBeforeRenderObservable.hasObservers(), shouldDie, 'Death preserves the final damage halo until it fades');
+        assert.equal(getBar(), null);
+        assert.equal(scene.materials.length, materialCount + 1);
+        if (!shouldDie) {
+            assert.equal(scene.onBeforeRenderObservable.hasObservers(), false, 'Disposal must release every per-frame update');
+        }
         view.showDamage(75, 50, 100);
         step(0.1);
-        assert.equal(getPart('background'), null, 'Dead or disposed characters must not recreate a bar');
+        assert.equal(getBar(), null, 'Dead or disposed characters must not recreate a bar');
         assert.equal(mesh.isDisposed(), !shouldDie);
     }
 });
 
 test('bars share materials within a scene and release them only with their owning scene', t => {
-    const { scene, sibling, view, getPart } = createView(t);
+    const { scene, sibling, view, getBar } = createView(t);
     const otherView = new view.constructor(sibling, { removeCharacter() {} });
     const otherScene = new Scene(scene.getEngine());
     const otherMesh = MeshBuilder.CreateBox('other-scene-enemy', {}, otherScene);
@@ -227,15 +249,13 @@ test('bars share materials within a scene and release them only with their ownin
     otherView.showDamage(100, 80, 100);
     otherSceneView.showDamage(100, 90, 100);
     let disposedMaterialCount = 0;
-    for (const part of ['background', 'damage', 'health']) {
-        const material = getPart(part).material;
-        const otherBar = scene.getMeshByName(`other-enemy-health-bar-${part}`);
-        const otherSceneBar = otherScene.getMeshByName(`other-scene-enemy-health-bar-${part}`);
-        assert.equal(otherBar.material, material);
-        assert.notEqual(otherSceneBar.material, material, 'Different scenes must own distinct materials');
-        assert.equal(otherSceneBar.material.getScene(), otherScene);
-        material.onDisposeObservable.add(() => disposedMaterialCount++);
-    }
+    const material = getBar().material;
+    const otherBar = scene.getMeshByName('other-enemy-health-bar');
+    const otherSceneBar = otherScene.getMeshByName('other-scene-enemy-health-bar');
+    assert.equal(otherBar.material, material);
+    assert.notEqual(otherSceneBar.material, material, 'Different scenes must own distinct materials');
+    assert.equal(otherSceneBar.material.getScene(), otherScene);
+    material.onDisposeObservable.add(() => disposedMaterialCount++);
     assert.equal(scene.materials.length, materialCount);
     view.dispose();
     assert.equal(disposedMaterialCount, 0, 'Disposing one bar must preserve the materials used by another');
@@ -244,5 +264,5 @@ test('bars share materials within a scene and release them only with their ownin
     otherScene.dispose();
     assert.equal(disposedMaterialCount, 0, 'Disposing another scene must not affect shared materials');
     scene.dispose();
-    assert.equal(disposedMaterialCount, 3);
+    assert.equal(disposedMaterialCount, 1);
 });

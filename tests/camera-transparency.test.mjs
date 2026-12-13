@@ -27,8 +27,9 @@ function createWorldView(t, materialCount = 1) {
     const source = materialCount === 1 ? parts[0] : Mesh.MergeMeshes(parts, true, true, undefined, false, true);
     source.isVisible = false;
     const shadowCasters = new Set();
+    const scheduled = [];
     const { WorldView } = loadTypeScript('../src/game/rendering/camera/world-view.ts', {
-        '../../runtime/game-runtime': { GameRuntime: { scene } },
+        '../../runtime/game-runtime': { GameRuntime: { scene, schedule: callback => scheduled.push(callback) } },
         '../lighting/lighting': {
             LightingManager: {
                 getInstance: () => ({
@@ -50,23 +51,30 @@ function createWorldView(t, materialCount = 1) {
         instance.freezeWorldMatrix();
         return instance;
     };
-    const step = () => view.setCameraObstacleSemiTransparent();
+    // Obstacle checks run every few frames, long after the delayed hiding of the original.
+    const flush = () => scheduled.splice(0).forEach(callback => callback());
+    const step = () => {
+        view.setCameraObstacleSemiTransparent();
+        flush();
+    };
     t.after(() => {
         scene.dispose();
         engine.dispose();
     });
-    return { scene, source, view, shadowCasters, createInstance, step };
+    return { scene, source, view, shadowCasters, createInstance, step, flush };
 }
 
 for (const materialCount of [1, 2, 3, 5]) {
     test(`camera obstacles fade all ${materialCount} materials without changing other instances`, t => {
-        const { scene, source, shadowCasters, createInstance, step } = createWorldView(t, materialCount);
+        const { scene, source, view, shadowCasters, createInstance, step, flush } = createWorldView(t, materialCount);
         const obstacle = createInstance('obstacle');
         const neighbour = createInstance('neighbour');
         neighbour.unfreezeWorldMatrix();
         neighbour.position.x = 200;
         neighbour.freezeWorldMatrix();
-        step();
+        view.setCameraObstacleSemiTransparent();
+        assert.equal(obstacle.isVisible, true, 'The original stays visible until its ghost is drawn, so the obstacle never blinks out');
+        flush();
         assert.equal(obstacle.isVisible, false);
         assert.equal(neighbour.isVisible, true);
         assert.equal(shadowCasters.size, 1);
@@ -140,9 +148,10 @@ test('transparent instances share materials and are reused after an obstacle dis
 });
 
 test('reused ghosts adopt the next obstacle transform and leave the previous instance intact', t => {
-    const { view, createInstance } = createWorldView(t);
+    const { view, createInstance, flush } = createWorldView(t);
     const first = createInstance('first');
     view.setMeshTransparent(first);
+    flush();
     const ghost = view.ghostMeshes.get(first);
     view.resetMeshTransparency(first);
     const second = createInstance('second');
@@ -151,6 +160,7 @@ test('reused ghosts adopt the next obstacle transform and leave the previous ins
     second.scaling.set(2, 3, 4);
     second.rotationQuaternion = Quaternion.FromEulerAngles(0, 0.5, 0);
     view.setMeshTransparent(second);
+    flush();
     assert.equal(view.ghostMeshes.get(second), ghost);
     assert.equal(first.isVisible, true);
     assert.equal(second.isVisible, false);

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
+import '@babylonjs/core/Meshes/instancedMesh.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
 import '@babylonjs/core/Collisions/collisionCoordinator.js';
@@ -45,6 +46,7 @@ test('player view keeps physical accessors live and releases its meshes without 
         const materialCount = scene.materials.length;
         view.showDamage(100, 75, 100);
         assert.equal(scene.meshes.length, meshCount, 'Player damage must not create a floating health bar');
+        assert.equal(view.mesh.instancedBuffers.hitFlash, 1, 'Player damage must flash the player model');
         assert.equal(scene.materials.length, materialCount);
         assert.equal(view.fire, undefined);
         assert.equal(view.takeDamage, undefined);

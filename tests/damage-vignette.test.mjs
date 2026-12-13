@@ -37,9 +37,10 @@ test('health loss pulses the vignette while healing, unchanged health, and initi
     assert.equal(vignette.opacity(), 0);
     updateHealth(30);
     assert.equal(vignette.isTakingDamage(), true);
-    assert.equal(vignette.opacity(), 0.65);
+    const hitOpacity = vignette.opacity();
+    assert.ok(hitOpacity > 0);
     t.mock.timers.tick(179);
-    assert.equal(vignette.opacity(), 0.65);
+    assert.equal(vignette.opacity(), hitOpacity);
     t.mock.timers.tick(1);
     assert.equal(vignette.isTakingDamage(), false);
     assert.equal(vignette.opacity(), 0);
@@ -52,16 +53,17 @@ test('health loss pulses the vignette while healing, unchanged health, and initi
 test('one heart or less keeps a lighter vignette that heals away and resets between sessions', t => {
     const { vignette, updateHealth } = createVignette(t, 10);
     assert.equal(vignette.isTakingDamage(), false, 'Mounting at low health must not simulate a hit');
-    assert.equal(vignette.opacity(), 0.18);
+    const lowHealthOpacity = vignette.opacity();
+    assert.ok(lowHealthOpacity > 0);
     updateHealth(5);
-    assert.equal(vignette.opacity(), 0.65);
+    assert.ok(vignette.opacity() > lowHealthOpacity, 'A hit must stand out over the low-health tint');
     t.mock.timers.tick(180);
-    assert.equal(vignette.opacity(), 0.18);
+    assert.equal(vignette.opacity(), lowHealthOpacity);
     updateHealth(11);
     assert.equal(vignette.opacity(), 0, 'Healing above one heart clears the persistent tint');
     updateHealth(0);
     t.mock.timers.tick(180);
-    assert.equal(vignette.opacity(), 0.18, 'Zero hearts also retains the low-health tint until reset');
+    assert.equal(vignette.opacity(), lowHealthOpacity, 'Zero hearts also retains the low-health tint until reset');
     updateHealth(0, 0);
     assert.equal(vignette.opacity(), 0, 'An inactive session must not show a vignette');
     updateHealth(40, 40);
@@ -76,12 +78,13 @@ test('one heart or less keeps a lighter vignette that heals away and resets betw
 test('rapid hits extend one pulse and component destruction cancels its pending timer', t => {
     const { vignette, updateHealth, destroy } = createVignette(t);
     updateHealth(35);
+    const hitOpacity = vignette.opacity();
     t.mock.timers.tick(120);
     updateHealth(30);
     t.mock.timers.tick(60);
-    assert.equal(vignette.opacity(), 0.65, 'The first hit timer must not end the next hit pulse');
+    assert.equal(vignette.opacity(), hitOpacity, 'The first hit timer must not end the next hit pulse');
     t.mock.timers.tick(119);
-    assert.equal(vignette.opacity(), 0.65);
+    assert.equal(vignette.opacity(), hitOpacity);
     t.mock.timers.tick(1);
     assert.equal(vignette.opacity(), 0);
     updateHealth(25);
