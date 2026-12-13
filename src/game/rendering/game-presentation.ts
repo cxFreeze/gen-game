@@ -5,6 +5,7 @@ import type { WorldLayout } from '../gameplay/world/world-layout';
 import type { ProjectileInfos } from '../gameplay/projectiles/projectile-trajectory';
 import type { Position } from '../math/position';
 import { CharacterView } from './characters/character-view';
+import { HitFlashPlugin } from './characters/hit-flash-plugin';
 import { PlayerView } from './characters/player-view';
 import { ProjectileView } from './projectiles/projectile-view';
 import { AssetManager } from './assets/assets';
@@ -32,6 +33,7 @@ export class GamePresentation implements GameView {
 
     createEnemy(name: string, type: EnemyAsset, position: Position): CharacterView {
         const asset = AssetManager.getEnemyAsset(type);
+        HitFlashPlugin.enable(asset.mesh);
         const mesh = asset.mesh.createInstance(name);
         mesh.position = new Vector3(position.x, position.y, position.z);
         mesh.scaling = new Vector3(asset.scale, asset.scale, asset.scale);

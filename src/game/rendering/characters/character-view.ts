@@ -16,11 +16,13 @@ export class CharacterView implements CharacterBody {
     private rotationAnimation: Subscription | undefined;
     private deathEffect: CharacterDeathEffect | undefined;
     private healthBar: CharacterHealthBar | undefined;
-    private readonly damageEffects = new Set<CharacterDamageEffect>();
+    private readonly damageEffect;
     private readonly displacement = Vector3.Zero();
     private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Zero());
     private readonly isSightObstacle = (candidate: AbstractMesh) => candidate !== this.mesh && !candidate.name.includes('projectile') && candidate.isPickable;
-    constructor(readonly mesh: AbstractMesh, private readonly presentation: GamePresentation) { }
+    constructor(readonly mesh: AbstractMesh, private readonly presentation: GamePresentation) {
+        this.damageEffect = new CharacterDamageEffect(mesh);
+    }
 
     get name() {
         return this.mesh.name;
@@ -76,8 +78,7 @@ export class CharacterView implements CharacterBody {
         if (this.isDisposed || this.deathEffect || currentHealth >= previousHealth) {
             return;
         }
-        const effect = new CharacterDamageEffect(this.mesh, () => this.damageEffects.delete(effect));
-        this.damageEffects.add(effect);
+        this.damageEffect.play();
         this.showHealthBar(previousHealth, currentHealth, maxHealth);
     }
 
@@ -105,9 +106,7 @@ export class CharacterView implements CharacterBody {
             return;
         }
         this.isDisposed = true;
-        for (const effect of this.damageEffects) {
-            effect.dispose();
-        }
+        this.damageEffect.dispose();
         this.rotationAnimation?.unsubscribe();
         this.healthBar?.dispose();
         this.deathEffect?.dispose();
