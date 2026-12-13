@@ -48,6 +48,11 @@ export abstract class Random {
         return Math.round(this.seededRand(input) * 100);
     }
 
+    /** Returns an index in [0, length), evenly distributed and always the same for a given input. */
+    static pickIndex(input: string, length: number): number {
+        return Math.floor(this.seededRand(input) * length);
+    }
+
     static randomBool(input: string, probability: number): boolean {
         return this.seededRand(input) < probability;
     }

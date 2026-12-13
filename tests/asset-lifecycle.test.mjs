@@ -9,115 +9,109 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import '@babylonjs/core/Meshes/instancedMesh.js';
 import { loadTypeScript } from './load-typescript.mjs';
 
-function createAssets(loadAssetContainerAsync) {
-    class Mesh {}
-    class Asset {
-        constructor(name, mesh) {
-            this.name = name;
-            this.mesh = mesh;
-        }
+/** A texture with no file, ready at once. */
+class ReadyTexture extends Texture {
+    constructor(_path, scene) {
+        super(null, scene);
     }
-    const { AssetManager } = loadTypeScript('../src/game/rendering/assets/assets.ts', {
-        '@babylonjs/core/Loading/sceneLoader.js': { loadAssetContainerAsync },
-        '@babylonjs/core/Meshes/mesh.js': { Mesh },
-        '../../runtime/game-runtime': { GameRuntime: { scene: {} } },
-        '../../gameplay/world/world-config': { worldConfig: { chunkSize: 500 } },
-        '../../gameplay/world/world-types': { BiomeType: { forest: 1 }, ZoneType: { town: 1 } },
-        '../../math/random': { Random: {} },
-        './gg-asset': { GG3DAsset: Asset, GGSpriteAsset: Asset },
-    });
-    const container = () => ({
-        meshes: [{}, new Mesh()],
-        animationGroups: [],
-        dispose() {
- this.isDisposed = true; 
-},
-    });
-    return { AssetManager, container };
+    isReady() {
+        return true;
+    }
 }
 
-test('a cancelled asset request releases its result without overwriting a new session', async () => {
-    let resolveOldRequest;
-    const pending = new Promise(resolve => {
- resolveOldRequest = resolve; 
-});
-    let requestCount = 0;
-    const { AssetManager, container } = createAssets(() => ++requestCount === 1 ? pending : Promise.resolve(newContainer));
-    const newContainer = container();
+function createScene(t) {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    return scene;
+}
+
+function createContainer(scene) {
+    const container = new AssetContainer(scene);
+    container.meshes.push(new Mesh('root', scene), MeshBuilder.CreateBox('model', {}, scene));
+    return container;
+}
+
+function loadAssetManager(loadAssetContainerAsync) {
+    const { AssetManager } = loadTypeScript('../src/game/rendering/assets/assets.ts', {
+        './gg-asset': loadTypeScript('../src/game/rendering/assets/gg-asset.ts'),
+        '@babylonjs/core/Loading/sceneLoader.js': { loadAssetContainerAsync },
+        '@babylonjs/core/Materials/Textures/texture.js': { Texture: ReadyTexture },
+        '@babylonjs/core/Sprites/spriteManager.js': { SpriteManager: class {} },
+    });
+    return AssetManager;
+}
+
+test('a cancelled asset loading releases its models without overwriting a new session', async t => {
+    const scene = createScene(t);
+    let releaseOldSession;
+    const oldSessionGate = new Promise(resolve => releaseOldSession = resolve);
+    const oldModels = [];
+    const newModels = [];
+    let isOldSession = true;
+    const AssetManager = loadAssetManager(async () => {
+        if (isOldSession) {
+            await oldSessionGate;
+            const container = createContainer(scene);
+            oldModels.push(container.meshes[1]);
+            return container;
+        }
+        const container = createContainer(scene);
+        newModels.push(container.meshes[1]);
+        return container;
+    });
+
     const oldController = new AbortController();
-    const oldLoading = AssetManager.loadEnemyAssets(oldController.signal);
+    const oldLoading = AssetManager.loadAssets(scene, oldController.signal);
     const cancelled = assert.rejects(oldLoading, { name: 'AbortError' });
     oldController.abort();
     AssetManager.dispose();
 
-    await AssetManager.loadEnemyAssets(new AbortController().signal);
+    isOldSession = false;
+    await AssetManager.loadAssets(scene, new AbortController().signal);
     const newAsset = AssetManager.getEnemyAsset('blob');
-    const oldContainer = container();
-    resolveOldRequest(oldContainer);
+    releaseOldSession();
     await cancelled;
-    assert.equal(oldContainer.isDisposed, true);
-    assert.equal(newContainer.isDisposed, undefined);
+    await new Promise(resolve => setTimeout(resolve));
+
+    assert.ok(oldModels.length > 0);
+    assert.ok(oldModels.every(model => model.isDisposed()));
+    assert.ok(newModels.every(model => !model.isDisposed()));
     assert.equal(AssetManager.getEnemyAsset('blob'), newAsset);
+
     AssetManager.dispose();
-    assert.equal(newContainer.isDisposed, true);
-    assert.throws(() => AssetManager.getEnemyAsset('blob'), /Asset not loaded/);
+    assert.ok(newModels.every(model => model.isDisposed()));
+    assert.throws(() => AssetManager.getEnemyAsset('blob'), /not loaded/);
 });
 
-test('an already aborted session never starts an asset request', async () => {
+test('an already aborted session never starts an asset request', async t => {
+    const scene = createScene(t);
     let requestCount = 0;
-    const { AssetManager } = createAssets(() => {
- requestCount++; 
-});
+    const AssetManager = loadAssetManager(async () => {
+        requestCount++;
+        return createContainer(scene);
+    });
     const controller = new AbortController();
     controller.abort();
-    await assert.rejects(AssetManager.loadEnemyAssets(controller.signal), { name: 'AbortError' });
+    await assert.rejects(AssetManager.loadAssets(scene, controller.signal), { name: 'AbortError' });
     assert.equal(requestCount, 0);
 });
 
 test('ground assets survive a menu preview created during game asset loading', async t => {
-    const gameEngine = new NullEngine();
-    const gameScene = new Scene(gameEngine);
-    const runtime = { GameRuntime: { scene: gameScene } };
-    const assetClasses = loadTypeScript('../src/game/rendering/assets/gg-asset.ts', {
-        '../../runtime/game-runtime': runtime,
-    });
-    const { BiomeType } = loadTypeScript('../src/game/gameplay/world/world-types.ts');
+    const gameScene = createScene(t);
     let resolvePlayer;
     const playerRequest = new Promise(resolve => resolvePlayer = resolve);
-    function createContainer(scene) {
-        const container = new AssetContainer(scene);
-        container.meshes.push(new Mesh('root', scene), MeshBuilder.CreateBox('model', {}, scene));
-        return container;
-    }
-    const { AssetManager } = loadTypeScript('../src/game/rendering/assets/assets.ts', {
-        '../../runtime/game-runtime': runtime,
-        './gg-asset': assetClasses,
-        '@babylonjs/core/Loading/sceneLoader.js': {
-            loadAssetContainerAsync: async (path, scene) => path.endsWith('/player.glb') ? playerRequest : createContainer(scene),
-        },
-        '@babylonjs/core/Materials/Textures/texture.js': {
-            Texture: class extends Texture {
-                constructor(_path, scene) {
-                    super(null, scene);
-                }
-            },
-        },
-        '@babylonjs/core/Sprites/spriteManager.js': { SpriteManager: class {} },
-    });
-    AssetManager.loadTownAssets = async () => {};
-    AssetManager.loadEnemyAssets = async () => {};
-    const loading = AssetManager.loadAssets(new AbortController().signal);
+    const AssetManager = loadAssetManager(async (path, scene) => path.endsWith('/player.glb') ? playerRequest : createContainer(scene));
+    t.after(() => AssetManager.dispose());
+
+    const loading = AssetManager.loadAssets(gameScene, new AbortController().signal);
     const previewEngine = new NullEngine();
     const previewScene = new Scene(previewEngine);
-    t.after(() => {
-        AssetManager.dispose();
-        previewEngine.dispose();
-        gameEngine.dispose();
-    });
+    t.after(() => previewEngine.dispose());
     resolvePlayer(createContainer(gameScene));
     await loading;
 
-    const grounds = [AssetManager.getWorldAsset('ocean'), AssetManager.getFirstAsset(BiomeType.forest, 'ground')];
+    const grounds = [AssetManager.getWorldAsset('ocean'), AssetManager.getFirstAsset(1, 'ground')];
     const instances = grounds.map(asset => asset.mesh.createInstance(`instance-${asset.name}`));
     for (const asset of grounds) {
         assert.equal(asset.mesh.getScene() === gameScene, true, `${asset.name} must belong to the game scene`);

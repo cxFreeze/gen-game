@@ -3,32 +3,46 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Scene } from '@babylonjs/core/scene.js';
+import { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import { loadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import '@babylonjs/loaders/glTF/index.js';
 import { loadTypeScript } from './load-typescript.mjs';
+
+class ReadyTexture extends Texture {
+    constructor(_path, scene) {
+        super(null, scene);
+    }
+    isReady() {
+        return true;
+    }
+}
 
 test('both forest flowers load at ground level and allow characters to overlap while rocks block space', async () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const runtime = { GameRuntime: { scene } };
-    const assets = loadTypeScript('../src/game/rendering/assets/gg-asset.ts', {
-        '../../runtime/game-runtime': runtime,
-    });
+    const assets = loadTypeScript('../src/game/rendering/assets/gg-asset.ts');
     const { AssetManager } = loadTypeScript('../src/game/rendering/assets/assets.ts', {
-        '../../runtime/game-runtime': runtime,
         './gg-asset': assets,
         '@babylonjs/core/Loading/sceneLoader.js': {
-            loadAssetContainerAsync: path => loadAssetContainerAsync(
-                readFileSync(new URL(`../public/${path}`, import.meta.url)), scene, { pluginExtension: '.glb' },
-            ),
+            // Forest models are the real files; other models are stand-in boxes.
+            loadAssetContainerAsync: async path => {
+                if (path.includes('/forest/')) {
+                    return loadAssetContainerAsync(readFileSync(new URL(`../public/${path}`, import.meta.url)), scene, { pluginExtension: '.glb' });
+                }
+                const container = new AssetContainer(scene);
+                container.meshes.push(new Mesh('root', scene), MeshBuilder.CreateBox('model', {}, scene));
+                return container;
+            },
         },
+        '@babylonjs/core/Materials/Textures/texture.js': { Texture: ReadyTexture },
         '@babylonjs/core/Sprites/spriteManager.js': { SpriteManager: class {} },
     });
-    AssetManager.loadTextureAsset = () => ({ material: new StandardMaterial('ground', scene), texture: {} });
     try {
-        await AssetManager.loadForestAssets(new AbortController().signal);
+        await AssetManager.loadAssets(scene, new AbortController().signal);
         const { WorldRenderer } = loadTypeScript('../src/game/rendering/world/world-renderer.ts', {
             '../../runtime/game-runtime': runtime,
             '../assets/assets': { AssetManager },
@@ -44,8 +58,11 @@ test('both forest flowers load at ground level and allow characters to overlap w
         character.position.y = 10;
         character.computeWorldMatrix(true);
 
-        const flowers = AssetManager.biomeAssets[1].flower;
-        assert.equal(flowers.length, 2);
+        const flowers = new Set();
+        for (let seed = 0; seed < 50 && flowers.size < 2; seed++) {
+            flowers.add(AssetManager.getAsset(1, 'flower', `flower${seed}`));
+        }
+        assert.equal(flowers.size, 2);
         for (const flower of flowers) {
             const mesh = renderer.drawItem(flower, 0, 0, 0);
             renderer.loadedChunksItems['0/0'].meshes = [{ mesh, asset: flower }];

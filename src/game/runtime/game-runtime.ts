@@ -116,7 +116,7 @@ export class GameRuntime {
 
         const lightingManager = LightingManager.getInstance();
         lightingManager.createLightning();
-        await AssetManager.loadAssets(signal);
+        await AssetManager.loadAssets(scene, signal);
         signal.throwIfAborted();
 
 

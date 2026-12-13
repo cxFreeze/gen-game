@@ -8,6 +8,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { playerModelPath } from '../assets/asset-catalog';
 
 /** Presents the player model without creating a gameplay session. */
 export class MenuView {
@@ -32,7 +33,7 @@ export class MenuView {
 
     async load(signal: AbortSignal, animationName: 'Idle' | 'Running' = 'Idle') {
         signal.throwIfAborted();
-        const container = await LoadAssetContainerAsync('./3d/player.glb', this.scene);
+        const container = await LoadAssetContainerAsync(playerModelPath, this.scene);
         if (signal.aborted) {
             container.dispose();
             signal.throwIfAborted();

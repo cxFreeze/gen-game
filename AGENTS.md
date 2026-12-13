@@ -21,7 +21,7 @@ GenGame is a 3D game with Angular UI
 
 - Create and modify 3D models with the Blender MCP tools
 - Models are stored as `.glb` files in `public/3d/`, grouped by category folder (e.g. `public/3d/forest/tree1.glb`, `public/3d/town/house1.glb`, `public/3d/enemies/blob.glb`); never edit `dist/`, it is build output
-- Models are loaded and configured (scale, collider, shadows, pickability) in `src/game/rendering/assets/assets.ts` through `GG3DAsset`; register any new model there
+- Models are registered and configured (scale, collider, shadows, pickability) in `modelDefinitions` in `src/game/rendering/assets/asset-catalog.ts`; add a line there for any new model (see `docs/rendering/asset-loading.md`)
 - Keep models as low poly as possible: minimal vertex/face count, no subdivision or high-detail sculpting, flat shading and simple materials or flat colors over large textures
 - Do not model collision meshes: colliders are generated in code from the bounding box (`createCollider`)
 - Before modifying an existing model, import it and inspect the scene; respect existing object names, materials, and animations (e.g. `player.glb` animations)

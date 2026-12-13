@@ -1,4 +1,3 @@
-import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial.js';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
 import { Sprite } from '@babylonjs/core/Sprites/sprite.js';
@@ -172,12 +171,10 @@ export class WorldRenderer {
 
         const worldSize = worldConfig.safeDrawWorldSize + 20;
 
-        // ajust scale to match world size multiple
-        const fenceOriginalWidth = fence.sizeX;
-        let fenceWidth = fenceOriginalWidth * fence.scale;
-        const numFences = Math.floor(worldSize / fenceWidth);
-        fenceWidth = worldSize / numFences;
-        fence.scale = fenceWidth / fenceOriginalWidth;
+        // Stretch the fences slightly so that a whole number of them fits each side.
+        const baseFenceWidth = fence.sizeX * fence.scale;
+        const fenceWidth = worldSize / Math.floor(worldSize / baseFenceWidth);
+        const sizeRatio = fenceWidth / baseFenceWidth;
 
         const origDrawPointVariable = -worldSize / 2 + fenceWidth / 2;
         const origDrawPointConst = worldSize / 2;
@@ -186,28 +183,28 @@ export class WorldRenderer {
         let x = -origDrawPointConst;
 
         while (y < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0, 1, Math.PI / 2);
+            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio, Math.PI / 2);
             y += fenceWidth;
         }
 
         y = origDrawPointVariable;
         x = origDrawPointConst;
         while (y < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0, 1, Math.PI / 2);
+            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio, Math.PI / 2);
             y += fenceWidth;
         }
 
         y = -origDrawPointConst;
         x = origDrawPointVariable;
         while (x < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0);
+            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio);
             x += fenceWidth;
         }
 
         y = origDrawPointConst;
         x = origDrawPointVariable;
         while (x < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0);
+            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio);
             x += fenceWidth;
         }
 
@@ -338,7 +335,7 @@ export class WorldRenderer {
         item.rotation.y += rotate > 0 ? rotate : asset.rotation;
         item.rotationQuaternion = null;
 
-        item.checkCollisions = asset.mesh.checkCollisions;
+        item.checkCollisions = asset.checkCollisions;
         item.isPickable = asset.isPickable;
         item.alwaysSelectAsActiveMesh = false;
 
@@ -351,7 +348,7 @@ export class WorldRenderer {
             collider.alwaysSelectAsActiveMesh = false;
         }
 
-        if (!asset.disableShadow) {
+        if (asset.castsShadow) {
             this.lightingManager.shadowGenerator.addShadowCaster(item);
         }
 
@@ -361,22 +358,15 @@ export class WorldRenderer {
         return item;
     }
 
+    /** Static assets never move: their materials are frozen once at load, and here their placement. */
     private optimizeStaticMesh(mesh: AbstractMesh, asset: GG3DAsset): void {
-        if (!asset.static) {
+        if (!asset.isStatic) {
             return;
         }
 
         for (const staticMesh of [mesh, ...mesh.getChildMeshes()]) {
             staticMesh.freezeWorldMatrix();
             staticMesh.doNotSyncBoundingInfo = true;
-
-            const material = staticMesh.material;
-            const materials = material instanceof MultiMaterial ? [material, ...material.subMaterials] : [material];
-            for (const staticMaterial of materials) {
-                if (staticMaterial && !staticMaterial.isFrozen) {
-                    staticMaterial.freeze();
-                }
-            }
         }
     }
 

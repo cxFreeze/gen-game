@@ -1,129 +1,130 @@
-import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup.js';
-import { Material } from '@babylonjs/core/Materials/material.js';
+import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup.js';
+import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
-import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
-import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
-import { GameRuntime } from '../../runtime/game-runtime';
+import type { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
+
+export type AssetKind = 'ground' | 'item' | 'sprite' | 'player';
+
+/** World placement and size settings shared by every asset. */
+export interface AssetSettings {
+    type?: AssetKind;
+    scale?: number;
+    /** World size covered by the asset, for ground tiles and sprites. */
+    width?: number;
+    height?: number;
+    /** Size of the grid cell reserved for one asset when the world is filled. */
+    safeZone?: number;
+    displacementRatio?: number;
+    sizeRatio?: number;
+    maxVerticalDisplacement?: number;
+}
+
+export interface Asset3DSettings extends AssetSettings {
+    /** Never moves once placed: its world matrix and materials are frozen. */
+    isStatic?: boolean;
+    isPickable?: boolean;
+    /** Characters walk through it and other assets may overlap it. */
+    ignoreCollisions?: boolean;
+    castsShadow?: boolean;
+    /** Default rotation around the vertical axis, in radians. */
+    rotation?: number;
+    /** Ratio of the model footprint used for a box collider; without it, collisions use the model itself. */
+    colliderSize?: number;
+}
+
+/** Source meshes stay in the scene; keeping them far below the ground keeps them out of collisions and rays. */
+const hiddenSourceY = -250;
 
 export abstract class GGAsset {
-    height: number;
-    width: number;
-    name: string;
-    scale: number;
-    safeZone: number;
-    displacementRatio: number;
-    sizeRatio: number;
-    type: 'ground' | 'item' | 'sprite' | 'player';
-    maxVerticalDisplacement: number;
+    readonly type: AssetKind;
+    readonly scale: number;
+    readonly width: number;
+    readonly height: number;
+    readonly safeZone: number;
+    readonly displacementRatio: number;
+    readonly sizeRatio: number;
+    readonly maxVerticalDisplacement: number;
 
-    constructor(name: string) {
-        this.height = 0;
-        this.width = 0;
-        this.name = name;
-        this.scale = 1;
-        this.safeZone = 0;
-        this.displacementRatio = 0;
-        this.sizeRatio = 0;
-        this.type = 'item';
-        this.maxVerticalDisplacement = 0;
+    constructor(readonly name: string, settings: AssetSettings) {
+        this.type = settings.type ?? 'item';
+        this.scale = settings.scale ?? 1;
+        this.width = settings.width ?? 0;
+        this.height = settings.height ?? 0;
+        this.safeZone = settings.safeZone ?? 0;
+        this.displacementRatio = settings.displacementRatio ?? 0;
+        this.sizeRatio = settings.sizeRatio ?? 0;
+        this.maxVerticalDisplacement = settings.maxVerticalDisplacement ?? 0;
     }
 }
 
 export class GG3DAsset extends GGAsset {
-    static = false;
+    readonly isStatic: boolean;
+    readonly isPickable: boolean;
+    readonly ignoreCollisions: boolean;
+    readonly checkCollisions: boolean;
+    readonly castsShadow: boolean;
+    readonly rotation: number;
+    readonly collider: Mesh | undefined;
+    readonly sizeX: number;
+    readonly sizeY: number;
+    readonly sizeZ: number;
+    readonly animations: Readonly<Record<string, AnimationGroup>>;
 
-    private _mesh: Mesh;
-    get mesh(): Mesh {
-        return this._mesh;
-    }
-    private _sizeX: number;
-    get sizeX() {
-        return this._sizeX;
-    }
-    private _sizeY: number;
-    get sizeY() {
-        return this._sizeY;
-    }
-    private _sizeZ: number;
-    get sizeZ() {
-        return this._sizeZ;
-    }
+    constructor(name: string, readonly mesh: Mesh, settings: Asset3DSettings = {}, animations: readonly AnimationGroup[] = []) {
+        super(name, settings);
+        this.isStatic = settings.isStatic ?? false;
+        this.isPickable = settings.isPickable ?? true;
+        this.ignoreCollisions = settings.ignoreCollisions ?? false;
+        this.castsShadow = settings.castsShadow ?? true;
+        this.rotation = settings.rotation ?? 0;
+        this.animations = Object.fromEntries(animations.map(animation => [animation.name, animation]));
 
-    private _isPickable: boolean = true;
-    get isPickable() {
-        return this._isPickable;
-    }
-    set isPickable(value: boolean) {
-        this._isPickable = value; this._mesh.isPickable = value;
-    };
+        const boundingBox = mesh.getBoundingInfo().boundingBox;
+        this.sizeX = boundingBox.maximumWorld.x - boundingBox.minimumWorld.x;
+        this.sizeY = boundingBox.maximumWorld.y - boundingBox.minimumWorld.y;
+        this.sizeZ = boundingBox.maximumWorld.z - boundingBox.minimumWorld.z;
 
-    private _ignoreCollisions: boolean = false;
-    get ignoreCollisions() {
-        return this._ignoreCollisions;
-    }
-    set ignoreCollisions(value: boolean) {
-        this._ignoreCollisions = value; this._mesh.checkCollisions = !value;
-    };
-
-    rotation: number;
-    disableShadow: boolean;
-    collider?: Mesh;
-
-
-    animations: { [key: string]: AnimationGroup } = {};
-
-    constructor(name: string, mesh: Mesh, material?: Material, animations?: AnimationGroup[]) {
-        super(name);
-        this._mesh = mesh;
-        this._mesh.isVisible = false;
-        this._mesh.receiveShadows = true;
-        this._mesh.checkCollisions = true;
-        this._mesh.alwaysSelectAsActiveMesh = false;
-        this.disableShadow = false;
-        this.rotation = 0;
-        this.isPickable = true;
-        if (material) {
-            this._mesh.material = material;
+        if (settings.colliderSize !== undefined) {
+            this.collider = this.createCollider(settings.colliderSize);
         }
+        // With a box collider, the box blocks characters instead of the model.
+        this.checkCollisions = !this.ignoreCollisions && !this.collider;
 
-        if (animations) {
-            animations.forEach(animation => {
-                this.animations[animation.name] = animation;
-            });
-        }
-
-        const boundingBox = this._mesh.getBoundingInfo().boundingBox;
-        this._sizeX = boundingBox.maximumWorld.x - boundingBox.minimumWorld.x;
-        this._sizeY = boundingBox.maximumWorld.y - boundingBox.minimumWorld.y;
-        this._sizeZ = boundingBox.maximumWorld.z - boundingBox.minimumWorld.z;
-
+        mesh.isVisible = false;
+        mesh.isPickable = this.isPickable;
+        mesh.checkCollisions = this.checkCollisions;
+        mesh.receiveShadows = true;
+        mesh.alwaysSelectAsActiveMesh = false;
         mesh.setPivotPoint(new Vector3(0, boundingBox.minimum.y, 0));
+        mesh.position.y = hiddenSourceY;
 
-        this.mesh.position.y = -250;
+        if (this.isStatic) {
+            this.freezeMaterials();
+        }
     }
 
-    createCollider(sizeAjust: number = 1) {
-        const boundingBox = this._mesh.getBoundingInfo().boundingBox;
-        const collider = MeshBuilder.CreateBox('collider', { width: 1, height: 1, depth: 1 }, GameRuntime.scene);
-        collider.scaling = new Vector3(this._sizeX, this._sizeY, this._sizeZ).multiplyByFloats(sizeAjust, 1, sizeAjust);
+    private createCollider(sizeAdjust: number): Mesh {
+        const boundingBox = this.mesh.getBoundingInfo().boundingBox;
+        const collider = MeshBuilder.CreateBox(`${this.name}-collider`, { width: 1, height: 1, depth: 1 }, this.mesh.getScene());
+        collider.scaling = new Vector3(this.sizeX * sizeAdjust, this.sizeY, this.sizeZ * sizeAdjust);
         collider.position = boundingBox.centerWorld.clone();
+        collider.isVisible = false;
+        return collider;
+    }
 
-        this.collider = collider;
-
-        this._mesh.checkCollisions = false;
+    private freezeMaterials() {
+        const material = this.mesh.material;
+        const materials = material instanceof MultiMaterial ? [material, ...material.subMaterials] : [material];
+        for (const staticMaterial of materials) {
+            staticMaterial?.freeze();
+        }
     }
 }
 
 export class GGSpriteAsset extends GGAsset {
-    private _sprite: SpriteManager;
-    get sprite() {
-        return this._sprite;
-    }
-
-    constructor(name: string, sprite: SpriteManager) {
-        super(name);
-        this._sprite = sprite;
-        this.type = 'sprite';
+    constructor(name: string, readonly sprite: SpriteManager, settings: AssetSettings = {}) {
+        super(name, { ...settings, type: 'sprite' });
     }
 }

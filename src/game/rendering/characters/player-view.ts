@@ -32,7 +32,6 @@ export class PlayerView extends CharacterView implements PlayerBody {
         mesh.checkCollisions = true;
         mesh.ellipsoid = new Vector3(3, 10, 3);
         mesh.ellipsoidOffset = new Vector3(0, 5, 0);
-        GameRuntime.scene.addMesh(mesh, false);
         HitFlashPlugin.enable(mesh);
         LightingManager.getInstance().shadowGenerator.addShadowCaster(mesh);
         super(mesh, presentation);
