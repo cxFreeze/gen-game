@@ -345,7 +345,7 @@ export class WorldRenderer {
         if (asset.collider) {
             const collider = asset.collider.createInstance(`${asset.name}collider${this.itemCnt}`);
             collider.parent = item;
-            collider.isVisible = true;
+            collider.isVisible = false;
             collider.isPickable = false;
             collider.checkCollisions = true;
             collider.alwaysSelectAsActiveMesh = false;
