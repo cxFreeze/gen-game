@@ -23,7 +23,8 @@ export class ProjectileView implements ProjectileBody {
         mesh.scaling = new Vector3(scale, scale, scale);
         mesh.position = new Vector3(owner.position.x + scale / 2 * Math.sin(appearance.direction), scale / 2, owner.position.z + scale / 2 * Math.cos(appearance.direction));
         const direction = new Vector3(Math.sin(appearance.direction), 0, Math.cos(appearance.direction));
-        const hit = GameRuntime.scene.pickWithRay(new Ray(mesh.position, direction.normalize(), 500), candidate => candidate !== mesh && candidate !== owner && !candidate.name.includes('collider') && !candidate.name.includes('projectile')
+        // A custom predicate replaces Babylon's default filter, so pickability must be checked here.
+        const hit = GameRuntime.scene.pickWithRay(new Ray(mesh.position, direction.normalize(), 500), candidate => candidate.isPickable && candidate !== mesh && candidate !== owner && !candidate.name.includes('collider') && !candidate.name.includes('projectile')
             && candidate.name !== 'player' && !candidate.name.startsWith('char-') && !candidate.name.startsWith('noproj-'));
         this.mesh = mesh;
         this.obstacleDistance = hit?.pickedMesh ? hit.distance - scale / 2 : Infinity;

@@ -25,5 +25,6 @@ All settings are passed to the constructor and are read-only afterwards. Do not 
 
 - **Static assets** (`isStatic`): their materials are frozen once at load, and each placed instance gets a frozen world matrix.
 - **Colliders** (`colliderSize`): the asset gets an invisible box collider sized from the model's bounding box. Characters then collide with the box, not with the model.
+- **Pickability** (`isPickable`, default `true`): only pickable instances stop projectiles, block line of sight and hide behind the camera ghost. Flowers, fences and ground tiles are not pickable, so projectiles fly through them.
 - **Shapes**: `AssetShapes` (`rendering/world/asset-shapes.ts`) measures each model for gameplay: its footprint at the asset scale and its default rotation, its height, and whether it is solid (`!ignoreCollisions`).
 - **Source meshes**: they stay invisible, 250 units below the ground, so collisions and rays never hit them.
