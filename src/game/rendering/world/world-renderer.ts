@@ -170,22 +170,23 @@ export class WorldRenderer {
     private loadFences() {
         const fence = AssetManager.getWorldAsset('fence');
 
-        const worldSize = worldConfig.safeDrawWorldSize + 20;
+        const length = worldConfig.safeDrawWorldSize.length + 20;
+        const height = worldConfig.safeDrawWorldSize.height + 20;
+        const baseFenceWidth = fence.sizeX * fence.scale;
 
         // Stretch the fences slightly so that a whole number of them fits each side.
-        const baseFenceWidth = fence.sizeX * fence.scale;
-        const fenceWidth = worldSize / Math.floor(worldSize / baseFenceWidth);
-        const sizeRatio = fenceWidth / baseFenceWidth;
+        const drawSide = (sideLength: number, place: (along: number) => { x: number; y: number }, rotate: number) => {
+            const fenceWidth = sideLength / Math.floor(sideLength / baseFenceWidth);
+            const sizeRatio = fenceWidth / baseFenceWidth;
+            for (let along = -sideLength / 2 + fenceWidth / 2; along < sideLength / 2; along += fenceWidth) {
+                this.addToPreLoadedItems({ asset: fence, ...place(along), z: 0, sizeRatio, rotate });
+            }
+        };
 
-        const firstFence = -worldSize / 2 + fenceWidth / 2;
-        const edge = worldSize / 2;
-
-        for (let along = firstFence; along < edge; along += fenceWidth) {
-            this.addToPreLoadedItems({ asset: fence, x: -edge, y: along, z: 0, sizeRatio, rotate: Math.PI / 2 });
-            this.addToPreLoadedItems({ asset: fence, x: edge, y: along, z: 0, sizeRatio, rotate: Math.PI / 2 });
-            this.addToPreLoadedItems({ asset: fence, x: along, y: -edge, z: 0, sizeRatio, rotate: 0 });
-            this.addToPreLoadedItems({ asset: fence, x: along, y: edge, z: 0, sizeRatio, rotate: 0 });
-        }
+        drawSide(height, along => ({ x: -length / 2, y: along }), Math.PI / 2);
+        drawSide(height, along => ({ x: length / 2, y: along }), Math.PI / 2);
+        drawSide(length, along => ({ x: along, y: -height / 2 }), 0);
+        drawSide(length, along => ({ x: along, y: height / 2 }), 0);
     }
 
     private addToPreLoadedItems(item: PreLoadedItem): void {

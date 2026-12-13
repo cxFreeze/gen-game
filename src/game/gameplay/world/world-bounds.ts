@@ -1,6 +1,12 @@
-export function isInWorldBounds(x: number, y: number, worldSize: number): boolean {
-    const halfSize = worldSize / 2;
-    return x < halfSize && x > -halfSize && y < halfSize && y > -halfSize;
+export interface WorldSize {
+    length: number;
+    height: number;
+}
+
+export function isInWorldBounds(x: number, y: number, worldSize: WorldSize): boolean {
+    const halfLength = worldSize.length / 2;
+    const halfHeight = worldSize.height / 2;
+    return x < halfLength && x > -halfLength && y < halfHeight && y > -halfHeight;
 }
 
 export function isInChunkBounds(

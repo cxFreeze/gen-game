@@ -28,8 +28,9 @@ export class WorldPlacement {
     getZoneRandomChunk(type: ZoneType, count: number): string {
         const x = Random.randomNumber(`xzone${type}x${count}x${count}x${count}`);
         const y = Random.randomNumber(`yzone${type}y${count}y${count}y${count}`);
-        const worldX = x / 100 * worldConfig.safeDrawWorldSize - worldConfig.safeDrawWorldSize / 2;
-        const worldY = y / 100 * worldConfig.safeDrawWorldSize - worldConfig.safeDrawWorldSize / 2;
+        const { length, height } = worldConfig.safeDrawWorldSize;
+        const worldX = x / 100 * length - length / 2;
+        const worldY = y / 100 * height - height / 2;
         const chunk = this.getChunk(worldX, worldY);
         return chunk === this.initialPlayerChunk ? this.getZoneRandomChunk(type, count + 1500) : chunk;
     }
