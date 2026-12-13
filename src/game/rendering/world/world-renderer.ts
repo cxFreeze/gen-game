@@ -1,5 +1,6 @@
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { Sprite } from '@babylonjs/core/Sprites/sprite.js';
 import { worldConfig } from '../../gameplay/world/world-config';
 import type { WorldItemPlacement } from '../../gameplay/world/world-items.interface';
@@ -13,6 +14,7 @@ import { renderConfig } from '../scene/render-config';
 import { isMeshInChunkBounds } from './chunk-bounds';
 import type { LoadedMesh, LoadedSprite, PreLoadedItem } from './chunk-types.interface';
 import { RenderQueue } from './render-queue';
+import { createRoadMeshes } from './road-meshes';
 
 /** Sprites sink slightly so that their bottom edge never floats above the ground. */
 const spriteGroundOffset = -1;
@@ -22,7 +24,7 @@ const waveSpeed = 0.4;
 const waveAmplitude = 0.05;
 const waveFrequency = 10;
 
-/** Draws the items that gameplay places in each chunk, with the ground tiles and the world fences. */
+/** Draws the items that gameplay places in each chunk, with the ground tiles, the roads and the world fences. */
 export class WorldRenderer {
 
     private itemCnt = 0;
@@ -33,11 +35,13 @@ export class WorldRenderer {
     private readonly preLoadedChunksItems: { [key: string]: PreLoadedItem[] } = {};
     private readonly renderQueue = new RenderQueue(renderConfig.itemLoadBatchSize, renderConfig.framesWithoutDraw);
     private readonly lightingManager = LightingManager.getInstance();
+    private readonly roadMeshes: Mesh[];
 
     private static instance: WorldRenderer | undefined;
     static dispose() {
         if (this.instance) {
             this.instance.renderQueue.clear();
+            this.instance.roadMeshes.forEach(mesh => mesh.dispose());
         }
         this.instance = undefined;
     }
@@ -56,6 +60,7 @@ export class WorldRenderer {
         this.initRenderLoopExtras();
 
         this.loadFences();
+        this.roadMeshes = createRoadMeshes(GameRuntime.scene, layout.roadNetwork.roads);
     }
 
     private initRenderLoopExtras() {

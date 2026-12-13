@@ -10,7 +10,9 @@
   - its visual and physical settings: scale, collider, shadows, pickability, whether it blocks space
 - **Placement rules** (density, spacing, displacement, size variation) are not here: they belong to the gameplay biomes (see `docs/gameplay/world-population.md`).
 - **Variants**: models sharing a slot are variants (for example `tree1` and `tree2`). Gameplay picks a variant index per position, so the catalog order is part of world generation.
-- **Generated assets**: the ground tiles, town discs, grass sprites and projectile are built in code in `assets.ts`.
+- **Generated assets**: the ground tiles, the town, hub, hamlet and camp discs, grass sprites and projectile are built in code in `assets.ts`.
+- **Earth materials**: the roads (`AssetManager.roadMaterial`) and the camp grounds reuse the town ground texture, tinted: lighter for the roads, so that they show on the town grounds they cross, darker for the trampled camps. All of them repeat it every 50 units (`townGroundTextureSize`). The road `zOffset` (5) draws roads over the forest ground (20) and the town, hamlet and camp grounds (10), under the plazas (0).
+- **Roads**: one flat ribbon per road (`road-meshes.ts`), built once by `WorldRenderer` for the whole session. Each road lies 0.02 units above the previous one, so that junctions never flicker. The texture is mapped on the ground plane, not along the road, so that two roads overlapping at a fork show the same pattern.
 
 ## Loading steps
 

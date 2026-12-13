@@ -1,17 +1,13 @@
 import type { PlacementAsset } from './placement-asset.interface';
 import { getChunkKey, getNeighborChunks } from './chunk-coordinates';
-import type { ZoneType } from './world-types';
 import { Random } from '../../math/random';
 import { worldConfig } from './world-config';
 
 /** Seeded world calculations using the shared world configuration. */
 export class WorldPlacement {
     private readonly chunkSize = worldConfig.chunkSize;
-    private readonly initialPlayerChunk;
 
-    constructor(private readonly playerSpawn: { x: number; y: number; minDistance: number }) {
-        this.initialPlayerChunk = this.getChunk(this.playerSpawn.x, this.playerSpawn.y);
-    }
+    constructor(private readonly playerSpawn: { x: number; y: number; minDistance: number }) { }
 
     randNumberItem(itemType: string, x: number, y: number) {
         return Random.randomNumber(itemType + x + y);
@@ -23,16 +19,6 @@ export class WorldPlacement {
 
     getChunk(x: number, y: number) {
         return getChunkKey(x, y, this.chunkSize);
-    }
-
-    getZoneRandomChunk(type: ZoneType, count: number): string {
-        const x = Random.randomNumber(`xzone${type}x${count}x${count}x${count}`);
-        const y = Random.randomNumber(`yzone${type}y${count}y${count}y${count}`);
-        const { length, height } = worldConfig.safeDrawWorldSize;
-        const worldX = x / 100 * length - length / 2;
-        const worldY = y / 100 * height - height / 2;
-        const chunk = this.getChunk(worldX, worldY);
-        return chunk === this.initialPlayerChunk ? this.getZoneRandomChunk(type, count + 1500) : chunk;
     }
 
     getBiomeChunk(x: number, y: number) {

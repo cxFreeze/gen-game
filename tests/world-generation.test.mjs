@@ -77,41 +77,194 @@ test('seeded placement remains reproducible and keeps spawn positions inside the
     assert.equal(placement.isTooCloseToPlayerSpawn(200, 0), false);
 });
 
-test('chunk population is reproducible, keeps solid items apart and leaves grass out of towns', () => {
-    const { WorldLayout } = loadTypeScript('../src/game/gameplay/world/world-layout.ts');
-    const { ChunkPopulator } = loadTypeScript('../src/game/gameplay/world/chunk-populator.ts');
-    const halfSizes = { house: 20, tower: 20, center: 15 };
-    const nonSolid = ['flower', 'ground', 'plazaGround'];
-    const shapes = {
-        getVariantCount: asset => ({ tree: 2, house: 3, center: 2 })[asset.asset] ?? 1,
-        getShape: asset => {
-            const half = halfSizes[asset.asset] ?? 5;
-            return { minX: -half, maxX: half, minZ: -half, maxZ: half, height: 2 * half, isSolid: !nonSolid.includes(asset.asset) };
-        },
+/** Loads the world modules sharing one random generator, seeded before the layout is drawn. */
+function loadWorld(seed) {
+    const modules = new Map();
+    const load = path => loadTypeScript(path, {}, {}, modules);
+    load('../src/game/math/random.ts').Random.setSeed(seed);
+    return {
+        ...load('../src/game/gameplay/world/world-layout.ts'),
+        ...load('../src/game/gameplay/world/chunk-populator.ts'),
+        ...load('../src/game/gameplay/world/world-types.ts'),
+        ...load('../src/game/gameplay/world/world-config.ts'),
+        ...load('../src/game/math/geometry.ts'),
     };
-    const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
-    const populator = new ChunkPopulator(layout, shapes);
+}
 
-    let forestChunk;
-    let townChunk;
-    for (let x = -15; x <= 15 && (!forestChunk || !townChunk); x++) {
-        for (let y = -15; y <= 15; y++) {
-            const chunk = { x: x * 500, y: y * 500 };
-            const isTown = layout.getZoneForChunk(`${chunk.x}/${chunk.y}`) !== null;
-            if (isTown) {
-                townChunk ??= chunk;
+const halfSizes = { house: 20, tower: 20, center: 15 };
+const nonSolid = ['flower', 'ground', 'plazaGround'];
+const shapes = {
+    getVariantCount: asset => ({ tree: 2, house: 3, center: 2, rock: 3 })[asset.asset] ?? 1,
+    getShape: asset => {
+        const half = halfSizes[asset.asset] ?? 5;
+        return { minX: -half, maxX: half, minZ: -half, maxZ: half, height: 2 * half, isSolid: !nonSolid.includes(asset.asset) };
+    },
+};
+const seeds = ['refactor', 'roads', 'hamlets', 'camps', 'explore'];
+
+test('the town and road network is drawn from the seed', () => {
+    const network = seed => {
+        const { WorldLayout } = loadWorld(seed);
+        const { towns, sites, roads } = new WorldLayout({ playerInitX: 0, playerInitY: 0 }).roadNetwork;
+        // The modules run in another realm: compare plain copies.
+        return JSON.parse(JSON.stringify({ towns, sites, roads }));
+    };
+    assert.deepEqual(network('roads'), network('roads'));
+    assert.notDeepEqual(network('roads'), network('other roads'));
+});
+
+test('two towns, north and south, out of the hub third, each reached from the hub by a winding main road', () => {
+    for (const seed of seeds) {
+        const { WorldLayout, ZoneType, worldConfig, distance2D, distanceToSegment } = loadWorld(seed);
+        const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
+        const { towns, roads } = layout.roadNetwork;
+        const { hub, chunkSize } = worldConfig;
+        assert.equal(towns.length, 2);
+        assert.ok(towns[0].y > 0 && towns[1].y < 0, 'one town in each half');
+        for (const town of towns) {
+            assert.ok(town.x + chunkSize / 2 <= worldConfig.towns.maxX, `${seed}: town in the hub third`);
+            assert.equal(layout.getZoneForChunk(layout.getChunk(town.x, town.y)), ZoneType.town);
+        }
+        const mainRoads = roads.filter(road => road.kind === 'main');
+        assert.equal(mainRoads.length, 2);
+        const reach = worldConfig.towns.plazaRadius + 2 * worldConfig.roads.sampleStep;
+        mainRoads.forEach((road, index) => {
+            const first = road.points[0];
+            const last = road.points[road.points.length - 1];
+            assert.ok(distance2D(first, hub) < reach, `${seed}: main road starts at the hub`);
+            assert.ok(distance2D(last, towns[index]) < reach, `${seed}: main road ends at its town`);
+            const sway = Math.max(...road.points.map(point => distanceToSegment(point, first, last)));
+            assert.ok(sway > 150, `${seed}: main road is almost straight`);
+        });
+    }
+});
+
+const direction = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+const turn = (from, to) => Math.abs(((to - from) * 180 / Math.PI + 540) % 360 - 180);
+
+/**
+ * How a road leaving `parent` at its first point turns from the parent's incoming course, and how the parent itself turns there.
+ * With `isJoin`, `points` arrives on the parent at its last point, and turns are measured from the parent's outgoing course.
+ */
+function forkTurns(points, parent, isJoin = false) {
+    const end = isJoin ? points[points.length - 1] : points[0];
+    const index = parent.points.findIndex(point => Math.hypot(point.x - end.x, point.y - end.y) < 1e-9);
+    assert.ok(index > 0 && index < parent.points.length - 1, 'the road starts on its parent');
+    const [before, at, after] = [parent.points[index - 1], parent.points[index], parent.points[index + 1]];
+    if (isJoin) {
+        const outgoing = direction(at, after);
+        return { road: turn(outgoing, direction(points[points.length - 2], end)), parent: turn(outgoing, direction(before, at)) };
+    }
+    const incoming = direction(before, at);
+    return { road: turn(incoming, direction(end, points[1])), parent: turn(incoming, direction(at, after)) };
+}
+
+/** A shallow fork is a Y: both roads turn about half the fork angle from the incoming road. */
+function isShallowFork(turns, roadsConfig) {
+    const isHalfFork = value => value >= roadsConfig.forkAngle.min / 2 - 5 && value <= roadsConfig.forkAngle.max / 2 + 5;
+    return isHalfFork(turns.road) && isHalfFork(turns.parent);
+}
+
+/** A wide fork leaves at about a right angle, the parent going straight on. */
+function isWideFork(turns, roadsConfig) {
+    return turns.road >= roadsConfig.wideForkAngle.min - 5 && turns.road <= roadsConfig.wideForkAngle.max + 5 && turns.parent <= 6;
+}
+
+test('about fifteen hamlets and camps: some crossed by a main road, the others at the end of a side road forking as a Y or at a right angle', () => {
+    const zones = new Set();
+    const forks = { shallow: 0, wide: 0 };
+    for (const seed of seeds) {
+        const { WorldLayout, ZoneType, worldConfig, distance2D, distanceToPoints } = loadWorld(seed);
+        const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
+        const { sites, roads } = layout.roadNetwork;
+        assert.equal(sites.length, worldConfig.sites.count, seed);
+        assert.ok(roads.every(road => road.width === worldConfig.roads.width), 'every road has the main road width');
+
+        const mainRoads = roads.filter(road => road.kind === 'main');
+        const roadHamlets = sites.filter(site => site.isOnMainRoad);
+        for (const hamlet of roadHamlets) {
+            assert.equal(hamlet.zone, ZoneType.hamlet);
+            assert.ok(mainRoads.some(road => distanceToPoints(hamlet, road.points) < 1e-6), `${seed}: a main road misses its hamlet`);
+        }
+        const { min, max } = worldConfig.sites.hamletsPerMainRoad;
+        assert.ok(roadHamlets.length >= 2 * min && roadHamlets.length <= 2 * max);
+
+        const branchSites = sites.filter(site => !site.isOnMainRoad);
+        const branches = roads.filter(road => road.kind === 'branch');
+        assert.equal(branches.length, branchSites.length);
+        branches.forEach((branch, index) => {
+            const site = branchSites[index];
+            zones.add(site.zone);
+            assert.ok([ZoneType.hamlet, ZoneType.camp].includes(site.zone));
+            const end = branch.points[branch.points.length - 1];
+            assert.ok(end.x === site.x && end.y === site.y, `${seed}: branch ${index} does not reach its site`);
+            const parent = roads.slice(0, roads.indexOf(branch)).find(road => distanceToPoints(branch.points[0], road.points) < 1e-9);
+            assert.ok(parent, `${seed}: branch ${index} starts off the roads`);
+            const turns = forkTurns(branch.points, parent);
+            const isShallow = isShallowFork(turns, worldConfig.roads);
+            assert.ok(isShallow || isWideFork(turns, worldConfig.roads), `${seed}: branch ${index} forks badly (${turns.road}°, road ${turns.parent}°)`);
+            forks[isShallow ? 'shallow' : 'wide']++;
+        });
+        sites.forEach((site, index) => {
+            assert.equal(layout.getZoneForChunk(layout.getChunk(site.x, site.y)), site.zone);
+            for (const other of sites.slice(index + 1)) {
+                assert.ok(distance2D(site, other) >= worldConfig.sites.minSpacing);
             }
-            else if (Math.abs(x) > 1 || Math.abs(y) > 1) {
-                forestChunk ??= chunk;
-            }
+        });
+        for (const road of roads) {
+            assert.ok(road.points.every(point => layout.isInWorldBounds(point.x, point.y)));
         }
     }
+    assert.equal(zones.size, 2, 'both hamlets and camps end side roads');
+    assert.ok(forks.wide > 0 && forks.shallow > 2 * forks.wide, `${forks.shallow} Y forks, ${forks.wide} right-angle forks`);
+});
 
-    for (const chunk of [forestChunk, townChunk]) {
+test('links join the two main roads, leaving one and merging into the other as Y forks', () => {
+    for (const seed of seeds) {
+        const { WorldLayout, worldConfig, distanceToPoints } = loadWorld(seed);
+        const { roads } = new WorldLayout({ playerInitX: 0, playerInitY: 0 }).roadNetwork;
+        const [north, south] = roads.filter(road => road.kind === 'main');
+        const links = roads.filter(road => road.kind === 'link');
+        assert.equal(links.length, worldConfig.roads.linkCount, seed);
+        for (const link of links) {
+            const [from, to] = distanceToPoints(link.points[0], north.points) < 1e-9 ? [north, south] : [south, north];
+            const leave = forkTurns(link.points, from);
+            const join = forkTurns(link.points, to, true);
+            assert.ok(isShallowFork(leave, worldConfig.roads), `${seed}: link leaves badly (${leave.road}°, road ${leave.parent}°)`);
+            assert.ok(isShallowFork(join, worldConfig.roads), `${seed}: link joins badly (${join.road}°, road ${join.parent}°)`);
+        }
+    }
+});
+
+test('chunk population is reproducible, keeps solid items apart and off the roads, and fills every kind of place', () => {
+    const { WorldLayout, ChunkPopulator, ZoneType, worldConfig } = loadWorld('refactor');
+    const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
+    const populator = new ChunkPopulator(layout, shapes);
+    const { chunkSize } = worldConfig;
+    const { towns, sites, roads } = layout.roadNetwork;
+    const fixedAssets = ['ground', 'plazaGround', 'center'];
+
+    const chunkOf = point => ({ x: Math.round(point.x / chunkSize) * chunkSize, y: Math.round(point.y / chunkSize) * chunkSize });
+    // Every place, and a few chunks crossed by each main road.
+    const roadChunks = roads.filter(road => road.kind === 'main').flatMap(road => [0.3, 0.6].map(ratio => chunkOf(road.points[Math.floor(road.points.length * ratio)])));
+    const chunks = [...towns, ...sites.slice(0, 5), ...roadChunks];
+    let forestChunk;
+    for (let x = -14; x <= 14 && !forestChunk; x++) {
+        const chunk = { x: x * chunkSize, y: chunkSize };
+        if (layout.getZoneForChunk(layout.getChunk(chunk.x, chunk.y)) === null) {
+            forestChunk = chunk;
+        }
+    }
+    chunks.push(forestChunk);
+
+    for (const chunk of chunks) {
         const items = populator.populate(chunk.x, chunk.y);
         assert.deepEqual(populator.populate(chunk.x, chunk.y), items);
         for (const item of items) {
             assert.ok(Math.abs(item.x - chunk.x) <= 250 && Math.abs(item.y - chunk.y) <= 250);
+            if (!fixedAssets.includes(item.asset.asset)) {
+                assert.ok(!layout.isNearRoad(item, 0), `${item.asset.asset} stands on a road`);
+            }
         }
         // Squares that do not overlap keep their inscribed circles apart.
         const solids = items.filter(item => shapes.getShape(item.asset, item.variant).isSolid && item.asset.asset !== 'grass');
@@ -124,11 +277,22 @@ test('chunk population is reproducible, keeps solid items apart and leaves grass
         }
     }
 
-    const forestItems = populator.populate(forestChunk.x, forestChunk.y);
-    assert.ok(forestItems.some(item => item.asset.asset === 'grass'));
-    assert.ok(forestItems.some(item => item.asset.asset === 'tree'));
-    const townItems = populator.populate(townChunk.x, townChunk.y);
+    const assetsIn = chunk => populator.populate(chunk.x, chunk.y).map(item => item.asset.asset);
+    const forestItems = assetsIn(forestChunk);
+    assert.ok(forestItems.includes('grass') && forestItems.includes('tree'));
+    const town = towns[0];
+    const townItems = populator.populate(town.x, town.y);
     assert.ok(!townItems.some(item => item.asset.asset === 'grass'));
-    assert.ok(townItems.some(item => item.asset.asset === 'center' && item.x === townChunk.x && item.y === townChunk.y));
+    assert.ok(townItems.some(item => item.asset.asset === 'center' && item.x === town.x && item.y === town.y));
     assert.ok(townItems.some(item => item.asset.asset === 'house'));
+    const hamlet = sites.find(site => site.zone === ZoneType.hamlet && !site.isOnMainRoad);
+    assert.ok(assetsIn(hamlet).includes('house'));
+    const roadHamlet = sites.find(site => site.isOnMainRoad);
+    assert.ok(assetsIn(roadHamlet).includes('house'), 'a hamlet crossed by a main road keeps houses beside the road');
+    const camp = sites.find(site => site.zone === ZoneType.camp);
+    assert.ok(assetsIn(camp).includes('rock'));
+    for (const site of [hamlet, camp]) {
+        const clearing = populator.populate(site.x, site.y).filter(item => item.asset.kind === 'biome' && Math.hypot(item.x - site.x, item.y - site.y) < 80);
+        assert.equal(clearing.length, 0, `forest inside the clearing at ${site.x}/${site.y}`);
+    }
 });

@@ -1,13 +1,15 @@
+import type { Point2D } from '../../math/geometry';
 import { WorldPlacement } from './world-placement';
 import { worldConfig } from './world-config';
 import { isInWorldBounds } from './world-bounds';
 import { BiomeType, ZoneType, type BiomeItem, type ZoneItem } from './world-types';
 import { Biomes } from './biomes';
+import { RoadNetwork } from './road-network';
 
 export type ItemLoadRequest = {
     kind: 'biome';
     item: BiomeItem;
-    /** The chunk also holds a zone. */
+    /** The chunk holds a zone that keeps ground cover out of the whole chunk. */
     isInZone: boolean;
 } | {
     kind: 'zone';
@@ -18,6 +20,7 @@ export type ItemLoadRequest = {
 export class WorldLayout extends WorldPlacement {
     readonly biome = BiomeType.forest;
     readonly ground = Biomes.biomes[BiomeType.forest].ground;
+    readonly roadNetwork = new RoadNetwork();
     private readonly zones = new Map<string, ZoneType>();
 
     constructor(spawn: { playerInitX: number; playerInitY: number }) {
@@ -26,16 +29,16 @@ export class WorldLayout extends WorldPlacement {
             y: spawn.playerInitY,
             minDistance: worldConfig.spawnMinDistanceFromPlayerSpawn,
         });
-        for (let index = 0; index < worldConfig.zoneCount[ZoneType.town]; index++) {
-            this.zones.set(this.getZoneRandomChunk(ZoneType.town, index), ZoneType.town);
+        for (const site of [...this.roadNetwork.towns, ...this.roadNetwork.sites]) {
+            this.zones.set(this.getChunk(site.x, site.y), site.zone);
         }
         this.zones.set(this.getChunk(worldConfig.hub.x, worldConfig.hub.y), ZoneType.hub);
     }
 
     getItemsForChunk(x: number, y: number): ItemLoadRequest[] {
         const zone = this.zones.get(this.getChunk(x, y));
-        // The hub clears only its own circle, so the rest of its chunk keeps its ground cover.
-        const isInZone = !!zone && zone !== ZoneType.hub;
+        // A zone with a clearing keeps the rest of its chunk covered.
+        const isInZone = !!zone && !Biomes.zones[zone].clearingRadius;
         const biomeItems: ItemLoadRequest[] = Biomes.biomes[BiomeType.forest].items.map(item => ({ kind: 'biome', item, isInZone }));
         const zoneItems: ItemLoadRequest[] = zone ? Biomes.zones[zone].items.map(item => ({ kind: 'zone', item, zone })) : [];
         return [...zoneItems, ...biomeItems];
@@ -62,9 +65,21 @@ export class WorldLayout extends WorldPlacement {
         return isInWorldBounds(x, y, worldConfig.safeDrawWorldSize);
     }
 
-    /** Inside the hub town, where no biome item grows. */
-    isInHub(x: number, y: number) {
-        const { hub } = worldConfig;
-        return (x - hub.x) ** 2 + (y - hub.y) ** 2 < hub.radius ** 2;
+    /** Inside the clearing of the hub, a hamlet or a camp, where no biome item grows. */
+    isInClearing(x: number, y: number) {
+        const zone = this.zones.get(this.getChunk(x, y));
+        const radius = zone ? Biomes.zones[zone].clearingRadius : undefined;
+        if (!radius) {
+            return false;
+        }
+        const { chunkSize } = worldConfig;
+        const centerX = Math.round(x / chunkSize) * chunkSize;
+        const centerY = Math.round(y / chunkSize) * chunkSize;
+        return (x - centerX) ** 2 + (y - centerY) ** 2 < radius ** 2;
+    }
+
+    /** Whether a disc around the point touches a road; the point's chunk must hold the whole disc. */
+    isNearRoad(point: Point2D, radius: number) {
+        return this.roadNetwork.isNearRoad(point, radius);
     }
 }

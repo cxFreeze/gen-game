@@ -19,8 +19,15 @@ interface Footprint {
 
 type SpreadItem = BiomeItem | Extract<ZoneItem, { placement: PlacementRules }>;
 type FixedItem = Extract<ZoneItem, { chunkPlacement: unknown }>;
+type RingItem = Extract<ZoneItem, { ringPlacement: unknown }>;
 
-/** Fills a chunk with the items of its biome and zone; an item never overlaps a solid item placed before it. */
+/** Gap kept between a road edge and the items beside it. */
+const roadGap = { model: 4, groundCover: 1 };
+
+/**
+ * Fills a chunk with the items of its biome and zone; an item never overlaps a solid item placed before it.
+ * Only fixed zone items (grounds, the hub layout) may lie on a road.
+ */
 export class ChunkPopulator {
     private readonly chunkSize = worldConfig.chunkSize;
 
@@ -40,6 +47,9 @@ export class ChunkPopulator {
                 if ('chunkPlacement' in item) {
                     const variant = item.chunkPlacement.variant ?? this.pickVariant(asset, `${item.asset}${chunkX}${chunkY}${zone}${chunkX}${chunkY}`);
                     this.placeFixedItem(item, asset, variant, chunkX, chunkY, items, solids);
+                }
+                else if ('ringPlacement' in item) {
+                    this.placeRingItems(item, asset, `${item.asset}${chunkX}${chunkY}${zone}ring`, chunkX, chunkY, items, solids);
                 }
                 else {
                     this.spreadItems(item, asset, (x, y) => `${item.asset}${x}${y}${zone}`, false, chunkX, chunkY, items, solids);
@@ -64,6 +74,26 @@ export class ChunkPopulator {
         items.push(placement);
     }
 
+    /** Evenly spread on the ring from a random angle; an item that would block a road or overlap is left out. */
+    private placeRingItems(item: RingItem, asset: WorldAssetRef, seed: string, chunkX: number, chunkY: number, items: WorldItemPlacement[], solids: Footprint[]) {
+        const { radius, count, sizeRatio = 0 } = item.ringPlacement;
+        const total = count.min + Random.pickIndex(`${seed}count`, count.max - count.min + 1);
+        const spacing = 2 * Math.PI / total;
+        const startAngle = Random.randomRange(`${seed}angle`, 0, spacing);
+        for (let index = 0; index < total; index++) {
+            const angle = startAngle + index * spacing + Random.randomRange(`${seed}${index}shift`, -0.25, 0.25) * spacing;
+            const x = radius * Math.cos(angle);
+            const y = radius * Math.sin(angle);
+            const variant = this.pickVariant(asset, `${seed}${index}`);
+            const size = sizeRatio > 0 ? 1 + Random.randomRange(`${seed}${index}size`, -sizeRatio, sizeRatio) : 1;
+            // The model front faces the ring center.
+            const placement = { asset, variant, x: chunkX + x, y: chunkY + y, z: 0, rotation: Math.atan2(-x, -y), sizeRatio: size };
+            if (this.claimSpace(placement, chunkX, chunkY, solids)) {
+                items.push(placement);
+            }
+        }
+    }
+
     private spreadItems(item: SpreadItem, asset: WorldAssetRef, getVariantSeed: (cellX: number, cellY: number) => string, isGroundCover: boolean,
         chunkX: number, chunkY: number, items: WorldItemPlacement[], solids: Footprint[]) {
         const rules = item.placement;
@@ -75,9 +105,6 @@ export class ChunkPopulator {
                 const cellX = chunkX + xIndex;
                 const cellY = chunkY + yIndex;
                 const variant = this.pickVariant(asset, getVariantSeed(cellX, cellY));
-                if (this.layout.isInHub(cellX, cellY)) {
-                    continue;
-                }
                 const placementAsset = this.getPlacementAsset(`${item.asset}${variant}`, rules);
                 if (!this.layout.randBoolItem(drawRate, `${placementAsset.name}draw`, cellX, cellY)) {
                     continue;
@@ -99,24 +126,38 @@ export class ChunkPopulator {
         const rotation = this.layout.randNumberItem(`${rules.name}rotate`, cellX, cellY) / 100 * Math.PI * 2;
         const position = this.getDisplacedPosition(rules, cellX, cellY, chunkX, chunkY);
         const placement = { asset, variant, ...position, z: -sinking, rotation, sizeRatio };
-
-        if (!this.layout.isInWorldBounds(placement.x, placement.y)) {
+        if (this.layout.isInClearing(position.x, position.y)) {
             return undefined;
         }
+        return this.claimSpace(placement, chunkX, chunkY, solids) ? placement : undefined;
+    }
+
+    /**
+     * Whether a model fits here: inside the world and its chunk, off the roads and clear of the solid items placed before it.
+     * A solid model that fits keeps its space for the next items.
+     */
+    private claimSpace(placement: WorldItemPlacement, chunkX: number, chunkY: number, solids: Footprint[]): boolean {
+        if (!this.layout.isInWorldBounds(placement.x, placement.y)) {
+            return false;
+        }
+        const shape = this.shapes.getShape(placement.asset, placement.variant);
         const footprint = this.getFootprint(shape, placement);
-        if (!this.isInChunk(footprint, chunkX, chunkY) || solids.some(solid => this.overlaps(solid, footprint))) {
-            return undefined;
+        const radius = Math.max(...footprint.corners.map(corner => Math.hypot(corner.x - placement.x, corner.y - placement.y)));
+        if (!this.isInChunk(footprint, chunkX, chunkY)
+            || this.layout.isNearRoad(placement, radius + roadGap.model)
+            || solids.some(solid => this.overlaps(solid, footprint))) {
+            return false;
         }
         if (shape.isSolid) {
             solids.push(footprint);
         }
-        return placement;
+        return true;
     }
 
     private placeGroundCover(asset: WorldAssetRef, variant: number, rules: PlacementAsset, cellX: number, cellY: number, chunkX: number, chunkY: number): WorldItemPlacement | undefined {
         const sizeRatio = rules.sizeRatio > 0 ? this.layout.getSizeRatio(rules, cellX, cellY, false) : 1;
         const position = this.getDisplacedPosition(rules, cellX, cellY, chunkX, chunkY);
-        if (!this.layout.isInWorldBounds(position.x, position.y)) {
+        if (!this.layout.isInWorldBounds(position.x, position.y) || this.layout.isInClearing(position.x, position.y) || this.layout.isNearRoad(position, roadGap.groundCover)) {
             return undefined;
         }
         return { asset, variant, ...position, z: 0, rotation: 0, sizeRatio };

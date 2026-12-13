@@ -1,7 +1,7 @@
 import type { Biome3DAssetType, BiomeAssetType, EnemyAsset, ZoneAssetType } from './asset-types.interface';
 
 export enum BiomeType { forest = 1 }
-export enum ZoneType { town = 1, hub = 2 }
+export enum ZoneType { town = 1, hub = 2, hamlet = 3, camp = 4 }
 
 export interface Biome {
     ground: Biome3DAssetType;
@@ -13,6 +13,11 @@ export interface Zone {
     ground: ZoneAssetType;
     items: ZoneItem[];
     enemySpawns?: EnemySpawn[];
+    /**
+     * Radius around the chunk center where no biome item grows; ground cover still grows outside it.
+     * Without it, biome items fill the gaps of the whole chunk, except ground cover.
+     */
+    clearingRadius?: number;
 }
 
 /** How items of one type spread over a chunk. */
@@ -38,7 +43,7 @@ export interface BiomeItem {
     isGroundCover?: boolean;
 }
 
-/** A zone item spread over the chunk, or placed once at a fixed offset from the chunk center. */
+/** A zone item spread over the chunk, placed once at a fixed offset from the chunk center, or set on a ring around it. */
 export type ZoneItem = {
     asset: ZoneAssetType;
     /** Items per 1000 × 1000 area. */
@@ -47,7 +52,18 @@ export type ZoneItem = {
 } | {
     asset: ZoneAssetType;
     chunkPlacement: FixedPlacement;
+} | {
+    asset: ZoneAssetType;
+    ringPlacement: RingPlacement;
 };
+
+/** Items evenly spread on a circle around the chunk center, at a random angle, their front facing the center. */
+export interface RingPlacement {
+    radius: number;
+    count: { min: number; max: number };
+    /** Random size variation; 0 by default. */
+    sizeRatio?: number;
+}
 
 export interface FixedPlacement {
     x: number;

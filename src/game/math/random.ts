@@ -53,6 +53,11 @@ export abstract class Random {
         return Math.floor(this.seededRand(input) * length);
     }
 
+    /** Returns a number in [min, max), always the same for a given input. */
+    static randomRange(input: string, min: number, max: number): number {
+        return min + this.seededRand(input) * (max - min);
+    }
+
     static randomBool(input: string, probability: number): boolean {
         return this.seededRand(input) < probability;
     }

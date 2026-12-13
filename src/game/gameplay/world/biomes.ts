@@ -1,16 +1,15 @@
+import { directionFromAngle } from './compass';
 import { worldConfig } from './world-config';
 import { Biome, BiomeType, type FixedPlacement, Zone, ZoneType } from './world-types';
 
 /** Hub house variants, in catalog order. */
 const hubHouse = { large: 0, small: 1, narrow: 2 } as const;
 
-/**
- * A spot on a circle around the hub plaza, the model front (its door) facing the plaza.
- * Angles are in degrees, clockwise on screen from north (+y); east, screen right, is −x.
- */
+/** A spot on a circle around the hub plaza, the model front (its door) facing the plaza; see `directionFromAngle` for angles. */
 function aroundPlaza(angle: number, radius: number, variant = 0): FixedPlacement {
-    const x = -radius * Math.sin(angle * Math.PI / 180);
-    const y = radius * Math.cos(angle * Math.PI / 180);
+    const direction = directionFromAngle(angle);
+    const x = radius * direction.x;
+    const y = radius * direction.y;
     return { x, y, z: 0, rotation: Math.atan2(-x, -y), variant };
 }
 
@@ -86,6 +85,7 @@ export class Biomes {
         // The starting town: a small fixed ring of houses around the plaza, open to the south (the player spawn) and to the east (the world).
         [ZoneType.hub]: {
             ground: 'ground',
+            clearingRadius: worldConfig.hub.radius,
             items: [
                 {
                     asset: 'ground',
@@ -106,6 +106,40 @@ export class Biomes {
                 { asset: 'house', chunkPlacement: aroundPlaza(140, 125, hubHouse.small) },
                 { asset: 'tower', chunkPlacement: aroundPlaza(-150, 125) },
             ],
+        },
+        // A few houses around a small clearing, on a main road or at the end of a branch; houses that would block a road are left out.
+        [ZoneType.hamlet]: {
+            ground: 'ground',
+            clearingRadius: worldConfig.sites.hamletRadius,
+            items: [
+                {
+                    asset: 'ground',
+                    chunkPlacement: { x: 0, y: -worldConfig.sites.hamletRadius, z: worldConfig.sites.hamletRadius },
+                },
+                {
+                    asset: 'house',
+                    ringPlacement: { radius: 90, count: { min: 4, max: 6 } },
+                },
+            ],
+        },
+        // A bare dirt clearing ringed with rocks, crowded with monsters.
+        [ZoneType.camp]: {
+            ground: 'ground',
+            clearingRadius: worldConfig.sites.campRadius,
+            items: [
+                {
+                    asset: 'ground',
+                    chunkPlacement: { x: 0, y: -worldConfig.sites.campRadius, z: worldConfig.sites.campRadius },
+                },
+                {
+                    asset: 'rock',
+                    ringPlacement: { radius: 65, count: { min: 6, max: 9 }, sizeRatio: 0.4 },
+                },
+            ],
+            enemySpawns: [{
+                enemy: 'blob',
+                spawnRate: 3,
+            }],
         },
     };
 

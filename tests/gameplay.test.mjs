@@ -149,9 +149,10 @@ test('patrol permits returning toward spawn when outside its allowed area', () =
 });
 
 test('world and chunk boundaries keep their strict edge semantics', () => {
-    assert.equal(isInWorldBounds(49, -49, 100), true);
-    assert.equal(isInWorldBounds(50, 0, 100), false);
-    assert.equal(isInWorldBounds(0, -50, 100), false);
+    const strip = { length: 100, height: 40 };
+    assert.equal(isInWorldBounds(49, -19, strip), true);
+    assert.equal(isInWorldBounds(50, 0, strip), false);
+    assert.equal(isInWorldBounds(0, -20, strip), false);
     assert.equal(isInChunkBounds({ minX: -49, maxX: 49, minY: -49, maxY: 49 }, 0, 0, 100), true);
     assert.equal(isInChunkBounds({ minX: -50, maxX: 49, minY: -49, maxY: 49 }, 0, 0, 100), false);
 });
