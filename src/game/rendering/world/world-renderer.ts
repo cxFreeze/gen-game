@@ -357,7 +357,6 @@ export class WorldRenderer {
 
         item.computeWorldMatrix(true);
         this.optimizeStaticMesh(item, asset);
-        GameRuntime.scene.addMesh(item);
 
         return item;
     }
@@ -555,7 +554,7 @@ export class WorldRenderer {
     }
 
     private deleteMeshFromScene(mesh: AbstractMesh) {
-        GameRuntime.scene.removeMesh(mesh);
+        // dispose() already removes the mesh (and its collider child) from the scene and the shadow casters.
         mesh.dispose();
     }
 

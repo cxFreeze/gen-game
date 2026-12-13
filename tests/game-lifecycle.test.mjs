@@ -111,6 +111,7 @@ function createRuntime(loadAssets) {
     }
     class Scene {
         meshes = [{}, {}, {}];
+        onNewMeshAddedObservable = { add() {} };
         constructor() {
  scenes.push(this); 
 }

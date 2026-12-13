@@ -103,6 +103,10 @@ export class GameRuntime {
         this._scene.useRightHandedSystem = true;
         this._scene.collisionsEnabled = true;
         this._scene.performancePriority = ScenePerformancePriority.Intermediate;
+        // Intermediate priority makes every new mesh skip frustum culling; keep culling on.
+        this._scene.onNewMeshAddedObservable.add((mesh) => {
+            mesh.alwaysSelectAsActiveMesh = false;
+        });
         this._scene.blockMaterialDirtyMechanism = true;
         this._scene.autoClear = false;
         this._scene.autoClearDepthAndStencil = false;
