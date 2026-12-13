@@ -7,7 +7,8 @@ import { Biomes } from './biomes';
 export type ItemLoadRequest = {
     kind: 'biome';
     item: BiomeItem;
-    noSprite: boolean;
+    /** The chunk also holds a zone. */
+    isInZone: boolean;
 } | {
     kind: 'zone';
     item: ZoneItem;
@@ -34,16 +35,16 @@ export class WorldLayout extends WorldPlacement {
 
     getItemsForChunk(x: number, y: number): ItemLoadRequest[] {
         const zone = this.zones.get(this.getChunk(x, y));
-        const biomeItems: ItemLoadRequest[] = Biomes.biomes[BiomeType.forest].items.map(item => ({ kind: 'biome', item, noSprite: !!zone }));
+        const biomeItems: ItemLoadRequest[] = Biomes.biomes[BiomeType.forest].items.map(item => ({ kind: 'biome', item, isInZone: !!zone }));
         const zoneItems: ItemLoadRequest[] = zone ? Biomes.zones[zone].items.map(item => ({ kind: 'zone', item, zone })) : [];
         return [...zoneItems, ...biomeItems];
     }
 
-    getDrawCount(request: ItemLoadRequest, x: number, y: number) {
-        const item = request.item;
-        if (request.kind === 'biome' && request.item.boostDrawCount && request.item.boostDrawCountRate
-            && this.randBoolItem(request.item.boostDrawCountRate, item.asset + this.getBiomeChunk(x, y), 0, 0)) {
-            return request.item.boostDrawCount;
+    /** Items per 1000 × 1000 area; some biome chunks get a boosted count. */
+    getDrawCount(item: { asset: string; drawCount: number; boostDrawCount?: number; boostDrawCountRate?: number }, x: number, y: number) {
+        if (item.boostDrawCount && item.boostDrawCountRate
+            && this.randBoolItem(item.boostDrawCountRate, item.asset + this.getBiomeChunk(x, y), 0, 0)) {
+            return item.boostDrawCount;
         }
         return item.drawCount;
     }

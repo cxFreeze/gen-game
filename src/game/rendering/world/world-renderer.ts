@@ -2,31 +2,35 @@ import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
 import { Sprite } from '@babylonjs/core/Sprites/sprite.js';
 import { worldConfig } from '../../gameplay/world/world-config';
-import type { ItemLoadRequest, WorldLayout } from '../../gameplay/world/world-layout';
+import type { WorldItemPlacement } from '../../gameplay/world/world-items.interface';
+import type { WorldLayout } from '../../gameplay/world/world-layout';
+import { Random } from '../../math/random';
 import { GameRuntime } from '../../runtime/game-runtime';
 import { AssetManager } from '../assets/assets';
-import { GG3DAsset, GGAsset, GGSpriteAsset } from '../assets/gg-asset';
+import { GG3DAsset, GGSpriteAsset, type GGAsset } from '../assets/gg-asset';
 import { LightingManager } from '../lighting/lighting';
 import { renderConfig } from '../scene/render-config';
 import { isMeshInChunkBounds } from './chunk-bounds';
 import type { LoadedMesh, LoadedSprite, PreLoadedItem } from './chunk-types.interface';
 import { RenderQueue } from './render-queue';
 
+/** Sprites sink slightly so that their bottom edge never floats above the ground. */
+const spriteGroundOffset = -1;
+const spriteFlipChance = 0.3;
 
+const waveSpeed = 0.4;
+const waveAmplitude = 0.05;
+const waveFrequency = 10;
+
+/** Draws the items that gameplay places in each chunk, with the ground tiles and the world fences. */
 export class WorldRenderer {
 
     private itemCnt = 0;
 
-    private readonly enableDeviation = true;
-
     private readonly chunkSize = worldConfig.chunkSize;
 
-    private get currentBiome() {
-        return this.placement.biome;
-    }
-
     private readonly loadedChunksItems: { [key: string]: { meshes: LoadedMesh[], sprites: LoadedSprite[] } } = {};
-    private readonly preLoadedChunksItems: { [key: string]: { meshes: PreLoadedItem[], sprites: PreLoadedItem[] } } = {};
+    private readonly preLoadedChunksItems: { [key: string]: PreLoadedItem[] } = {};
     private readonly renderQueue = new RenderQueue(renderConfig.itemLoadBatchSize, renderConfig.framesWithoutDraw);
     private readonly lightingManager = LightingManager.getInstance();
 
@@ -48,7 +52,7 @@ export class WorldRenderer {
         this.instance = new WorldRenderer(layout);
     }
 
-    private constructor(private readonly placement: WorldLayout) {
+    private constructor(private readonly layout: WorldLayout) {
         this.initRenderLoopExtras();
 
         this.loadFences();
@@ -59,33 +63,28 @@ export class WorldRenderer {
             if (this.renderQueue.processFrame()) {
                 GameRuntime.finishLoading();
             }
-
-            const time = performance.now() * 0.002; // Temps simulé (ralenti)
-            const waveSpeed = 0.4; // Vitesse de propagation de l'onde
-            const waveAmplitude = 0.05; // Amplitude du mouvement
-            const waveFrequency = 10; // Fréquence spatiale
-
-            // sprite animation
-            for (const chunk in this.loadedChunksItems) {
-                if (!Object.hasOwn(this.loadedChunksItems, chunk)) {
-                    continue;
-                }
-                const sprites = this.loadedChunksItems[chunk].sprites;
-                for (let spriteIndex = 0; spriteIndex < sprites.length; spriteIndex++) {
-                    const item = sprites[spriteIndex];
-                    const x = item.sprite.position.x;
-                    const z = item.sprite.position.z;
-                    const wave = Math.sin(x * waveFrequency + time * waveSpeed) *
-                        Math.cos(z * waveFrequency + time * waveSpeed) *
-                        waveAmplitude;
-                    item.sprite.angle = wave;
-                }
-            }
+            this.animateSprites();
         });
     }
 
+    /** Sways the grass sprites with a slow wave. */
+    private animateSprites() {
+        const time = performance.now() * 0.002;
+        for (const chunk in this.loadedChunksItems) {
+            if (!Object.hasOwn(this.loadedChunksItems, chunk)) {
+                continue;
+            }
+            const sprites = this.loadedChunksItems[chunk].sprites;
+            for (let spriteIndex = 0; spriteIndex < sprites.length; spriteIndex++) {
+                const sprite = sprites[spriteIndex].sprite;
+                const x = sprite.position.x;
+                const z = sprite.position.z;
+                sprite.angle = Math.sin(x * waveFrequency + time * waveSpeed) * Math.cos(z * waveFrequency + time * waveSpeed) * waveAmplitude;
+            }
+        }
+    }
 
-    // Chunk MANAGEMENT
+    // CHUNKS
 
     unloadChunk(chunk: string, onUnloaded: () => void, shouldUnload: () => boolean) {
         if (!this.loadedChunksItems[chunk]) {
@@ -114,58 +113,60 @@ export class WorldRenderer {
         });
     }
 
-    loadChunk(chunk: string) {
+    loadChunk(chunk: string, items: readonly WorldItemPlacement[]) {
         if (this.loadedChunksItems[chunk]) {
             return;
         }
         this.loadedChunksItems[chunk] = { meshes: [], sprites: [] };
         const [x, y] = chunk.split('/').map((val) => parseInt(val));
 
-        if (!this.placement.isInWorldBounds(x, y)) {
+        if (!this.layout.isInWorldBounds(x, y)) {
             this.loadGround(x, y, AssetManager.getWorldAsset('ocean'));
             return;
         }
         this.loadGround(x, y);
-        this.loadPreLoadedItems(x, y);
+        this.loadPreLoadedItems(chunk);
 
-        this.loadItems(x, y);
+        for (const item of items) {
+            this.renderQueue.enqueue(() => this.drawPlacement(chunk, item));
+        }
     }
 
     private loadGround(chunkX: number, chunkY: number, asset: GG3DAsset | null = null): void {
-        const assetType = this.placement.ground;
-
+        const groundVariants = AssetManager.getVariants({ kind: 'biome', biome: this.layout.biome, asset: this.layout.ground });
         const bound = this.chunkSize / 2;
         let xIndex = -bound;
 
         while (xIndex < bound) {
-            let biggestAsset = 0;
+            let widestTile = 0;
             let yIndex = -bound;
 
             while (yIndex < bound) {
                 const absX = chunkX + xIndex;
                 const absY = chunkY + yIndex;
+                const tile = asset ?? this.pickGroundTile(groundVariants, absX, absY);
+                yIndex += tile.height;
+                widestTile = Math.max(widestTile, tile.width);
 
-                const rAsset = asset ?? AssetManager.getAsset(this.currentBiome, assetType, assetType + absX + absY);
-
-                yIndex += rAsset.safeZone;
-
-                if (rAsset.safeZone > biggestAsset) {
-                    biggestAsset = rAsset.safeZone;
-                }
-
-
-                const ground = rAsset.mesh.createInstance(rAsset.name + this.itemCnt);
+                const ground = tile.mesh.createInstance(tile.name + this.itemCnt);
                 this.itemCnt++;
-
-
-                ground.position.set(absX + rAsset.width / 2, 0, absY + rAsset.height / 2);
-                this.optimizeStaticMesh(ground, rAsset);
-                this.loadedChunksItems[`${chunkX}/${chunkY}`].meshes.push({ mesh: ground, asset: rAsset });
+                ground.position.set(absX + tile.width / 2, 0, absY + tile.height / 2);
+                this.optimizeStaticMesh(ground, tile);
+                this.loadedChunksItems[`${chunkX}/${chunkY}`].meshes.push({ mesh: ground, asset: tile });
             }
-            xIndex += biggestAsset;
+            xIndex += widestTile;
         }
     }
 
+    private pickGroundTile(variants: readonly GGAsset[], x: number, y: number): GG3DAsset {
+        const tile = variants.length > 1 ? variants[Random.pickIndex(`ground${x}${y}rndast`, variants.length)] : variants[0];
+        if (!(tile instanceof GG3DAsset)) {
+            throw new Error('Ground tiles must be 3D assets');
+        }
+        return tile;
+    }
+
+    /** Lines the world edges with fences, drawn with the chunk they stand in. */
     private loadFences() {
         const fence = AssetManager.getWorldAsset('fence');
 
@@ -176,163 +177,58 @@ export class WorldRenderer {
         const fenceWidth = worldSize / Math.floor(worldSize / baseFenceWidth);
         const sizeRatio = fenceWidth / baseFenceWidth;
 
-        const origDrawPointVariable = -worldSize / 2 + fenceWidth / 2;
-        const origDrawPointConst = worldSize / 2;
+        const firstFence = -worldSize / 2 + fenceWidth / 2;
+        const edge = worldSize / 2;
 
-        let y = origDrawPointVariable;
-        let x = -origDrawPointConst;
-
-        while (y < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio, Math.PI / 2);
-            y += fenceWidth;
+        for (let along = firstFence; along < edge; along += fenceWidth) {
+            this.addToPreLoadedItems({ asset: fence, x: -edge, y: along, z: 0, sizeRatio, rotate: Math.PI / 2 });
+            this.addToPreLoadedItems({ asset: fence, x: edge, y: along, z: 0, sizeRatio, rotate: Math.PI / 2 });
+            this.addToPreLoadedItems({ asset: fence, x: along, y: -edge, z: 0, sizeRatio, rotate: 0 });
+            this.addToPreLoadedItems({ asset: fence, x: along, y: edge, z: 0, sizeRatio, rotate: 0 });
         }
-
-        y = origDrawPointVariable;
-        x = origDrawPointConst;
-        while (y < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio, Math.PI / 2);
-            y += fenceWidth;
-        }
-
-        y = -origDrawPointConst;
-        x = origDrawPointVariable;
-        while (x < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio);
-            x += fenceWidth;
-        }
-
-        y = origDrawPointConst;
-        x = origDrawPointVariable;
-        while (x < worldSize / 2) {
-            this.addToPreLoadedItems(fence, x, y, 0, sizeRatio);
-            x += fenceWidth;
-        }
-
     }
 
-    // ITEMS MANAGEMENT
+    private addToPreLoadedItems(item: PreLoadedItem): void {
+        const chunk = this.layout.getChunk(item.x, item.y);
+        this.preLoadedChunksItems[chunk] ??= [];
+        this.preLoadedChunksItems[chunk].push(item);
+    }
 
-    private loadPreLoadedItems(chunkX: number, chunkY: number) {
-        const chunk = `${chunkX}/${chunkY}`;
-        if (!this.preLoadedChunksItems[chunk]) {
-            return;
-        }
-
-        this.preLoadedChunksItems[chunk].meshes.forEach((item) => {
+    private loadPreLoadedItems(chunk: string) {
+        for (const item of this.preLoadedChunksItems[chunk] ?? []) {
             this.renderQueue.enqueue(() => {
                 const mesh = this.drawItem(item.asset, item.x, item.y, item.z, item.sizeRatio, item.rotate);
-                if (mesh) {
-                    this.loadedChunksItems[chunk].meshes.push({ mesh, asset: item.asset });
-                }
+                this.loadedChunksItems[chunk]?.meshes.push({ mesh, asset: item.asset });
             });
-        });
-    }
-
-    private loadItems(chunkX: number, chunkY: number) {
-        for (const request of this.placement.getItemsForChunk(chunkX, chunkY)) {
-            this.loadItemType(request, chunkX, chunkY);
         }
     }
 
-    private loadItemType(request: ItemLoadRequest, chunkX: number, chunkY: number): void {
-        const drawCount = this.placement.getDrawCount(request, chunkX, chunkY);
+    // DRAWING
 
-        if (request.kind === 'zone' && request.item.chunkPlacement) {
-            const placement = request.item.chunkPlacement;
-            const rAsset = AssetManager.getZoneAsset(request.zone, request.item.asset, request.item.asset + chunkX + chunkY + request.zone + chunkX + chunkY);
-            const nItem = this.drawItem(rAsset, chunkX + placement.x, chunkY + placement.y, placement.z);
-            if (nItem) {
-                this.loadedChunksItems[`${chunkX}/${chunkY}`].meshes.push({ mesh: nItem, asset: rAsset });
-            }
+    private drawPlacement(chunk: string, placement: WorldItemPlacement) {
+        const chunkItems = this.loadedChunksItems[chunk];
+        if (!chunkItems) {
             return;
         }
-
-        const drawRate = this.getDrawRate(request, drawCount);
-
-        const bound = this.chunkSize / 2;
-        let xIndex = -bound;
-
-        while (xIndex < bound) {
-
-            let biggestAsset = 0;
-            let yIndex = -bound;
-
-            while (yIndex < bound) {
-                const absX = chunkX + xIndex;
-                const absY = chunkY + yIndex;
-
-                let rAsset: GGAsset;
-
-                if (request.kind === 'zone') {
-                    rAsset = AssetManager.getZoneAsset(request.zone, request.item.asset, request.item.asset + absX + absY + request.zone);
-                }
-                else {
-                    rAsset = AssetManager.getAsset(this.currentBiome, request.item.asset, request.item.asset + absX + absY);
-                }
-
-                yIndex += rAsset.safeZone;
-
-                if (rAsset.safeZone > biggestAsset) {
-                    biggestAsset = rAsset.safeZone;
-                }
-
-                if (rAsset.type === 'item' && this.placement.isInSpawnClearance(absX, absY)) {
-                    continue;
-                }
-
-                if (!this.loadedChunksItems[`${chunkX}/${chunkY}`]) {
-                    return;
-                }
-
-                if (this.placement.randBoolItem(drawRate, `${rAsset.name}draw`, absX, absY)) {
-                    this.renderQueue.enqueue(() => {
-                        if (!this.loadedChunksItems[`${chunkX}/${chunkY}`]) {
-                            return;
-                        }
-                        if (rAsset instanceof GG3DAsset && (rAsset.type === 'item' || rAsset.type === 'ground')) {
-                            const item = this.drawItemWithDeviation(rAsset, absX, absY, chunkX, chunkY);
-                            if (item) {
-                                this.loadedChunksItems[`${chunkX}/${chunkY}`].meshes.push({ mesh: item, asset: rAsset });
-                            }
-                        }
-                        else if (rAsset instanceof GGSpriteAsset && rAsset.type === 'sprite' && request.kind === 'biome' && !request.noSprite) {
-                            const item = this.drawSpriteWithDeviation(rAsset, absX, absY, chunkX, chunkY);
-                            if (item) {
-                                this.loadedChunksItems[`${chunkX}/${chunkY}`].sprites.push({ sprite: item, asset: rAsset });
-                            }
-                        }
-                    });
-                }
-            }
-            xIndex += biggestAsset;
+        const asset = AssetManager.getVariants(placement.asset)[placement.variant];
+        if (asset instanceof GG3DAsset) {
+            const mesh = this.drawItem(asset, placement.x, placement.y, placement.z, placement.sizeRatio, placement.rotation);
+            chunkItems.meshes.push({ mesh, asset });
+        }
+        else if (asset instanceof GGSpriteAsset) {
+            const sprite = this.drawSprite(asset, placement.x, placement.y, placement.z, placement.sizeRatio);
+            chunkItems.sprites.push({ sprite, asset });
         }
     }
 
-    /// DRAWING
-
-    private addToPreLoadedItems(asset: GG3DAsset, x: number, y: number, z: number, sizeRatio: number = 1, rotate: number = 0): void {
-        const chunk = this.placement.getChunk(x, y);
-        if (!this.preLoadedChunksItems[chunk]) {
-            this.preLoadedChunksItems[chunk] = { meshes: [], sprites: [] };
-        }
-
-        this.preLoadedChunksItems[chunk].meshes.push({ asset, x, y, z, sizeRatio, rotate });
-    }
-
-    private drawItem(asset: GG3DAsset, x: number, y: number, z: number, sizeRatio: number = 1, rotate: number = 0): InstancedMesh | undefined {
-        const item = asset.mesh?.createInstance(asset.name + this.itemCnt);
-
+    /** Places an instance of the asset, turned around the vertical axis. */
+    private drawItem(asset: GG3DAsset, x: number, y: number, z: number, sizeRatio: number = 1, rotate: number = 0): InstancedMesh {
+        const item = asset.mesh.createInstance(asset.name + this.itemCnt);
         this.itemCnt++;
 
-        if (!item) {
-            return;
-        }
-
-        const ratio = asset.scale * sizeRatio;
-        item.scaling.setAll(ratio);
-
+        item.scaling.setAll(asset.scale * sizeRatio);
         item.position.set(x, z, y);
-        item.rotation.y += rotate > 0 ? rotate : asset.rotation;
+        item.rotation.y = rotate;
         item.rotationQuaternion = null;
 
         item.checkCollisions = asset.checkCollisions;
@@ -370,177 +266,33 @@ export class WorldRenderer {
         }
     }
 
-    private drawItemWithDeviation(asset: GG3DAsset, x: number, y: number, chunkX: number, chunkY: number): InstancedMesh | undefined {
-        let deviationX = 0;
-        let deviationY = 0;
-        let deviationZ = 0;
-
-        let sizeRatio = 1;
-        let rotation = 0;
-
-        let itemHeight = asset.sizeY * asset.scale;
-
-        if (this.enableDeviation) {
-            if (asset.displacementRatio > 0) {
-                deviationX = this.placement.getDeviationX(asset, x, y);
-                deviationY = this.placement.getDeviationY(asset, x, y);;
-            }
-
-            if (asset.sizeRatio > 0) {
-                sizeRatio = this.placement.getSizeRatio(asset, x, y);
-            }
-
-            if (asset.maxVerticalDisplacement && asset.maxVerticalDisplacement > 0) {
-                deviationZ = this.placement.getDeviationZ(asset, x, y, itemHeight);
-            }
-            rotation = this.placement.randNumberItem(`${asset.name}rotate`, x, y) / 100 * Math.PI * 2;
-        }
-
-        x = x + deviationX;
-        y = y + deviationY;
-
-        itemHeight = itemHeight * sizeRatio;
-
-        const z = 0 - deviationZ;
-
-        if (x < chunkX - this.chunkSize / 2) {
-            x = x - 2 * deviationX;
-        }
-        else if (x > chunkX + this.chunkSize / 2) {
-            x = x - 2 * deviationX;
-        }
-
-        if (y < chunkY - this.chunkSize / 2) {
-            y = y - 2 * deviationY;
-        }
-        else if (y > chunkY + this.chunkSize / 2) {
-            y = y - 2 * deviationY;
-        }
-
-        const res = this.drawItem(asset, x, y, z, sizeRatio, rotation);
-
-        if (!res) {
-            return undefined;
-        }
-
-        if (!this.isSpaceAvailable(res, x, y)) {
-            this.deleteMeshFromScene(res);
-            return undefined;
-        }
-
-        return res;
-    }
-
-    private drawSprite(asset: GGSpriteAsset, x: number, y: number, z: number, sizeRatio: number, rotate: number = 0, invert: boolean): Sprite | undefined {
+    private drawSprite(asset: GGSpriteAsset, x: number, y: number, z: number, sizeRatio: number): Sprite {
         const sprite = new Sprite(asset.name + this.itemCnt, asset.sprite);
-
         this.itemCnt++;
 
-        if (!sprite) {
-            return;
-        }
-
         sprite.size = asset.height * asset.scale * sizeRatio;
-        sprite.position.set(x, sprite.size / 2 + z, y);
-        sprite.angle = rotate;
-        sprite.invertU = invert;
+        sprite.position.set(x, sprite.size / 2 + z + spriteGroundOffset, y);
+        sprite.invertU = Random.randomBool(`${asset.name}invert${x}${y}`, spriteFlipChance);
 
         return sprite;
     }
 
-    private drawSpriteWithDeviation(asset: GGSpriteAsset, x: number, y: number, chunkX: number, chunkY: number): Sprite | undefined {
-        let deviationX = 0;
-        let deviationY = 0;
-        let deviationZ = -1;
-
-        let sizeRatio = 1;
-        let rotation = 0;
-        let invert = false;
-
-
-        if (this.enableDeviation) {
-            if (asset.displacementRatio > 0) {
-                deviationX = this.placement.getDeviationX(asset, x, y);
-                deviationY = this.placement.getDeviationY(asset, x, y);;
-            }
-
-            if (asset.sizeRatio > 0) {
-                sizeRatio = this.placement.getSizeRatio(asset, x, y, false);
-            }
-
-            if (asset.maxVerticalDisplacement && asset.maxVerticalDisplacement > 0) {
-                deviationZ = this.placement.getDeviationZ(asset, x, y, asset.height * sizeRatio);
-            }
-            rotation = (this.placement.randNumberItem(`${asset.name}rotate`, x, y) - 50) / 50 * (Math.PI / 16);
-            invert = this.placement.randBoolItem(asset.sizeRatio, `${asset.name}invert`, x, y);
-        }
-
-        x = x + deviationX;
-        y = y + deviationY;
-
-        if (x < chunkX - this.chunkSize / 2 || x > chunkX + this.chunkSize / 2) {
-            x = x - 2 * deviationX;
-        }
-
-        if (y < chunkY - this.chunkSize / 2 || y > chunkY + this.chunkSize / 2) {
-            y = y - 2 * deviationY;
-        }
-
-        if (!this.placement.isInWorldBounds(x, y)) {
-            return undefined;
-        }
-
-        const res = this.drawSprite(asset, x, y, deviationZ, sizeRatio, rotation, invert);
-
-        if (!res) {
-            return undefined;
-        }
-
-        return res;
-    }
-
     // UTILS
 
+    /** Whether a character mesh can stand at this position without overlapping a solid item of its chunk. */
     isSpaceAvailable(mesh: AbstractMesh, x: number, y: number): boolean {
-        let res = true;
-        const chunk = this.placement.getChunk(x, y);
-        const items = this.loadedChunksItems[chunk]?.meshes;
-
-        if (!this.placement.isInWorldBounds(x, y)) {
+        if (!this.layout.isInWorldBounds(x, y)) {
             return false;
         }
 
-        const chunkPosition = chunk.split('/').map((val) => parseInt(val));
-        if (!isMeshInChunkBounds(mesh, chunkPosition[0], chunkPosition[1], worldConfig.chunkSize)) {
+        const chunk = this.layout.getChunk(x, y);
+        const [chunkX, chunkY] = chunk.split('/').map((val) => parseInt(val));
+        if (!isMeshInChunkBounds(mesh, chunkX, chunkY, this.chunkSize)) {
             return false;
         }
 
-        if (!items) {
-            return true;
-        }
-
-        items.some((item) => {
-            if (item.asset.type === 'ground' || item.asset.ignoreCollisions) {
-                return false;
-            }
-            if (mesh.intersectsMesh(item.mesh, true)) {
-                res = false;
-                return true;
-            }
-        });
-
-        return res;
-    }
-
-    private getDrawRate(request: ItemLoadRequest, drawCount: number): number {
-        let asset: GGAsset;
-        if (request.kind === 'zone') {
-            asset = AssetManager.getFirstZoneAsset(request.zone, request.item.asset);
-        }
-        else {
-            asset = AssetManager.getFirstAsset(this.currentBiome, request.item.asset);
-        }
-        return this.placement.getDrawRate(drawCount, asset.safeZone);
+        const items = this.loadedChunksItems[chunk]?.meshes ?? [];
+        return !items.some(item => item.asset.type !== 'ground' && !item.asset.ignoreCollisions && mesh.intersectsMesh(item.mesh, true));
     }
 
     private deleteMeshFromScene(mesh: AbstractMesh) {

@@ -51,18 +51,26 @@ test('both forest flowers load at ground level and allow characters to overlap w
         });
         const renderer = Object.create(WorldRenderer.prototype);
         renderer.itemCnt = 0;
+        renderer.chunkSize = 500;
         renderer.lightingManager = { shadowGenerator: { addShadowCaster() {} } };
-        renderer.placement = { getChunk: () => '0/0', isInWorldBounds: () => true };
+        renderer.layout = { getChunk: () => '0/0', isInWorldBounds: () => true };
         renderer.loadedChunksItems = { '0/0': { meshes: [], sprites: [] } };
         const character = MeshBuilder.CreateBox('character', { size: 20 }, scene);
         character.position.y = 10;
         character.computeWorldMatrix(true);
 
-        const flowers = new Set();
-        for (let seed = 0; seed < 50 && flowers.size < 2; seed++) {
-            flowers.add(AssetManager.getAsset(1, 'flower', `flower${seed}`));
-        }
-        assert.equal(flowers.size, 2);
+        const { AssetShapes } = loadTypeScript('../src/game/rendering/world/asset-shapes.ts', {
+            '../assets/assets': { AssetManager },
+            '../assets/gg-asset': assets,
+        });
+        const shapes = new AssetShapes();
+        const flowerRef = { kind: 'biome', biome: 1, asset: 'flower' };
+        const rockRef = { kind: 'biome', biome: 1, asset: 'rock' };
+        const flowers = AssetManager.getVariants(flowerRef);
+        assert.equal(flowers.length, 2);
+        assert.equal(shapes.getShape(flowerRef, 0).isSolid, false);
+        assert.equal(shapes.getShape(flowerRef, 1).isSolid, false);
+        assert.equal(shapes.getShape(rockRef, 0).isSolid, true);
         for (const flower of flowers) {
             const mesh = renderer.drawItem(flower, 0, 0, 0);
             renderer.loadedChunksItems['0/0'].meshes = [{ mesh, asset: flower }];
@@ -75,7 +83,7 @@ test('both forest flowers load at ground level and allow characters to overlap w
             assert.equal(renderer.isSpaceAvailable(character, 0, 0), true);
         }
 
-        const rock = AssetManager.getFirstAsset(1, 'rock');
+        const rock = AssetManager.getVariants(rockRef)[0];
         const mesh = renderer.drawItem(rock, 0, 0, 0);
         renderer.loadedChunksItems['0/0'].meshes = [{ mesh, asset: rock }];
         assert.equal(renderer.isSpaceAvailable(character, 0, 0), false);

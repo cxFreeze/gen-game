@@ -76,3 +76,59 @@ test('seeded placement remains reproducible and keeps spawn positions inside the
     assert.equal(placement.isTooCloseToPlayerSpawn(199, 0), true);
     assert.equal(placement.isTooCloseToPlayerSpawn(200, 0), false);
 });
+
+test('chunk population is reproducible, keeps solid items apart and leaves grass out of towns', () => {
+    const { WorldLayout } = loadTypeScript('../src/game/gameplay/world/world-layout.ts');
+    const { ChunkPopulator } = loadTypeScript('../src/game/gameplay/world/chunk-populator.ts');
+    const halfSizes = { house: 20, tower: 20, center: 15 };
+    const nonSolid = ['flower', 'ground', 'plazaGround'];
+    const shapes = {
+        getVariantCount: asset => ({ tree: 2, house: 3, center: 2 })[asset.asset] ?? 1,
+        getShape: asset => {
+            const half = halfSizes[asset.asset] ?? 5;
+            return { minX: -half, maxX: half, minZ: -half, maxZ: half, height: 2 * half, isSolid: !nonSolid.includes(asset.asset) };
+        },
+    };
+    const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
+    const populator = new ChunkPopulator(layout, shapes);
+
+    let forestChunk;
+    let townChunk;
+    for (let x = -15; x <= 15 && (!forestChunk || !townChunk); x++) {
+        for (let y = -15; y <= 15; y++) {
+            const chunk = { x: x * 500, y: y * 500 };
+            const isTown = layout.getZoneForChunk(`${chunk.x}/${chunk.y}`) !== null;
+            if (isTown) {
+                townChunk ??= chunk;
+            }
+            else if (Math.abs(x) > 1 || Math.abs(y) > 1) {
+                forestChunk ??= chunk;
+            }
+        }
+    }
+
+    for (const chunk of [forestChunk, townChunk]) {
+        const items = populator.populate(chunk.x, chunk.y);
+        assert.deepEqual(populator.populate(chunk.x, chunk.y), items);
+        for (const item of items) {
+            assert.ok(Math.abs(item.x - chunk.x) <= 250 && Math.abs(item.y - chunk.y) <= 250);
+        }
+        // Squares that do not overlap keep their inscribed circles apart.
+        const solids = items.filter(item => shapes.getShape(item.asset, item.variant).isSolid && item.asset.asset !== 'grass');
+        for (let first = 0; first < solids.length; first++) {
+            for (let second = first + 1; second < solids.length; second++) {
+                const [a, b] = [solids[first], solids[second]];
+                const radius = item => (halfSizes[item.asset.asset] ?? 5) * item.sizeRatio;
+                assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= radius(a) + radius(b) - 1e-9, `${a.asset.asset} overlaps ${b.asset.asset}`);
+            }
+        }
+    }
+
+    const forestItems = populator.populate(forestChunk.x, forestChunk.y);
+    assert.ok(forestItems.some(item => item.asset.asset === 'grass'));
+    assert.ok(forestItems.some(item => item.asset.asset === 'tree'));
+    const townItems = populator.populate(townChunk.x, townChunk.y);
+    assert.ok(!townItems.some(item => item.asset.asset === 'grass'));
+    assert.ok(townItems.some(item => item.asset.asset === 'center' && item.x === townChunk.x && item.y === townChunk.y));
+    assert.ok(townItems.some(item => item.asset.asset === 'house'));
+});

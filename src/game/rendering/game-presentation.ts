@@ -1,6 +1,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { GameView } from '../gameplay/game-view.interface';
 import type { EnemyAsset } from '../gameplay/world/asset-types.interface';
+import type { WorldItemPlacement } from '../gameplay/world/world-items.interface';
 import type { WorldLayout } from '../gameplay/world/world-layout';
 import type { ProjectileInfos } from '../gameplay/projectiles/projectile-trajectory';
 import type { Position } from '../math/position';
@@ -10,12 +11,14 @@ import { PlayerView } from './characters/player-view';
 import { ProjectileView } from './projectiles/projectile-view';
 import { AssetManager } from './assets/assets';
 import { LightingManager } from './lighting/lighting';
+import { AssetShapes } from './world/asset-shapes';
 import { WorldRenderer } from './world/world-renderer';
 
 /** Creates physical bodies and presents the world; entity lifecycles belong to gameplay. */
 export class GamePresentation implements GameView {
     private readonly characters = new Map<string, CharacterView>();
     private readonly projectiles = new Map<string, ProjectileView>();
+    readonly worldAssetShapes = new AssetShapes();
 
     get playerView(): PlayerView {
         const view = this.characters.get('player');
@@ -77,8 +80,8 @@ export class GamePresentation implements GameView {
         WorldRenderer.initialize(layout);
     }
 
-    loadChunk(chunk: string) {
-        WorldRenderer.getInstance().loadChunk(chunk);
+    loadChunk(chunk: string, items: readonly WorldItemPlacement[]) {
+        WorldRenderer.getInstance().loadChunk(chunk, items);
     }
 
     unloadChunk(chunk: string, onUnloaded: () => void, shouldUnload: () => boolean) {

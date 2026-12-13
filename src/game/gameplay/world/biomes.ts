@@ -10,26 +10,31 @@ export class Biomes {
                     asset: 'tree',
                     drawCount: 40,
                     boostDrawCount: 150,
-                    boostDrawCountRate: 0.2
+                    boostDrawCountRate: 0.2,
+                    placement: { safeZone: 50, displacementRatio: 0.2, sizeRatio: 0.4, maxVerticalDisplacement: 0.1 },
                 },
                 {
                     asset: 'rock',
                     drawCount: 10,
+                    placement: { safeZone: 20, displacementRatio: 0.2, sizeRatio: 0.4, maxVerticalDisplacement: 0.3 },
                 },
                 {
                     asset: 'grass',
-                    drawCount: 280
+                    drawCount: 280,
+                    placement: { safeZone: 10, displacementRatio: 0.2, sizeRatio: 0.3 },
+                    isGroundCover: true,
                 },
                 {
                     asset: 'flower',
-                    drawCount: 4
-                }
+                    drawCount: 4,
+                    placement: { safeZone: 25, displacementRatio: 0.2, sizeRatio: 0.3 },
+                },
             ],
             enemySpawns: [{
                 enemy: 'blob',
-                spawnRate: 0.2
-            }]
-        }
+                spawnRate: 0.2,
+            }],
+        },
     };
 
     static zones: { [key in ZoneType]: Zone } = {
@@ -38,33 +43,32 @@ export class Biomes {
             items: [
                 {
                     asset: 'ground',
-                    drawCount: 1,
-                    chunkPlacement: { x: 0, y: -250, z: 250 }
+                    chunkPlacement: { x: 0, y: -250, z: 250 },
                 },
                 {
                     asset: 'plazaGround',
-                    drawCount: 1,
-                    chunkPlacement: { x: 0, y: -60, z: 60.01 }
+                    chunkPlacement: { x: 0, y: -60, z: 60.01 },
                 },
                 {
                     asset: 'center',
-                    drawCount: 1,
-                    chunkPlacement: { x: 0, y: 0, z: 0 }
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
                 {
                     asset: 'tower',
                     drawCount: 2,
+                    placement: { safeZone: 500, displacementRatio: 0.8, sizeRatio: 0.1 },
                 },
                 {
                     asset: 'house',
                     drawCount: 125,
-                }
+                    placement: { safeZone: 80, displacementRatio: 0.3, sizeRatio: 0.2 },
+                },
             ],
             enemySpawns: [{
                 enemy: 'blob',
-                spawnRate: 4
-            }]
-        }
+                spawnRate: 4,
+            }],
+        },
     };
 
 }

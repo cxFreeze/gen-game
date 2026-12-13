@@ -5,17 +5,16 @@ import { loadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
-import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
 import type { BiomeAssetType, EnemyAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import { worldConfig } from '../../gameplay/world/world-config';
+import type { WorldAssetRef } from '../../gameplay/world/world-items.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
-import { Random } from '../../math/random';
 import { modelDefinitions, modelsPath, texturesPath, type ModelDefinition, type ModelSlot } from './asset-catalog';
-import { GG3DAsset, GGSpriteAsset } from './gg-asset';
+import { GG3DAsset, GGSpriteAsset, type GGAsset } from './gg-asset';
 
 interface BiomeAssetByType {
     ground: GG3DAsset;
@@ -96,22 +95,14 @@ export class AssetManager {
         return this.getRequiredAsset(this.getLibrary().enemyAssets, name);
     }
 
-    /** Picks one of the variants of a biome asset, always the same one for a given seed. */
-    static getAsset<AssetType extends BiomeAssetType>(biome: BiomeType, name: AssetType, randSeed: string): BiomeAssetByType[AssetType] {
-        return this.pickVariant(this.getLibrary().biomeAssets[biome][name], name, randSeed);
-    }
-
-    /** Picks one of the variants of a zone asset, always the same one for a given seed. */
-    static getZoneAsset(zone: ZoneType, name: ZoneAssetType, randSeed: string): GG3DAsset {
-        return this.pickVariant(this.getLibrary().zoneAssets[zone][name], name, randSeed);
-    }
-
-    static getFirstAsset<AssetType extends BiomeAssetType>(biome: BiomeType, name: AssetType): BiomeAssetByType[AssetType] {
-        return this.getFirstVariant(this.getLibrary().biomeAssets[biome][name], name);
-    }
-
-    static getFirstZoneAsset(zone: ZoneType, name: ZoneAssetType): GG3DAsset {
-        return this.getFirstVariant(this.getLibrary().zoneAssets[zone][name], name);
+    /** The visual variants of a biome or zone item, in catalog order. */
+    static getVariants(asset: WorldAssetRef): readonly GGAsset[] {
+        const library = this.getLibrary();
+        const variants = asset.kind === 'biome' ? library.biomeAssets[asset.biome][asset.asset] : library.zoneAssets[asset.zone][asset.asset];
+        if (variants.length === 0) {
+            throw new Error(`Asset not loaded: ${asset.asset}`);
+        }
+        return variants;
     }
 
     private static getLibrary(): AssetLibrary {
@@ -129,20 +120,6 @@ export class AssetManager {
         return asset;
     }
 
-    private static pickVariant<Asset>(variants: readonly Asset[], name: string, randSeed: string): Asset {
-        if (variants.length <= 1) {
-            return this.getFirstVariant(variants, name);
-        }
-        return variants[Random.pickIndex(`${randSeed}rndast`, variants.length)];
-    }
-
-    private static getFirstVariant<Asset>(variants: readonly Asset[], name: string): Asset {
-        if (variants.length === 0) {
-            throw new Error(`Asset not loaded: ${name}`);
-        }
-        return variants[0];
-    }
-
     // LOADING
 
     private static async loadModel(scene: Scene, definition: ModelDefinition, containers: AssetContainer[], signal: AbortSignal): Promise<LoadedModel> {
@@ -155,15 +132,6 @@ export class AssetManager {
         containers.push(container);
 
         const mesh = this.mergeModelMeshes(container, path);
-        if (definition.shouldRecenter) {
-            const bounds = mesh.getBoundingInfo().boundingBox;
-            mesh.bakeTransformIntoVertices(Matrix.Translation(-bounds.center.x, -bounds.minimum.y, -bounds.center.z));
-        }
-        let scale = definition.settings.scale;
-        if (definition.targetHeight !== undefined) {
-            const bounds = mesh.getBoundingInfo().boundingBox;
-            scale = definition.targetHeight / (bounds.maximumWorld.y - bounds.minimumWorld.y);
-        }
 
         const animations: AnimationGroup[] = container.animationGroups;
         for (const animation of animations) {
@@ -171,7 +139,7 @@ export class AssetManager {
             animation.blendingSpeed = 0.06;
         }
 
-        return { definition, asset: new GG3DAsset(definition.name, mesh, { ...definition.settings, scale }, animations) };
+        return { definition, asset: new GG3DAsset(definition.name, mesh, definition.settings, animations) };
     }
 
     private static mergeModelMeshes(container: AssetContainer, path: string): Mesh {
@@ -239,13 +207,7 @@ export class AssetManager {
         this.createGrounds(scene, library);
 
         const grassSpriteManager = new SpriteManager('grassManager', `${texturesPath}/grass.png`, 10000, { width: 156, height: 153 }, scene);
-        library.biomeAssets[BiomeType.forest].grass.push(new GGSpriteAsset('grass', grassSpriteManager, {
-            width: 15,
-            height: 15,
-            safeZone: 10,
-            displacementRatio: 0.2,
-            sizeRatio: 0.3,
-        }));
+        library.biomeAssets[BiomeType.forest].grass.push(new GGSpriteAsset('grass', grassSpriteManager, { width: 15, height: 15 }));
 
         return library;
     }
@@ -268,7 +230,7 @@ export class AssetManager {
     }
 
     private static createGrounds(scene: Scene, library: AssetLibrary) {
-        const tile = { type: 'ground', width: groundTileSize, height: groundTileSize, safeZone: groundTileSize, isStatic: true, isPickable: false } as const;
+        const tile = { type: 'ground', width: groundTileSize, height: groundTileSize, isStatic: true, isPickable: false } as const;
 
         const oceanMesh = MeshBuilder.CreateGround('ocean', { width: groundTileSize, height: groundTileSize }, scene);
         oceanMesh.material = this.createTexturedMaterial(scene, 'waterGround', 'water_texture.jpg');

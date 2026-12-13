@@ -111,7 +111,7 @@ test('ground assets survive a menu preview created during game asset loading', a
     resolvePlayer(createContainer(gameScene));
     await loading;
 
-    const grounds = [AssetManager.getWorldAsset('ocean'), AssetManager.getFirstAsset(1, 'ground')];
+    const grounds = [AssetManager.getWorldAsset('ocean'), AssetManager.getVariants({ kind: 'biome', biome: 1, asset: 'ground' })[0]];
     const instances = grounds.map(asset => asset.mesh.createInstance(`instance-${asset.name}`));
     for (const asset of grounds) {
         assert.equal(asset.mesh.getScene() === gameScene, true, `${asset.name} must belong to the game scene`);

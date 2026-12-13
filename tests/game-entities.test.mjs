@@ -86,6 +86,10 @@ class TestGameView {
     enemyBodies = [];
     projectileBodies = [];
     hasSpace = true;
+    worldAssetShapes = {
+        getVariantCount: () => 1,
+        getShape: () => ({ minX: -1, maxX: 1, minZ: -1, maxZ: 1, height: 2, isSolid: true }),
+    };
 
     constructor(playerBody = createBody()) {
         this.playerBody = playerBody;
@@ -336,7 +340,7 @@ function createWorldContext() {
     const unloads = [];
     const layout = {
         getChunk: x => `${x}/0`, getChunksToLoad: chunk => [chunk], isInWorldBounds: () => true,
-        getZoneForChunk: () => null, getSpawnNumber: () => 1,
+        getZoneForChunk: () => null, getItemsForChunk: () => [], getSpawnNumber: () => 1,
         getRandomPositionInChunk: () => ({ x: 100, y: 100 }), isTooCloseToPlayerSpawn: () => false,
     };
     const view = new TestGameView();
@@ -426,6 +430,7 @@ test('game creates and disposes enemies as its world loads and unloads chunks', 
             getChunksToLoad(chunk) { return [chunk]; }
             isInWorldBounds() { return true; }
             getZoneForChunk() { return null; }
+            getItemsForChunk() { return []; }
             getSpawnNumber() { return 1; }
             getRandomPositionInChunk(x) { return { x: x + 1000, y: 1000 }; }
             isTooCloseToPlayerSpawn() { return false; }

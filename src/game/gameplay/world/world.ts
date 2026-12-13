@@ -1,4 +1,5 @@
 import type { WorldLayout } from './world-layout';
+import { ChunkPopulator } from './chunk-populator';
 import { Biomes } from './biomes';
 import { BiomeType } from './world-types';
 import type { Position } from '../../math/position';
@@ -12,6 +13,7 @@ export class World {
     private chunkDelay = 0;
     private currentChunk: string | undefined;
     private isDisposed = false;
+    private readonly populator: ChunkPopulator;
 
     constructor(
         private readonly layout: WorldLayout,
@@ -19,6 +21,7 @@ export class World {
         private readonly enemies: EnemySystem,
     ) {
         view.initializeWorld(layout);
+        this.populator = new ChunkPopulator(layout, view.worldAssetShapes);
     }
 
     private spawnEnemies(chunk: string) {
@@ -64,7 +67,8 @@ export class World {
             }
             if (next.shouldLoad) {
                 this.loadedChunks.add(next.chunk);
-                this.view.loadChunk(next.chunk);
+                const [x, y] = next.chunk.split('/').map(Number);
+                this.view.loadChunk(next.chunk, this.populator.populate(x, y));
                 this.spawnEnemies(next.chunk);
             }
             else {

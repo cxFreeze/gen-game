@@ -1,4 +1,4 @@
-/** Placement metadata only; no mesh, material, or texture is needed by gameplay. */
+/** Placement rules of one item variant; its name seeds the random placement values. */
 export interface PlacementAsset {
     readonly name: string;
     readonly safeZone: number;

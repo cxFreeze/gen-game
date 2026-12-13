@@ -7,18 +7,13 @@ import type { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
 
 export type AssetKind = 'ground' | 'item' | 'sprite' | 'player';
 
-/** World placement and size settings shared by every asset. */
+/** Size settings shared by every asset; placement rules belong to the gameplay biomes. */
 export interface AssetSettings {
     type?: AssetKind;
     scale?: number;
     /** World size covered by the asset, for ground tiles and sprites. */
     width?: number;
     height?: number;
-    /** Size of the grid cell reserved for one asset when the world is filled. */
-    safeZone?: number;
-    displacementRatio?: number;
-    sizeRatio?: number;
-    maxVerticalDisplacement?: number;
 }
 
 export interface Asset3DSettings extends AssetSettings {
@@ -28,8 +23,6 @@ export interface Asset3DSettings extends AssetSettings {
     /** Characters walk through it and other assets may overlap it. */
     ignoreCollisions?: boolean;
     castsShadow?: boolean;
-    /** Default rotation around the vertical axis, in radians. */
-    rotation?: number;
     /** Ratio of the model footprint used for a box collider; without it, collisions use the model itself. */
     colliderSize?: number;
 }
@@ -42,20 +35,12 @@ export abstract class GGAsset {
     readonly scale: number;
     readonly width: number;
     readonly height: number;
-    readonly safeZone: number;
-    readonly displacementRatio: number;
-    readonly sizeRatio: number;
-    readonly maxVerticalDisplacement: number;
 
     constructor(readonly name: string, settings: AssetSettings) {
         this.type = settings.type ?? 'item';
         this.scale = settings.scale ?? 1;
         this.width = settings.width ?? 0;
         this.height = settings.height ?? 0;
-        this.safeZone = settings.safeZone ?? 0;
-        this.displacementRatio = settings.displacementRatio ?? 0;
-        this.sizeRatio = settings.sizeRatio ?? 0;
-        this.maxVerticalDisplacement = settings.maxVerticalDisplacement ?? 0;
     }
 }
 
@@ -65,7 +50,6 @@ export class GG3DAsset extends GGAsset {
     readonly ignoreCollisions: boolean;
     readonly checkCollisions: boolean;
     readonly castsShadow: boolean;
-    readonly rotation: number;
     readonly collider: Mesh | undefined;
     readonly sizeX: number;
     readonly sizeY: number;
@@ -78,7 +62,6 @@ export class GG3DAsset extends GGAsset {
         this.isPickable = settings.isPickable ?? true;
         this.ignoreCollisions = settings.ignoreCollisions ?? false;
         this.castsShadow = settings.castsShadow ?? true;
-        this.rotation = settings.rotation ?? 0;
         this.animations = Object.fromEntries(animations.map(animation => [animation.name, animation]));
 
         const boundingBox = mesh.getBoundingInfo().boundingBox;
