@@ -21,8 +21,8 @@ type SpreadItem = BiomeItem | Extract<ZoneItem, { placement: PlacementRules }>;
 type FixedItem = Extract<ZoneItem, { chunkPlacement: unknown }>;
 type RingItem = Extract<ZoneItem, { ringPlacement: unknown }>;
 
-/** Gap kept between a road edge and the items beside it. */
-const roadGap = { model: 4, groundCover: 1 };
+/** Gap kept between a road edge and the items beside it; ground cover may grow this far onto the road, blurring its edge. */
+const roadGap = { model: 4, groundCover: -5 };
 
 /**
  * Fills a chunk with the items of its biome and zone; an item never overlaps a solid item placed before it.

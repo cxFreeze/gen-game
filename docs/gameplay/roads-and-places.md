@@ -12,7 +12,7 @@ The goal: the towns are far from the hub and the roads branch out, so the player
 
 ## Roads
 
-Every road is 28 units wide (`roads.width`), so a side road cannot be told from a main road by its size.
+Every road is 36 units wide (`roads.width`), so a side road cannot be told from a main road by its size.
 
 ### Main roads
 

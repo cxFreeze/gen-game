@@ -11,8 +11,13 @@
 - **Placement rules** (density, spacing, displacement, size variation) are not here: they belong to the gameplay biomes (see `docs/gameplay/world-population.md`).
 - **Variants**: models sharing a slot are variants (for example `tree1` and `tree2`). Gameplay picks a variant index per position, so the catalog order is part of world generation.
 - **Generated assets**: the ground tiles, the town, hub, hamlet and camp discs, grass sprites and projectile are built in code in `assets.ts`.
+- **Round grounds** (`soft-disc.ts`): flat discs on the ground plane, centered on their origin, so gameplay places them at the chunk center (`chunkPlacement` 0, 0, 0). The town, hub, hamlet and camp grounds fade into the grass over a 30-unit fringe (`groundFringe`) centered on their radius: opaque up to a wobbling core edge, transparent at a wobbling outer edge. The wobble uses the road wavelengths (140, 47 and 19 units) rounded to whole waves around the disc, so that the edge closes. The plaza, inside the town ground, is a plain opaque disc. Textures are mapped on the ground plane: the town earth repeats every 50 units on every ground.
 - **Earth materials**: the roads (`AssetManager.roadMaterial`) and the camp grounds reuse the town ground texture, tinted: lighter for the roads, so that they show on the town grounds they cross, darker for the trampled camps. All of them repeat it every 50 units (`townGroundTextureSize`). The road `zOffset` (5) draws roads over the forest ground (20) and the town, hamlet and camp grounds (10), under the plazas (0).
-- **Roads**: one flat ribbon per road (`road-meshes.ts`), built once by `WorldRenderer` for the whole session. Each road lies 0.02 units above the previous one, so that junctions never flicker. The texture is mapped on the ground plane, not along the road, so that two roads overlapping at a fork show the same pattern.
+- **Roads**: one flat ribbon per road (`road-meshes.ts`), built once by `WorldRenderer` for the whole session.
+  - Each cross section has four strips: a fringe fading from transparent to opaque (vertex alpha), the opaque core, and the mirrored fringe. The core reaches about 70% of the half width, the fringe about 130%.
+  - Both edges wobble along the road, each side on its own: three sine waves (wavelengths 140, 47 and 19 units) with random phases, plus small random bumps every 6 units.
+  - The core fades out over the last 40 units at both ends, into the place or the road it meets.
+  - Each road lies 0.02 units above the previous one, so that junctions never flicker. The texture is mapped on the ground plane, not along the road, so that two roads overlapping at a fork show the same pattern.
 
 ## Loading steps
 

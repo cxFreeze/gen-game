@@ -15,6 +15,7 @@ import type { WorldAssetRef } from '../../gameplay/world/world-items.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
 import { modelDefinitions, modelsPath, texturesPath, type ModelDefinition, type ModelSlot } from './asset-catalog';
 import { GG3DAsset, GGSpriteAsset, type GGAsset } from './gg-asset';
+import { createSoftDisc, type SoftDiscOptions } from '../world/soft-disc';
 
 interface BiomeAssetByType {
     ground: GG3DAsset;
@@ -48,8 +49,10 @@ interface LoadedModel {
 }
 
 const groundTileSize = worldConfig.chunkSize / 2;
-/** World units covered by one repeat of the town earth texture on the town ground. */
+/** World units covered by one repeat of the town earth texture. */
 export const townGroundTextureSize = 50;
+/** Width of the band where a round ground fades into the grass. */
+const groundFringe = 30;
 /** Roads are a lighter earth than the town grounds they cross, camps a darker, trampled one. */
 const roadTint = new Color3(1.2, 1.1, 0.95);
 const campTint = new Color3(0.8, 0.75, 0.7);
@@ -254,23 +257,24 @@ export class AssetManager {
         forestGroundMesh.material = this.createTexturedMaterial(scene, 'forestGround', 'forest/ground_texture.jpg', { zOffset: 20 });
         library.biomeAssets[BiomeType.forest].ground.push(new GG3DAsset('forestGround', forestGroundMesh, tile));
 
-        const townGroundMaterial = (name: string, uvScale: number) => this.createTexturedMaterial(scene, name, 'town/ground_texture.jpg', { uvScale, zOffset: 10 });
-        const townGround = this.createDiscGround(scene, 'townGround', 250, 128, townGroundMaterial('townGround', 500 / townGroundTextureSize), 'ground');
+        // Grounds next to the grass fade into it over a wobbling fringe.
+        const townGroundMaterial = (name: string) => this.createTexturedMaterial(scene, name, 'town/ground_texture.jpg', { zOffset: 10 });
+        const townGround = this.createDiscGround(scene, 'townGround', { radius: 250, textureSize: townGroundTextureSize, fringe: groundFringe }, townGroundMaterial('townGround'), 'ground');
         library.zoneAssets[ZoneType.town].ground.push(townGround);
 
-        const plazaGround = this.createDiscGround(scene, 'plazaGround', worldConfig.towns.plazaRadius, 48,
-            this.createTexturedMaterial(scene, 'plazaGround', 'town/plaza_ground_texture.jpg', { uvScale: 3 }), 'item');
+        const plazaMaterial = this.createTexturedMaterial(scene, 'plazaGround', 'town/plaza_ground_texture.jpg');
+        const plazaGround = this.createDiscGround(scene, 'plazaGround', { radius: worldConfig.towns.plazaRadius, textureSize: 40, fringe: 0 }, plazaMaterial, 'item');
         library.zoneAssets[ZoneType.town].plazaGround.push(plazaGround);
 
         // The hub and the hamlets reuse the town models on a smaller ground.
-        const hubGround = this.createDiscGround(scene, 'hubGround', worldConfig.hub.radius, 96, townGroundMaterial('hubGround', 7), 'ground');
+        const hubGround = this.createDiscGround(scene, 'hubGround', { radius: worldConfig.hub.radius, textureSize: townGroundTextureSize, fringe: groundFringe }, townGroundMaterial('hubGround'), 'ground');
         library.zoneAssets[ZoneType.hub] = { ...library.zoneAssets[ZoneType.town], ground: [hubGround] };
-        const hamletGround = this.createDiscGround(scene, 'hamletGround', worldConfig.sites.hamletRadius, 64, townGroundMaterial('hamletGround', 5), 'ground');
+        const hamletGround = this.createDiscGround(scene, 'hamletGround', { radius: worldConfig.sites.hamletRadius, textureSize: townGroundTextureSize, fringe: groundFringe }, townGroundMaterial('hamletGround'), 'ground');
         library.zoneAssets[ZoneType.hamlet] = { ...library.zoneAssets[ZoneType.town], ground: [hamletGround] };
 
         // Camps are trampled earth ringed with the forest rocks.
-        const campGroundMaterial = this.createEarthMaterial(scene, 'campGround', campTint, { uvScale: 2 * worldConfig.sites.campRadius / townGroundTextureSize, zOffset: 10 });
-        const campGround = this.createDiscGround(scene, 'campGround', worldConfig.sites.campRadius, 48, campGroundMaterial, 'ground');
+        const campGroundMaterial = this.createEarthMaterial(scene, 'campGround', campTint, { zOffset: 10 });
+        const campGround = this.createDiscGround(scene, 'campGround', { radius: worldConfig.sites.campRadius, textureSize: townGroundTextureSize, fringe: groundFringe }, campGroundMaterial, 'ground');
         library.zoneAssets[ZoneType.camp] = { ...this.createZoneCollection(), ground: [campGround], rock: library.biomeAssets[BiomeType.forest].rock };
     }
 
@@ -278,30 +282,24 @@ export class AssetManager {
         return { ground: [], plazaGround: [], house: [], center: [], tower: [], rock: [] };
     }
 
-    private static createDiscGround(scene: Scene, name: string, radius: number, tessellation: number, material: StandardMaterial, type: 'ground' | 'item'): GG3DAsset {
-        const mesh = MeshBuilder.CreateDisc(name, { radius, tessellation }, scene);
+    /** A flat disc, placed at the center of its chunk. */
+    private static createDiscGround(scene: Scene, name: string, options: SoftDiscOptions, material: StandardMaterial, type: 'ground' | 'item'): GG3DAsset {
+        const mesh = createSoftDisc(scene, name, options);
+        material.backFaceCulling = false;
         mesh.material = material;
-        const asset = new GG3DAsset(name, mesh, { type, isStatic: true, ignoreCollisions: true, isPickable: false, castsShadow: false });
-        // Laid flat after its size and pivot are measured, as town placement expects.
-        mesh.rotation.x = Math.PI / 2;
-        return asset;
+        return new GG3DAsset(name, mesh, { type, isStatic: true, ignoreCollisions: true, isPickable: false, castsShadow: false });
     }
 
-    private static createTexturedMaterial(scene: Scene, name: string, texture: string, options: { uvScale?: number; zOffset?: number } = {}): StandardMaterial {
+    private static createTexturedMaterial(scene: Scene, name: string, texture: string, options: { zOffset?: number } = {}): StandardMaterial {
         const material = new StandardMaterial(name, scene);
-        const diffuseTexture = new Texture(`${texturesPath}/${texture}`, scene);
-        if (options.uvScale !== undefined) {
-            diffuseTexture.uScale = options.uvScale;
-            diffuseTexture.vScale = options.uvScale;
-        }
-        material.diffuseTexture = diffuseTexture;
+        material.diffuseTexture = new Texture(`${texturesPath}/${texture}`, scene);
         material.specularColor = new Color3(0, 0, 0);
         material.zOffset = options.zOffset ?? 0;
         return material;
     }
 
     /** The town earth texture, tinted. */
-    private static createEarthMaterial(scene: Scene, name: string, tint: Color3, options: { uvScale?: number; zOffset?: number }): StandardMaterial {
+    private static createEarthMaterial(scene: Scene, name: string, tint: Color3, options: { zOffset?: number }): StandardMaterial {
         const material = this.createTexturedMaterial(scene, name, 'town/ground_texture.jpg', options);
         material.diffuseColor = tint;
         material.backFaceCulling = false;

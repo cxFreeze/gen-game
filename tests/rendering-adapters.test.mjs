@@ -267,3 +267,35 @@ test('disposing a character during death releases its cloud and render observer 
     assert.equal(scene.textures.length, 0);
     assert.equal(scene.onAfterRenderObservable.hasObservers(), false);
 });
+
+test('round grounds lie flat at the center of their chunk and fade into the grass around', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+        const { GG3DAsset } = loadTypeScript('../src/game/rendering/assets/gg-asset.ts');
+        const { createSoftDisc } = loadTypeScript('../src/game/rendering/world/soft-disc.ts');
+        const radius = 140;
+        const fringe = 30;
+        const mesh = createSoftDisc(scene, 'hamletGround', { radius, textureSize: 50, fringe });
+        new GG3DAsset('hamletGround', mesh, { type: 'ground', isStatic: true, ignoreCollisions: true });
+        // The world renderer places a ground at its chunk center, with no offset.
+        const ground = mesh.createInstance('placed');
+        ground.position.set(1000, 0, 500);
+        ground.computeWorldMatrix(true);
+        ground.refreshBoundingInfo();
+        const { minimumWorld, maximumWorld } = ground.getBoundingInfo().boundingBox;
+        assert.equal(minimumWorld.y, 0);
+        assert.equal(maximumWorld.y, 0);
+        for (const [min, max, center] of [[minimumWorld.x, maximumWorld.x, 1000], [minimumWorld.z, maximumWorld.z, 500]]) {
+            assert.ok(center - max <= -(radius - fringe) && center - min >= radius - fringe, 'the ground covers its whole core');
+            assert.ok(max - center <= radius + fringe && center - min <= radius + fringe, 'the fringe stays near the radius');
+        }
+        assert.equal(mesh.hasVertexAlpha, true);
+        const alphas = new Set(mesh.getVerticesData('color').filter((_, index) => index % 4 === 3));
+        assert.deepEqual([...alphas].sort(), [0, 1]);
+        assert.equal(createSoftDisc(scene, 'plaza', { radius: 60, textureSize: 40, fringe: 0 }).hasVertexAlpha, false);
+    }
+    finally {
+        engine.dispose();
+    }
+});

@@ -262,8 +262,10 @@ test('chunk population is reproducible, keeps solid items apart and off the road
         assert.deepEqual(populator.populate(chunk.x, chunk.y), items);
         for (const item of items) {
             assert.ok(Math.abs(item.x - chunk.x) <= 250 && Math.abs(item.y - chunk.y) <= 250);
+            // Grass may grow onto the road border, never in its middle; other items stay off the road.
+            const allowedOverlap = item.asset.asset === 'grass' ? -5 : 0;
             if (!fixedAssets.includes(item.asset.asset)) {
-                assert.ok(!layout.isNearRoad(item, 0), `${item.asset.asset} stands on a road`);
+                assert.ok(!layout.isNearRoad(item, allowedOverlap), `${item.asset.asset} stands on a road`);
             }
         }
         // Squares that do not overlap keep their inscribed circles apart.
@@ -276,6 +278,9 @@ test('chunk population is reproducible, keeps solid items apart and off the road
             }
         }
     }
+
+    const roadGrass = chunks.flatMap(chunk => populator.populate(chunk.x, chunk.y)).filter(item => item.asset.asset === 'grass' && layout.isNearRoad(item, 0));
+    assert.ok(roadGrass.length > 0, 'grass blurs the road borders');
 
     const assetsIn = chunk => populator.populate(chunk.x, chunk.y).map(item => item.asset.asset);
     const forestItems = assetsIn(forestChunk);

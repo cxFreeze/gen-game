@@ -27,7 +27,7 @@ export const worldConfig = {
     },
     roads: {
         /** Every road, main, side or linking, has the same width, so that a side road can pass for the main one. */
-        width: 28,
+        width: 36,
         /** Distance between the control points of a main road, and the random sway of each point. */
         controlPointSpacing: 1400,
         swayAlong: 280,

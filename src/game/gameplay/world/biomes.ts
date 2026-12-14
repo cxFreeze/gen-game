@@ -56,11 +56,11 @@ export class Biomes {
             items: [
                 {
                     asset: 'ground',
-                    chunkPlacement: { x: 0, y: -250, z: 250 },
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
                 {
                     asset: 'plazaGround',
-                    chunkPlacement: { x: 0, y: -60, z: 60.01 },
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
                 {
                     asset: 'center',
@@ -89,11 +89,11 @@ export class Biomes {
             items: [
                 {
                     asset: 'ground',
-                    chunkPlacement: { x: 0, y: -worldConfig.hub.radius, z: worldConfig.hub.radius },
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
                 {
                     asset: 'plazaGround',
-                    chunkPlacement: { x: 0, y: -60, z: 60.01 },
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
                 {
                     asset: 'center',
@@ -114,7 +114,7 @@ export class Biomes {
             items: [
                 {
                     asset: 'ground',
-                    chunkPlacement: { x: 0, y: -worldConfig.sites.hamletRadius, z: worldConfig.sites.hamletRadius },
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
                 {
                     asset: 'house',
@@ -129,7 +129,7 @@ export class Biomes {
             items: [
                 {
                     asset: 'ground',
-                    chunkPlacement: { x: 0, y: -worldConfig.sites.campRadius, z: worldConfig.sites.campRadius },
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
                 {
                     asset: 'rock',
