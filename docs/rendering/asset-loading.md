@@ -16,7 +16,8 @@
 - **Roads**: one flat ribbon per road (`road-meshes.ts`), built once by `WorldRenderer` for the whole session.
   - Each cross section has four strips: a fringe fading from transparent to opaque (vertex alpha), the opaque core, and the mirrored fringe. The core reaches about 70% of the half width, the fringe about 130%.
   - Both edges wobble along the road, each side on its own: three sine waves (wavelengths 140, 47 and 19 units) with random phases, plus small random bumps every 6 units.
-  - The core fades out over the last 40 units at both ends, into the place or the road it meets.
+  - At an end in a place, the core fades out over the last 40 units into its ground. An end on another road (a branch start, both link ends) stays opaque, so that no grass shows at a crossing, even at a right angle.
+  - Draw order: soft grounds and roads are transparent, and Babylon draws transparent meshes without depth, by alpha index, then back to front. Grounds get alpha index 0 and roads 1 + their layer (`soft-edge.ts`), so they are drawn before every other transparent mesh, such as projectiles, which keep the default, highest index. Otherwise a road whose center is closer to the camera would be drawn over a projectile.
   - Each road lies 0.02 units above the previous one, so that junctions never flicker. The texture is mapped on the ground plane, not along the road, so that two roads overlapping at a fork show the same pattern.
 
 ## Loading steps

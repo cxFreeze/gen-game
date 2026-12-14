@@ -1,7 +1,7 @@
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { createWobble, roughness } from './soft-edge';
+import { createWobble, groundAlphaIndex, roughness } from './soft-edge';
 
 /** Distance between two points of the disc edge: small enough for a ragged edge. */
 const edgeStep = 6;
@@ -67,5 +67,6 @@ export function createSoftDisc(scene: Scene, name: string, { radius, textureSize
     const mesh = new Mesh(name, scene);
     vertexData.applyToMesh(mesh);
     mesh.hasVertexAlpha = fringe > 0;
+    mesh.alphaIndex = groundAlphaIndex;
     return mesh;
 }

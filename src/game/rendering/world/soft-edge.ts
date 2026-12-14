@@ -6,6 +6,16 @@ export interface WobbleWave {
     readonly weight: number;
 }
 
+/**
+ * Soft edges make grounds and roads transparent. Babylon draws transparent meshes after the opaque ones, without depth,
+ * by alpha index then back to front: grounds go first, then roads in their layer order, so that they never cover
+ * the transparent meshes above them, such as projectiles, which keep the default, highest alpha index.
+ */
+export const groundAlphaIndex = 0;
+export function roadAlphaIndex(layer: number): number {
+    return 1 + layer;
+}
+
 /** Small random bumps on top of the wobble, as a ratio of the wobble amplitude. */
 export const edgeRoughness = 0.25;
 

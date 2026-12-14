@@ -6,7 +6,7 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import type { Point2D } from '../../math/geometry';
 import type { Road } from '../../gameplay/world/road-network';
 import { AssetManager, townGroundTextureSize } from '../assets/assets';
-import { createWobble, roughness } from './soft-edge';
+import { createWobble, roadAlphaIndex, roughness } from './soft-edge';
 
 /** Each road lies slightly above the previous one, so that junctions and crossings never flicker. */
 const roadLayerHeight = 0.02;
@@ -22,21 +22,25 @@ const edges = {
 };
 /** Edge wobble along the road: waves 140, 47 and 19 units long. */
 const wobbleWaves = [{ frequency: 1 / 140, weight: 0.5 }, { frequency: 1 / 47, weight: 0.3 }, { frequency: 1 / 19, weight: 0.2 }];
-/** The road fades out over this length at both ends, into the place or the road it meets. */
+/** The road fades out over this length at an end in a place, into its ground. */
 const endFadeLength = 40;
 
 /** One flat ribbon per road, laid on the ground once for the whole session. */
 export function createRoadMeshes(scene: Scene, roads: readonly Road[]): Mesh[] {
     return roads
         .filter(road => road.points.length > 1)
-        .map((road, index) => createRoadMesh(scene, road, `road${index}`, (index + 1) * roadLayerHeight));
+        .map((road, index) => createRoadMesh(scene, road, `road${index}`, index));
 }
 
 /** Four strips across the road: fading fringe, opaque core, fading fringe. */
-function createRoadMesh(scene: Scene, road: Road, name: string, height: number): Mesh {
+function createRoadMesh(scene: Scene, road: Road, name: string, layer: number): Mesh {
+    const height = (layer + 1) * roadLayerHeight;
     const sections = resample(road.points, sectionStep);
     const total = sections[sections.length - 1].travelled;
     const halfWidth = road.width / 2;
+    // An end on another road stays opaque, so that no grass shows at a crossing, even at a right angle:
+    // branches start on a road, links start and end on the main roads.
+    const fadesAt = { start: road.kind === 'main', end: road.kind !== 'link' };
     const leftWobble = createWobble(`${name}left`, wobbleWaves);
     const rightWobble = createWobble(`${name}right`, wobbleWaves);
 
@@ -54,7 +58,7 @@ function createRoadMesh(scene: Scene, road: Road, name: string, height: number):
             -edge(edges.core, right, 'rc'),
             -edge(edges.outer, right, 'ro'),
         ].map(offset => offset * halfWidth);
-        const coreAlpha = Math.min(1, travelled / endFadeLength, (total - travelled) / endFadeLength);
+        const coreAlpha = Math.min(1, fadesAt.start ? travelled / endFadeLength : 1, fadesAt.end ? (total - travelled) / endFadeLength : 1);
         offsets.forEach((offset, strip) => {
             // Gameplay (x, y) is the Babylon ground plane (x, z).
             paths[strip].push(new Vector3(point.x + side.x * offset, height, point.y + side.y * offset));
@@ -68,6 +72,7 @@ function createRoadMesh(scene: Scene, road: Road, name: string, height: number):
     const colors = alphas.flat().map(alpha => new Color4(1, 1, 1, alpha));
     const mesh = MeshBuilder.CreateRibbon(name, { pathArray: paths, uvs, colors }, scene);
     mesh.hasVertexAlpha = true;
+    mesh.alphaIndex = roadAlphaIndex(layer);
     mesh.material = AssetManager.roadMaterial;
     mesh.isPickable = false;
     mesh.receiveShadows = true;

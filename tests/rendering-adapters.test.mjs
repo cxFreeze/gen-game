@@ -3,6 +3,7 @@ import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import '@babylonjs/core/Meshes/instancedMesh.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
@@ -294,6 +295,56 @@ test('round grounds lie flat at the center of their chunk and fade into the gras
         const alphas = new Set(mesh.getVerticesData('color').filter((_, index) => index % 4 === 3));
         assert.deepEqual([...alphas].sort(), [0, 1]);
         assert.equal(createSoftDisc(scene, 'plaza', { radius: 60, textureSize: 40, fringe: 0 }).hasVertexAlpha, false);
+    }
+    finally {
+        engine.dispose();
+    }
+});
+
+test('projectiles are drawn over the soft grounds and roads, and roads stay opaque where they meet another road', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+        scene.useRightHandedSystem = true;
+        const camera = new UniversalCamera('camera', new Vector3(0, 300, -300), scene);
+        camera.setTarget(Vector3.Zero());
+        camera.maxZ = 10000;
+        const roadMaterial = new StandardMaterial('road', scene);
+        const { createRoadMeshes } = loadTypeScript('../src/game/rendering/world/road-meshes.ts', {
+            '../assets/assets': { AssetManager: { roadMaterial }, townGroundTextureSize: 50 },
+        });
+        const { createSoftDisc } = loadTypeScript('../src/game/rendering/world/soft-disc.ts');
+        // The road center is closer to the camera than the projectile, which back-to-front sorting alone would draw first.
+        const line = (from, to) => Array.from({ length: 41 }, (_, index) => ({ x: from.x + (to.x - from.x) * index / 40, y: from.y + (to.y - from.y) * index / 40 }));
+        const [road, branch] = createRoadMeshes(scene, [
+            { kind: 'main', width: 36, points: line({ x: -800, y: -250 }, { x: 800, y: -250 }) },
+            // A right-angle branch, from the middle of the main road.
+            { kind: 'branch', width: 36, points: line({ x: 0, y: -250 }, { x: 0, y: 150 }) },
+        ]);
+        const ground = createSoftDisc(scene, 'hamletGround', { radius: 140, textureSize: 50, fringe: 30 });
+        ground.material = new StandardMaterial('ground', scene);
+        ground.isVisible = false;
+        ground.createInstance('hamlet').position.set(0, 0, -200);
+        const projectileMaterial = new StandardMaterial('magic', scene);
+        projectileMaterial.alpha = 0.9;
+        const sphere = MeshBuilder.CreateSphere('projectile', { diameter: 1 }, scene);
+        sphere.material = projectileMaterial;
+        sphere.isVisible = false;
+        sphere.createInstance('shot').position.set(0, 1.25, 200);
+
+        const drawn = [];
+        for (const mesh of [ground, road, branch, sphere]) {
+            mesh.onBeforeRenderObservable.add(() => drawn.push(mesh.name));
+        }
+        scene.render();
+        assert.equal(drawn.at(-1), 'projectile');
+        assert.ok(drawn.indexOf('hamletGround') < drawn.indexOf('road0'), 'roads are drawn over the grounds');
+
+        // Core alphas (strips 1 and 2) at the branch start, on the main road, and at its end, in a place.
+        const alphas = branch.getVerticesData('color').filter((_, index) => index % 4 === 3);
+        const perStrip = alphas.length / 4;
+        assert.equal(alphas[perStrip], 1, 'the branch starts opaque on the main road');
+        assert.equal(alphas[2 * perStrip - 1], 0, 'the branch fades into its place');
     }
     finally {
         engine.dispose();
