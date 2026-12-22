@@ -5,15 +5,19 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { playerModelPath } from '../assets/asset-catalog';
+import { playerModelPath, rifleModelPath } from '../assets/asset-catalog';
+import { attachRifle } from '../characters/player-rig';
 
-/** Presents the player model without creating a gameplay session. */
+/** Presents the player model, holding its rifle, without creating a gameplay session. */
 export class MenuView {
     private readonly camera;
     private container: AssetContainer | undefined;
+    private rifleContainer: AssetContainer | undefined;
+    private rifle: AbstractMesh | undefined;
     private currentAnimation: AnimationGroup | undefined;
     private modelRadius = 1;
     private readonly modelCorners: Vector3[] = [];
@@ -33,18 +37,25 @@ export class MenuView {
 
     async load(signal: AbortSignal, animationName: 'Idle' | 'Running' = 'Idle') {
         signal.throwIfAborted();
-        const container = await LoadAssetContainerAsync(playerModelPath, this.scene);
+        const [container, rifleContainer] = await Promise.all([
+            LoadAssetContainerAsync(playerModelPath, this.scene),
+            LoadAssetContainerAsync(rifleModelPath, this.scene),
+        ]);
         if (signal.aborted) {
             container.dispose();
+            rifleContainer.dispose();
             signal.throwIfAborted();
         }
         this.container = container;
+        this.rifleContainer = rifleContainer;
         container.addAllToScene();
+        rifleContainer.addAllToScene();
 
         const model = new TransformNode('menu-player', this.scene);
         for (const node of container.rootNodes) {
             node.parent = model;
         }
+        this.holdRifle(container, rifleContainer);
         for (const animation of container.animationGroups) {
             animation.stop();
         }
@@ -59,6 +70,16 @@ export class MenuView {
             animation.blendingSpeed = 0.06;
         }
         this.setAnimation(animationName);
+    }
+
+    private holdRifle(container: AssetContainer, rifleContainer: AssetContainer) {
+        const player = container.meshes.find(mesh => mesh.skeleton);
+        const rifle = rifleContainer.meshes.find(mesh => mesh.getTotalVertices() > 0);
+        if (!player || !rifle) {
+            throw new Error('The player or its rifle has no model');
+        }
+        attachRifle(rifle, player);
+        this.rifle = rifle;
     }
 
     setAnimation(animationName: 'Idle' | 'Running') {
@@ -90,9 +111,13 @@ export class MenuView {
             for (let sample = 0; sample <= sampleCount; sample++) {
                 animation.goToFrame(animation.from + (animation.to - animation.from) * sample / sampleCount);
                 this.refreshModelBounds(container);
-                const bounds = model.getHierarchyBoundingVectors();
-                min = Vector3.Minimize(min, bounds.min);
-                max = Vector3.Maximize(max, bounds.max);
+                // The rifle hangs from a bone, outside the model's hierarchy.
+                for (const bounds of [model.getHierarchyBoundingVectors(), this.rifle?.getHierarchyBoundingVectors()]) {
+                    if (bounds) {
+                        min = Vector3.Minimize(min, bounds.min);
+                        max = Vector3.Maximize(max, bounds.max);
+                    }
+                }
             }
             animation.stop();
         }
@@ -145,6 +170,9 @@ export class MenuView {
     }
 
     dispose() {
+        this.rifleContainer?.dispose();
+        this.rifleContainer = undefined;
+        this.rifle = undefined;
         this.container?.dispose();
         this.container = undefined;
         this.currentAnimation = undefined;

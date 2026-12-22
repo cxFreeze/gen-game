@@ -29,7 +29,6 @@ function createView(t, isRightHanded = true) {
     sibling.position.x = 30;
     const { CharacterView } = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
         '../../runtime/game-runtime': { GameRuntime: { scene } },
-        '../animation/assets-utils': { AssetUtils: { rotateMeshY() {} } },
     });
     const view = new CharacterView(mesh, { removeCharacter() {} });
     t.after(() => {

@@ -4,10 +4,18 @@
     pointer-events: none;
 }
 
-gg-health-bar {
+.vitals {
     position: absolute;
     top: var(--size-300);
     left: var(--size-300);
+    display: grid;
+    gap: var(--size-100);
+}
+
+.points {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--size-050);
 }
 
 gg-debug-panel {

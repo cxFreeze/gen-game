@@ -8,30 +8,40 @@ import '@babylonjs/core/Meshes/instancedMesh.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
 import '@babylonjs/core/Collisions/collisionCoordinator.js';
-import { EMPTY, NEVER } from 'rxjs';
+import { BehaviorSubject, EMPTY, NEVER, of } from 'rxjs';
+import '@babylonjs/core/Animations/animatable.js';
+import { createDuckModel, createRifleModel } from './duck-model.mjs';
 import { loadTypeScript } from './load-typescript.mjs';
+
+const idlePresentation = {
+    hasMoved: false, isMoving: false, movementSpeed: 85, isRolling: false, rollDuration: 0.32, rifleDirection: 0, aimDirection: 0,
+    isAimInArc: true, range: 250, isFiring: false, hasFired: false, hitProtection: 0,
+};
+
+function createPlayerView(scene, characterViewModule, animations, presentation) {
+    const model = createDuckModel(scene);
+    const rifle = createRifleModel(scene);
+    const { PlayerView } = loadTypeScript('../src/game/rendering/characters/player-view.ts', {
+        '../../runtime/game-runtime': { GameRuntime: { scene } },
+        '../assets/assets': { AssetManager: {
+            getWorldAsset: () => ({ mesh: model, scale: 1, sizeY: 2, animations }),
+            getWeaponAsset: () => ({ mesh: rifle }),
+        } },
+        '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
+        './character-view': characterViewModule,
+    });
+    return new PlayerView({ x: 10, y: 0, z: 20 }, presentation);
+}
 
 test('player view keeps physical accessors live and releases its meshes without gameplay logic', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     try {
-        let animationDisposals = 0;
-        const { CharacterView } = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
+        const characterViewModule = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
             '../../runtime/game-runtime': { GameRuntime: { scene } },
-            '../animation/assets-utils': { AssetUtils: { rotateMeshY: () => ({ unsubscribe: () => animationDisposals++ }) } },
-        });
-        const source = MeshBuilder.CreateBox('player-model', {}, scene);
-        const { PlayerView } = loadTypeScript('../src/game/rendering/characters/player-view.ts', {
-            '../../runtime/game-runtime': { GameRuntime: { scene } },
-            '../assets/assets': { AssetManager: { getWorldAsset: () => ({ mesh: source, scale: 1, sizeY: 2, animations: {} }) } },
-            '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
-            './character-view': { CharacterView },
         });
         let disposals = 0;
-        const view = new PlayerView({ x: 10, y: 0, z: 20 }, 250, {
-            getProjectileMesh: () => undefined,
-            removeCharacter: () => disposals++,
-        });
+        const view = createPlayerView(scene, characterViewModule, {}, { removeCharacter: () => disposals++ });
         const movement = [];
         view.playerMoved$.subscribe(value => movement.push(value));
         view.translate(1, 2);
@@ -39,8 +49,8 @@ test('player view keeps physical accessors live and releases its meshes without 
         assert.equal(view.position.z, 22);
         view.rotation = Math.PI;
         assert.equal(view.mesh.rotation.y, Math.PI);
-        view.rotate(0);
-        view.present({ hasMoved: true, isMoving: true, movementSpeed: 85, aimDirection: 0, isFiring: true });
+        view.rotation = 0;
+        view.present({ ...idlePresentation, hasMoved: true, isMoving: true, isFiring: true });
         assert.deepEqual(movement, [false, true]);
         assert.equal(scene.getMeshByName('noproj-aimLine').isVisible, true);
         const meshCount = scene.meshes.length;
@@ -56,7 +66,74 @@ test('player view keeps physical accessors live and releases its meshes without 
         assert.equal(view.mesh.isDisposed(), true);
         assert.equal(scene.getMeshByName('noproj-aimLine'), null);
         assert.equal(disposals, 1);
-        assert.equal(animationDisposals, 1);
+        assert.equal(scene.getMeshByName('player-rifle'), null, 'The rifle is not a child of the player mesh');
+        assert.equal(scene.getMeshByName('noproj-muzzle-flash'), null);
+        assert.equal(scene.onAfterAnimationsObservable.hasObservers(), false);
+    }
+    finally {
+        scene.dispose();
+        engine.dispose();
+    }
+});
+
+test('the player shoots from the end of the rifle, aimed by the torso, and the rifle hides with the player', () => {
+    const engine = new NullEngine();
+    engine.getDeltaTime = () => 16;
+    const scene = new Scene(engine);
+    try {
+        scene.useRightHandedSystem = true;
+        new UniversalCamera('camera', new Vector3(0, 50, -50), scene);
+        const characterViewModule = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
+            '../../runtime/game-runtime': { GameRuntime: { scene } },
+        });
+        const view = createPlayerView(scene, characterViewModule, {}, { removeCharacter() {} });
+        const rifle = scene.getMeshByName('player-rifle');
+        const direction = Math.PI / 3;
+        const state = { ...idlePresentation, aimDirection: direction, rifleDirection: direction, isFiring: true };
+        const origin = view.getShotOrigin(direction);
+        view.present({ ...state, hasFired: true });
+        for (let frame = 0; frame < 60; frame++) {
+            scene.render();
+            view.present(state);
+        }
+        const muzzle = Vector3.TransformCoordinates(new Vector3(0, 0.078, 0.965), rifle.computeWorldMatrix(true));
+        assert.ok(Vector3.Distance(muzzle, new Vector3(origin.x, origin.y, origin.z)) < 0.1, 'The shot leaves from the muzzle of the aimed rifle');
+
+        view.present({ ...idlePresentation, hitProtection: 80 });
+        scene.render();
+        assert.equal(rifle.isVisible, false, 'The rifle blinks with the player');
+        view.present(idlePresentation);
+        scene.render();
+        assert.equal(rifle.isVisible, true);
+        view.dispose();
+    }
+    finally {
+        scene.dispose();
+        engine.dispose();
+    }
+});
+
+test('the camera follows a player moved without any key once the intro is over', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+        const { WorldView } = loadTypeScript('../src/game/rendering/camera/world-view.ts', {
+            '../../runtime/game-runtime': {
+                GameRuntime: { scene, engine, hideLoadingScreen$: of(undefined), disposed$: NEVER },
+            },
+            '../lighting/lighting': { LightingManager: { getInstance: () => ({ setSunPosition() {} }) } },
+        });
+        const player = MeshBuilder.CreateBox('player', {}, scene);
+        const playerMoved$ = new BehaviorSubject(false);
+        const view = new WorldView({ position: player.position, mesh: player, playerMoved$ });
+        view.generateWorld();
+        const introHeight = scene.activeCamera.position.y;
+        view.present({ playerPosition: player.position });
+        assert.equal(scene.activeCamera.position.y, introHeight, 'The intro is not interrupted by a still player');
+        player.position.set(300, 0, 100);
+        playerMoved$.next(true);
+        view.present({ playerPosition: player.position });
+        assert.equal(scene.activeCamera.position.x, 300);
     }
     finally {
         scene.dispose();
@@ -101,14 +178,13 @@ function createDeathView(t, meshFactory) {
         scene.dispose();
         engine.dispose();
     });
-    const { CharacterView } = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
+    const characterViewModule = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
         '../../runtime/game-runtime': { GameRuntime: { scene } },
-        '../animation/assets-utils': { AssetUtils: { rotateMeshY() {} } },
     });
     const mesh = meshFactory(scene);
     let removals = 0;
-    const view = new CharacterView(mesh, { removeCharacter: () => removals++ });
-    return { scene, mesh, view, getRemovals: () => removals };
+    const view = new characterViewModule.CharacterView(mesh, { removeCharacter: () => removals++ });
+    return { scene, mesh, view, characterViewModule, getRemovals: () => removals };
 }
 
 // NullEngine does not draw: advance Babylon's particle simulation and signal a draw explicitly.
@@ -222,21 +298,11 @@ test('covering particles sit in front of opaque geometry until the model is hidd
 });
 
 test('player death stops its animation and aim indicator before the model disappears', t => {
-    const { scene, view: characterView } = createDeathView(t, scene => MeshBuilder.CreateBox('player-model', {}, scene));
-    const source = characterView.mesh;
+    const { scene, characterViewModule } = createDeathView(t, scene => MeshBuilder.CreateBox('player-model', {}, scene));
     let animationStops = 0;
-    const { PlayerView } = loadTypeScript('../src/game/rendering/characters/player-view.ts', {
-        '../../runtime/game-runtime': { GameRuntime: { scene } },
-        '../assets/assets': { AssetManager: { getWorldAsset: () => ({
-            mesh: source, scale: 1, sizeY: 2,
-            animations: { Idle: { isStarted: true, stop: () => animationStops++ } },
-        }) } },
-        '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
-        './character-view': { CharacterView: characterView.constructor },
-    });
     let removals = 0;
-    const view = new PlayerView({ x: 10, y: 0, z: 20 }, 250, { removeCharacter: () => removals++ });
-    view.present({ hasMoved: false, isMoving: false, movementSpeed: 85, aimDirection: 0, isFiring: true });
+    const view = createPlayerView(scene, characterViewModule, { Idle: { start() {}, stop: () => animationStops++ } }, { removeCharacter: () => removals++ });
+    view.present({ ...idlePresentation, isFiring: true });
     const aimLine = scene.getMeshByName('noproj-aimLine');
     assert.equal(aimLine.isVisible, true);
     view.showDeath();

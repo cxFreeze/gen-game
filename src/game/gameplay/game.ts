@@ -1,5 +1,4 @@
 import { Player, type PlayerCommands } from './player/player';
-import { playerConfig } from './player/player-config';
 import { EnemySystem } from './enemies/enemy-system';
 import { ProjectileSystem } from './projectiles/projectile-system';
 import { WorldState } from './world/world-state';
@@ -17,6 +16,9 @@ export type { PlayerProfile };
 export type { UiCommand } from './ui/ui-command.interface';
 export type { DebugSnapshot, GameEvent, HudSnapshot, RunState, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
 
+/** The roll gauge is published in steps rather than on every frame. */
+const rollChargeSteps = 20;
+
 export class Game {
     readonly player;
     private readonly enemies;
@@ -29,7 +31,7 @@ export class Game {
     constructor(view: GameView, private profile: PlayerProfile) {
         const layout = new WorldLayout(this.spawn);
         this.projectiles = new ProjectileSystem(view, () => this.gameTime);
-        const playerBody = view.createPlayer({ x: this.spawn.playerInitX, y: 0, z: this.spawn.playerInitY }, playerConfig.stats.range);
+        const playerBody = view.createPlayer({ x: this.spawn.playerInitX, y: 0, z: this.spawn.playerInitY });
         this.player = new Player(playerBody, this.projectiles);
         this.enemies = new EnemySystem(this.player, this.projectiles, view);
         this.world = new World(layout, view, this.enemies);
@@ -38,11 +40,11 @@ export class Game {
 
     update(commands: PlayerCommands, deltaTime: number) {
         this.gameTime += deltaTime;
-        const frame = this.player.update(commands, deltaTime);
-        this.projectiles.updatePositions(this.player, this.enemies);
+        this.player.update(commands, deltaTime);
+        this.projectiles.update(this.player, this.enemies, deltaTime);
         this.enemies.updateEnemies(deltaTime);
         this.world.update(this.player.position, deltaTime);
-        return { playerPosition: this.player.position, isMoving: frame.isMoving };
+        return { playerPosition: this.player.position };
     }
 
     send(command: GameCommand) {
@@ -56,6 +58,18 @@ export class Game {
             case 'debugReturnToVillage':
                 this.player.teleport(this.spawn.playerInitX, this.spawn.playerInitY);
                 break;
+            case 'debugDamagePlayer':
+                this.player.takeDamage(command.damage);
+                break;
+            case 'debugHealPlayer':
+                this.player.heal(command.health);
+                break;
+            case 'debugAddShield':
+                this.player.addTemporaryShield(command.points);
+                break;
+            case 'debugSetShieldCapacity':
+                this.player.setStatModifiers([{ stat: 'shieldCapacity', add: command.points > 0 ? command.points : 0 }]);
+                break;
             case 'debugClearSave':
                 this.profile = createPlayerProfile();
                 break;
@@ -67,7 +81,8 @@ export class Game {
             hud: {
                 health: this.player.health,
                 maxHealth: this.player.maxHealth,
-                shield: 0,
+                shield: this.player.shieldPoints,
+                rollCharge: Math.floor(this.player.rollCharge * rollChargeSteps) / rollChargeSteps,
                 crystals: this.profile.crystals,
                 items: [],
                 boss: null,
@@ -85,9 +100,11 @@ export class Game {
     }
 
     getDebugSnapshot(): DebugSnapshot {
-        const { position, health, maxHealth, isInvincible } = this.player;
         return {
-            player: { x: position.x, y: position.z, health, maxHealth, isInvincible },
+            player: {
+                ...this.player.getDebugState(),
+                projectiles: { player: this.projectiles.countByFaction('player'), enemy: this.projectiles.countByFaction('enemy') },
+            },
             enemies: this.enemies.getDebugEnemies(),
         };
     }

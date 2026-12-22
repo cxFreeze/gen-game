@@ -6,6 +6,7 @@ export class EnemyTypes {
         name: 'blob',
         maxSpawnDistance: 500,
         detectionRange: 300,
+        hitRadius: 9,
         stats: {
             health: 50,
             damage: 5,

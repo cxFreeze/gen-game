@@ -5,7 +5,7 @@ import type { WorldItemPlacement } from '../gameplay/world/world-items.interface
 import type { WorldLayout } from '../gameplay/world/world-layout';
 import type { ProjectileInfos } from '../gameplay/projectiles/projectile-trajectory';
 import type { Position } from '../math/position';
-import { CharacterView } from './characters/character-view';
+import { CharacterView, enemyCollisionGroup } from './characters/character-view';
 import { HitFlashPlugin } from './characters/hit-flash-plugin';
 import { PlayerView } from './characters/player-view';
 import { ProjectileView } from './projectiles/projectile-view';
@@ -28,8 +28,8 @@ export class GamePresentation implements GameView {
         return view;
     }
 
-    createPlayer(position: Position, range: number): PlayerView {
-        const view = new PlayerView(position, range, this);
+    createPlayer(position: Position): PlayerView {
+        const view = new PlayerView(position, this);
         this.characters.set('player', view);
         return view;
     }
@@ -42,6 +42,7 @@ export class GamePresentation implements GameView {
         mesh.scaling = new Vector3(asset.scale, asset.scale, asset.scale);
         mesh.receiveShadows = true;
         mesh.checkCollisions = true;
+        mesh.collisionGroup = enemyCollisionGroup;
         LightingManager.getInstance().shadowGenerator.addShadowCaster(mesh);
         mesh.computeWorldMatrix(true);
         const view = new CharacterView(mesh, this);
@@ -54,13 +55,9 @@ export class GamePresentation implements GameView {
         if (!character) {
             throw new Error(`Character view not found: ${owner}`);
         }
-        const view = new ProjectileView(id, infos, character.mesh, this);
+        const view = new ProjectileView(id, infos, character.getShotOrigin(infos.direction, infos.radius), this);
         this.projectiles.set(id, view);
         return view;
-    }
-
-    getProjectileMesh(id: string) {
-        return this.projectiles.get(id)?.mesh;
     }
 
     removeCharacter(name: string) {
@@ -74,6 +71,23 @@ export class GamePresentation implements GameView {
     isEnemySpaceAvailable(name: string, position: Position): boolean {
         const view = this.characters.get(name);
         return !!view && WorldRenderer.getInstance().isSpaceAvailable(view.mesh, position.x, position.z);
+    }
+
+    /** Tells whether a circle on the ground touches the bounds of an enemy that blocks the way. */
+    isTouchingEnemy(position: Position, radius: number): boolean {
+        for (const { mesh } of this.characters.values()) {
+            if (mesh.collisionGroup !== enemyCollisionGroup || !mesh.checkCollisions) {
+                continue;
+            }
+            mesh.computeWorldMatrix();
+            const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
+            const distanceX = Math.max(minimumWorld.x - position.x, 0, position.x - maximumWorld.x);
+            const distanceZ = Math.max(minimumWorld.z - position.z, 0, position.z - maximumWorld.z);
+            if (Math.hypot(distanceX, distanceZ) <= radius) {
+                return true;
+            }
+        }
+        return false;
     }
 
     initializeWorld(layout: WorldLayout) {

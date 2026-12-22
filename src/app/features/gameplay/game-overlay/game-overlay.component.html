@@ -1,5 +1,13 @@
 <gg-damage-vignette [current]="hud().health" [max]="hud().maxHealth" />
 <gg-debug-panel />
 @if (hud().maxHealth > 0) {
-    <gg-health-bar [current]="hud().health" [max]="hud().maxHealth" />
+    <div class="vitals">
+        <div class="points">
+            <gg-health-bar [current]="hud().health" [max]="hud().maxHealth" />
+            @if (hud().shield > 0) {
+                <gg-shield-bar [points]="hud().shield" />
+            }
+        </div>
+        <gg-roll-gauge [charge]="hud().rollCharge" />
+    </div>
 }

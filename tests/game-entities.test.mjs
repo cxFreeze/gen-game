@@ -28,10 +28,12 @@ function createBody(name = 'player') {
         setPosition(position) {
             body.position = { ...position };
         },
-        rotate(rotation) {
-            body.rotation = rotation;
+        isOverlapping: false,
+        isPassingThroughEnemies: false,
+        setPassingThroughEnemies(isPassing) {
+            body.isPassingThroughEnemies = isPassing;
         },
-        intersectsProjectile: () => true,
+        isOverlappingEnemy: () => body.isOverlapping,
         hasLineOfSight: () => true,
         present(state) {
             body.presentations.push(state);
@@ -49,6 +51,13 @@ function createBody(name = 'player') {
     return body;
 }
 
+const enemyIdentity = { faction: 'enemy', hitRadius: 6 };
+
+/** A projectile that flies over a position. */
+function createShot(faction, damage, { x, z } = { x: 0, z: 0 }) {
+    return { faction, damage, radius: 2, previousPosition: { x: x - 20, y: 0, z }, position: { x: x + 20, y: 0, z } };
+}
+
 class RecordedProjectiles {
     shots = [];
 
@@ -63,10 +72,10 @@ class RecordedProjectiles {
 
 test('damage presentation receives health before and after actual damage, including a lethal hit', () => {
     const body = createBody('enemy');
-    const character = new Character(body, { ...playerConfig.stats, health: 100 }, new RecordedProjectiles());
+    const character = new Character(body, () => ({ ...playerConfig.stats, health: 100 }), new RecordedProjectiles(), enemyIdentity);
     character.takeDamage(25);
     character.takeDamage(0);
-    character.takeDamage(-10);
+    character.heal(10);
     character.takeDamage(5);
     character.takeDamage(1000);
     character.takeDamage(1);
@@ -78,7 +87,7 @@ test('damage presentation receives health before and after actual damage, includ
     assert.equal(body.deathCount, 1);
 
     const disposedBody = createBody('disposed');
-    const disposedCharacter = new Character(disposedBody, playerConfig.stats, new RecordedProjectiles());
+    const disposedCharacter = new Character(disposedBody, () => playerConfig.stats, new RecordedProjectiles(), enemyIdentity);
     disposedCharacter.dispose();
     disposedCharacter.takeDamage(10);
     assert.equal(disposedBody.damagePresentations.length, 0);
@@ -156,9 +165,11 @@ test('projectile hits trigger character damage feedback independently of project
         },
     };
     const projectiles = new ProjectileSystem({ createProjectile: () => projectileBody });
-    const projectile = projectiles.createProjectile({ damage: 5, speed: 1, range: 100, direction: 0 }, 'player');
-    const character = new Character(body, { ...playerConfig.stats, health: 100 }, projectiles);
-    projectileBody.position = { x: 10, y: 2, z: 20 };
+    const projectile = projectiles.createProjectile({
+        faction: 'player', shooterPosition: { x: 0, y: 0, z: 0 }, damage: 5, radius: 2, speed: 1, range: 100, direction: 0,
+    }, 'player');
+    const character = new Character(body, () => ({ ...playerConfig.stats, health: 100 }), projectiles, enemyIdentity);
+    projectile.update(100);
     assert.equal(character.checkDamageCollisions(projectile), true);
     assert.deepEqual(body.damagePresentations, [{ previousHealth: 100, currentHealth: 95, maxHealth: 100 }]);
     assert.equal(projectileBody.impacts, 0);
@@ -175,7 +186,7 @@ test('character slides along a collision and restores a position rejected by gam
             body.position = { x: body.position.x + x, y: 0, z: body.position.z + z };
         }
     };
-    const character = new Character(body, playerConfig.stats, new RecordedProjectiles());
+    const character = new Character(body, () => playerConfig.stats, new RecordedProjectiles(), enemyIdentity);
     character.moveBy(10, 10);
     assert.equal(character.position.x, 10);
     assert.equal(character.position.z, 0);
@@ -198,7 +209,8 @@ test('player owns movement, firing cooldowns, and immunity to its own projectile
     const projectiles = new RecordedProjectiles();
     const { shots } = projectiles;
     const player = new Player(body, projectiles);
-    const commands = { forwardPressed: true, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: 0, isFiring: true };
+    const commands = { forwardPressed: true, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: Math.PI / 2, isFiring: true };
+    player.rotation = Math.PI / 4;
     player.update(commands, 1000);
     assert.equal(player.position.z, 85);
     assert.equal(body.presentations[0].hasMoved, true);
@@ -210,9 +222,9 @@ test('player owns movement, firing cooldowns, and immunity to its own projectile
     player.update({ ...commands, forwardPressed: false }, 100);
     assert.equal(shots.length, 2);
     assert.equal(shots[0].owner, 'player');
-    assert.equal(player.checkDamageCollisions({ id: 'own', ownerName: 'player', damage: 100 }), false);
+    assert.equal(player.checkDamageCollisions(createShot('player', 100, player.position)), false);
     assert.equal(player.health, playerConfig.stats.health);
-    assert.equal(player.checkDamageCollisions({ id: 'enemy', ownerName: 'enemy', damage: 100 }), true);
+    assert.equal(player.checkDamageCollisions(createShot('enemy', 100, player.position)), true);
     assert.equal(player.isDead, true);
     now = 2500;
     player.update(commands, 1000);
@@ -227,7 +239,7 @@ test('enemy combines detection, aim, line of sight, and firing in gameplay', con
     const projectiles = new RecordedProjectiles();
     const { shots } = projectiles;
     const enemy = new Enemy(body,
-        { name: 'blob', detectionRange: 200, maxSpawnDistance: 500, stats: { ...playerConfig.stats, range: 100 } },
+        { name: 'blob', detectionRange: 200, maxSpawnDistance: 500, hitRadius: 9, stats: { ...playerConfig.stats, range: 100 } },
         projectiles);
     enemy.rotation = 0;
     enemy.update({ position: { x: 0, y: 0, z: 50 }, isDead: false }, 150);
@@ -242,7 +254,7 @@ test('death is presented once while ordinary disposal skips the death transition
     const projectiles = new RecordedProjectiles();
     for (const shouldTakeDamage of [false, true]) {
         const body = createBody('enemy');
-        const character = new Character(body, playerConfig.stats, projectiles);
+        const character = new Character(body, () => playerConfig.stats, projectiles, enemyIdentity);
         if (shouldTakeDamage) {
             character.takeDamage(character.maxHealth);
         }
@@ -261,7 +273,7 @@ test('death is presented once while ordinary disposal skips the death transition
         assert.deepEqual(body.position, { x: 0, y: 0, z: 0 });
     }
     const body = createBody();
-    const character = new Character(body, playerConfig.stats, projectiles);
+    const character = new Character(body, () => playerConfig.stats, projectiles, enemyIdentity);
     character.dispose();
     character.dispose();
     assert.equal(body.disposeCount, 1);
@@ -273,7 +285,7 @@ test('reloading a chunk does not create a model or replay death for a defeated e
     const manager = new EnemySystem({ position: { x: 0, y: 0, z: 0 }, isDead: false }, new RecordedProjectiles(), view);
     manager.spawnEnemy('blob', { x: 0, y: 0, z: 0 }, 'chunk', 'blob/1');
     assert.equal(view.enemyBodies.length, 1);
-    manager.checkDamageCollisions({ id: 'projectile', ownerName: 'player', damage: 10000 });
+    manager.checkDamageCollisions(createShot('player', 10000));
     assert.equal(view.enemyBodies[0].deathCount, 1);
     manager.deleteEnemyChunk('chunk');
     assert.equal(manager.spawnEnemy('blob', { x: 0, y: 0, z: 0 }, 'chunk', 'blob/1'), true);
@@ -282,17 +294,14 @@ test('reloading a chunk does not create a model or replay death for a defeated e
     manager.dispose();
 });
 
-test('projectile system updates adjacent expired projectiles and never skips one', context => {
-    let now = 1000;
-    context.mock.method(Date, 'now', () => now);
+test('projectile system updates adjacent expired projectiles and never skips one', () => {
     const view = new TestGameView();
     const manager = new ProjectileSystem(view);
-    const infos = { speed: 1, direction: 0, damage: 1, range: 1 };
+    const infos = { faction: 'enemy', shooterPosition: { x: 0, y: 0, z: 0 }, speed: 1, direction: 0, damage: 1, radius: 1, range: 1 };
     const first = manager.createProjectile(infos, 'enemy');
     const second = manager.createProjectile(infos, 'enemy');
-    now = 1100;
     const noHit = { checkDamageCollisions: () => false };
-    manager.updatePositions(noHit, noHit);
+    manager.update(noHit, noHit, 100);
     assert.equal(first.isDestroyed, true);
     assert.equal(second.isDestroyed, true);
     assert.equal(view.projectileBodies.reduce((total, body) => total + body.impacts, 0), 2);
@@ -385,8 +394,8 @@ test('a complete gameplay session calls its view and releases its entities', con
     const body = createBody();
     const view = new TestGameView(body);
     const game = new Game(view, createPlayerProfile());
-    const frame = game.update({ forwardPressed: true, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: 0, isFiring: true }, 100);
-    assert.equal(frame.isMoving, true);
+    game.update({ forwardPressed: true, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: 0, isFiring: true }, 100);
+    assert.equal(body.presentations[0].isMoving, true);
     assert.equal(game.player.health, playerConfig.stats.health);
     game.dispose();
     assert.equal(body.disposeCount, 1);
@@ -401,9 +410,6 @@ test('gameplay projectiles and firing cooldowns advance only with simulated game
     const view = new TestGameView();
     const game = new Game(view, createPlayerProfile());
     context.after(() => game.dispose());
-    for (const body of view.enemyBodies) {
-        body.intersectsProjectile = () => false;
-    }
     const commands = { forwardPressed: false, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: 0, isFiring: true };
     game.update(commands, 16);
     assert.equal(view.projectileBodies.length, 1);
@@ -467,6 +473,7 @@ test('the game ends the run when the player dies', () => {
     assert.equal(game.getUiSnapshot().runState.status, 'playing');
     game.player.takeDamage(playerConfig.stats.health - 1);
     assert.equal(game.getUiSnapshot().runState.status, 'playing');
+    game.update(idleCommands, playerConfig.hitProtection);
     game.player.takeDamage(1);
     assert.equal(game.getUiSnapshot().runState.status, 'dead');
     assert.equal(game.getUiSnapshot().hud.health, 0);
@@ -474,7 +481,8 @@ test('the game ends the run when the player dies', () => {
 });
 
 test('cheat commands protect and move the player, and start the profile again', () => {
-    const game = new Game(new TestGameView(), { ...createPlayerProfile(), crystals: 50, day: 4 });
+    const view = new TestGameView();
+    const game = new Game(view, { ...createPlayerProfile(), crystals: 50, day: 4 });
     const spawn = { ...game.player.position };
     const getPlayer = () => game.getDebugSnapshot().player;
 
@@ -487,8 +495,10 @@ test('cheat commands protect and move the player, and start the profile again', 
 
     game.send({ type: 'debugTeleport', x: 100, y: -200 });
     assert.deepEqual([getPlayer().x, getPlayer().y], [100, -200]);
-    assert.equal(game.update(idleCommands, 16).isMoving, true, 'The camera must follow the teleport');
-    assert.equal(game.update(idleCommands, 16).isMoving, false);
+    const { playerPosition } = game.update(idleCommands, 16);
+    assert.deepEqual([playerPosition.x, playerPosition.z], [100, -200]);
+    assert.equal(view.playerBody.presentations.at(-1).hasMoved, true, 'The camera must follow the teleport');
+    assert.equal(view.playerBody.presentations.at(-1).isMoving, false);
     game.send({ type: 'debugTeleport', x: NaN, y: 0 });
     assert.equal(getPlayer().x, 100, 'An empty position is ignored');
     game.send({ type: 'debugTeleport', x: 1e9, y: -1e9 });

@@ -1,0 +1,28 @@
+:host {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--size-050);
+}
+
+svg {
+    display: block;
+    width: var(--size-500);
+    height: var(--size-500);
+    flex-shrink: 0;
+    shape-rendering: crispEdges;
+}
+
+.fill {
+    fill: #3987e5;
+}
+
+.outline {
+    fill: none;
+    stroke: #8ec5ff;
+    stroke-width: 1;
+    stroke-linejoin: miter;
+}
+
+.highlight {
+    fill: #b8dcff;
+}

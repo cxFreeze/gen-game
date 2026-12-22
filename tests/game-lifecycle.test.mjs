@@ -152,7 +152,7 @@ function createRuntime(loadAssets) {
             getUiSnapshot() {
                 const { health, maxHealth } = this.player;
                 return {
-                    hud: { health, maxHealth, shield: 0, crystals: this.profile.crystals, items: [], boss: null, prompt: null },
+                    hud: { health, maxHealth, shield: 0, rollCharge: 1, crystals: this.profile.crystals, items: [], boss: null, prompt: null },
                     runState: { status: health === 0 ? 'dead' : 'playing' },
                     interaction: null,
                     profile: this.profile,

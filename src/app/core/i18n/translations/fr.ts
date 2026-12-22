@@ -23,6 +23,8 @@ export const fr: Translations = {
     'debug.teleportY': 'Cible de téléportation y',
     'debug.title': 'PANNEAU DE DEBUG',
     'hud.health': 'Vie',
+    'hud.roll': 'Charge de la roulade',
+    'hud.shield': 'Bouclier',
     'language.label': 'Langue',
     'loading.error': 'Erreur',
     'loading.failed': 'Impossible de lancer le jeu',

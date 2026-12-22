@@ -40,6 +40,9 @@ export class WorldView {
     private readonly ghostMeshes = new Map<InstancedMesh, InstancedMesh>();
     private readonly ghostAssets = new Map<Mesh, { source: Mesh; availableInstances: InstancedMesh[] }>();
 
+    /** The camera flies in when the game appears, until the player moves. */
+    private isIntroPlaying = true;
+
     private readonly lightingManager = LightingManager.getInstance();
     constructor(private readonly player: PlayerView) {
         GameRuntime.scene.onBeforeRenderObservable.add((scene) => {
@@ -63,10 +66,11 @@ export class WorldView {
         this.camera.rotation = initRot.clone().addInPlace(new Vector3(0, Math.PI, 0));
 
         GameRuntime.hideLoadingScreen$.pipe(takeUntil(GameRuntime.disposed$)).subscribe(() => {
-            const posAnim = Animation.CreateAndStartAnimation('initCamera1', this.camera, 'position', 30, 120, this.camera.position, finalCameraPos, 2, Anim.cubicEaseInOut);
+            const posAnim = Animation.CreateAndStartAnimation('initCamera1', this.camera, 'position', 30, 120, this.camera.position, finalCameraPos, 2, Anim.cubicEaseInOut, () => this.isIntroPlaying = false);
             const rotAnim = Animation.CreateAndStartAnimation('initCamera2', this.camera, 'rotation', 30, 120, this.camera.rotation, initRot, 2, Anim.cubicEaseInOut);
             this.player.playerMoved$.pipe(takeUntil(GameRuntime.disposed$)).subscribe((moved) => {
                 if (moved) {
+                    this.isIntroPlaying = false;
                     posAnim?.stop();
                     rotAnim?.stop();
                 }
@@ -74,8 +78,8 @@ export class WorldView {
         });
     }
 
-    present(frame: { playerPosition: Position, isMoving: boolean }) {
-        if (frame.isMoving) {
+    present(frame: { playerPosition: Position }) {
+        if (!this.isIntroPlaying) {
             this.setCameraPosition(frame.playerPosition.x, frame.playerPosition.z);
         }
     }

@@ -13,7 +13,17 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import { Scene } from '@babylonjs/core/scene.js';
+import { createDuckModel, createRifleModel } from './duck-model.mjs';
 import { loadTypeScript } from './load-typescript.mjs';
+
+function createRifleContainer(scene) {
+    const container = new AssetContainer(scene);
+    const rifle = createRifleModel(scene);
+    container.rootNodes.push(rifle);
+    container.meshes.push(rifle);
+    container.removeAllFromScene();
+    return { container, rifle };
+}
 
 function deferred() {
     let resolve;
@@ -31,7 +41,7 @@ test('preview switches from Idle to Running in the same scene and fits narrow ca
     try {
         const container = new AssetContainer(scene);
         const root = new TransformNode('duck-root', scene);
-        const mesh = MeshBuilder.CreateBox('duck', { width: 1, height: 2, depth: 0.75 }, scene);
+        const mesh = createDuckModel(scene, { width: 1, height: 2, depth: 0.75 });
         mesh.parent = root;
         container.rootNodes.push(root);
         container.transformNodes.push(root);
@@ -44,12 +54,14 @@ test('preview switches from Idle to Running in the same scene and fits narrow ca
             container.animationGroups.push(group);
         }
         container.removeAllFromScene();
+        const { container: rifleContainer, rifle } = createRifleContainer(scene);
+        const containers = { './3d/player.glb': container, './3d/weapons/rifle.glb': rifleContainer };
         const { MenuView } = loadTypeScript('../src/game/rendering/menu/menu-view.ts', {
             '@babylonjs/core/Loading/sceneLoader.js': {
                 LoadAssetContainerAsync: async (path, targetScene) => {
-                    assert.equal(path, './3d/player.glb');
+                    assert.ok(containers[path], path);
                     assert.equal(targetScene, scene);
-                    return container;
+                    return containers[path];
                 },
             },
         });
@@ -57,6 +69,8 @@ test('preview switches from Idle to Running in the same scene and fits narrow ca
         await view.load(new AbortController().signal);
         assert.equal(mesh.parent, root);
         assert.equal(root.parent.name, 'menu-player');
+        assert.equal(rifle.parent.name, 'mixamorig:RightHand');
+        assert.equal(scene.meshes.includes(rifle), true);
         assert.equal(container.animationGroups[0].isStarted, true);
         const initialTarget = scene.activeCamera.target.clone();
         const initialRadius = scene.activeCamera.radius;
@@ -81,6 +95,7 @@ test('preview switches from Idle to Running in the same scene and fits narrow ca
         view.dispose();
         view.dispose();
         assert.equal(mesh.isDisposed(), true);
+        assert.equal(rifle.isDisposed(), true);
     }
     finally {
         scene.dispose();
@@ -97,6 +112,9 @@ test('menu framing keeps the skinned head inside the canvas throughout Idle and 
         const mesh = MeshBuilder.CreateBox('animated-duck', { width: 1, height: 2, depth: 0.75 }, scene);
         const skeleton = new Skeleton('duck-rig', 'duck-rig', scene);
         const bone = new Bone('duck-bone', skeleton, null, Matrix.Identity());
+        const hand = new Bone('mixamorig:RightHand', skeleton, bone, Matrix.Identity());
+        const handNode = new TransformNode('mixamorig:RightHand', scene);
+        hand.linkTransformNode(handNode);
         mesh.skeleton = skeleton;
         const vertexCount = mesh.getTotalVertices();
         const weights = new Float32Array(vertexCount * 4);
@@ -119,7 +137,9 @@ test('menu framing keeps the skinned head inside the canvas throughout Idle and 
         container.animationGroups.push(idle);
         container.removeAllFromScene();
         const { MenuView } = loadTypeScript('../src/game/rendering/menu/menu-view.ts', {
-            '@babylonjs/core/Loading/sceneLoader.js': { LoadAssetContainerAsync: async () => container },
+            '@babylonjs/core/Loading/sceneLoader.js': {
+                LoadAssetContainerAsync: async path => path.endsWith('player.glb') ? container : createRifleContainer(scene).container,
+            },
         });
         const view = new MenuView(scene);
         await view.load(new AbortController().signal);
@@ -169,7 +189,7 @@ test('leaving the menu while the model loads discards the late asset container',
             addAllToScene: () => presentations++,
         });
         await cancelled;
-        assert.equal(disposals, 1);
+        assert.equal(disposals, 2, 'The player and its rifle');
         assert.equal(presentations, 0);
     }
     finally {

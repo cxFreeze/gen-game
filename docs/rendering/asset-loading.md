@@ -6,10 +6,11 @@
 
 - **3D models**: one line each in `modelDefinitions` (`asset-catalog.ts`). A line gives:
   - the `.glb` file, relative to `public/3d/`
-  - the slot it fills: world, enemy, biome or zone asset
+  - the slot it fills: world, enemy, weapon, biome or zone asset
   - its visual and physical settings: scale, collider, shadows, pickability, whether it blocks space
 - **Placement rules** (density, spacing, displacement, size variation) are not here: they belong to the gameplay biomes (see `docs/gameplay/world-population.md`).
 - **Variants**: models sharing a slot are variants (for example `tree1` and `tree2`). Gameplay picks a variant index per position, so the catalog order is part of world generation.
+- **Weapons** (`weapon` slot, `public/3d/weapons/`): modeled in the units of the character that holds them, with the origin at the grip, the barrel along +Z and the top along +Y. They have no scale: they take the one of their holder. The loader keeps meshes only, so an empty node such as `Muzzle` is lost: its position is a constant of `player-rig.ts` (see `player-rig.md`).
 - **Generated assets**: the ground tiles, the town, hub, hamlet and camp discs, grass sprites and projectile are built in code in `assets.ts`.
 - **Round grounds** (`soft-disc.ts`): flat discs on the ground plane, centered on their origin, so gameplay places them at the chunk center (`chunkPlacement` 0, 0, 0). The town, hub, hamlet and camp grounds fade into the grass over a 30-unit fringe (`groundFringe`) centered on their radius: opaque up to a wobbling core edge, transparent at a wobbling outer edge. The wobble uses the road wavelengths (140, 47 and 19 units) rounded to whole waves around the disc, so that the edge closes. The plaza, inside the town ground, is a plain opaque disc. Textures are mapped on the ground plane: the town earth repeats every 50 units on every ground.
 - **Earth materials**: the roads (`AssetManager.roadMaterial`) and the camp grounds reuse the town ground texture, tinted: lighter for the roads, so that they show on the town grounds they cross, darker for the trampled camps. All of them repeat it every 50 units (`townGroundTextureSize`). The road `zOffset` (5) draws roads over the forest ground (20) and the town, hamlet and camp grounds (10), under the plazas (0).
@@ -19,6 +20,10 @@
   - At an end in a place, the core fades out over the last 40 units into its ground. An end on another road (a branch start, both link ends) stays opaque, so that no grass shows at a crossing, even at a right angle.
   - Draw order: soft grounds and roads are transparent, and Babylon draws transparent meshes without depth, by alpha index, then back to front. Grounds get alpha index 0 and roads 1 + their layer (`soft-edge.ts`), so they are drawn before every other transparent mesh, such as projectiles, which keep the default, highest index. Otherwise a road whose center is closer to the camera would be drawn over a projectile.
   - Each road lies 0.02 units above the previous one, so that junctions never flicker. The texture is mapped on the ground plane, not along the road, so that two roads overlapping at a fork show the same pattern.
+
+## Vertex colors
+
+Low-poly models without textures use one white material and store their colors in the vertices (`COLOR_0`). Export these colors as RGB, without alpha: with an alpha channel, Babylon treats the whole model as transparent, which breaks its drawing order and its depth.
 
 ## Loading steps
 

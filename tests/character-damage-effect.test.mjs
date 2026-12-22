@@ -23,7 +23,6 @@ function createViews(t) {
     HitFlashPlugin.enable(source);
     const { CharacterView } = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
         '../../runtime/game-runtime': { GameRuntime: { scene } },
-        '../animation/assets-utils': { AssetUtils: { rotateMeshY() {} } },
     });
     const view = new CharacterView(source.createInstance('enemy'), { removeCharacter() {} });
     const sibling = new CharacterView(source.createInstance('other-enemy'), { removeCharacter() {} });

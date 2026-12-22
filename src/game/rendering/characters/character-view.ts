@@ -1,26 +1,26 @@
 import { Ray } from '@babylonjs/core/Culling/ray.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
-import type { Subscription } from 'rxjs';
 import type { CharacterBody } from '../../gameplay/characters/character-body.interface';
 import type { Position } from '../../math/position';
 import { GameRuntime } from '../../runtime/game-runtime';
-import { AssetUtils } from '../animation/assets-utils';
 import type { GamePresentation } from '../game-presentation';
 import { CharacterDamageEffect } from './character-damage-effect';
 import { CharacterDeathEffect } from './character-death-effect';
 import { CharacterHealthBar } from './character-health-bar';
 
+/** Collision group of the enemies, so that a rolling player can pass through them. The scenery is in every group. */
+export const enemyCollisionGroup = 2;
+
 export class CharacterView implements CharacterBody {
     protected isDisposed = false;
-    private rotationAnimation: Subscription | undefined;
     private deathEffect: CharacterDeathEffect | undefined;
     private healthBar: CharacterHealthBar | undefined;
     private readonly damageEffect;
     private readonly displacement = Vector3.Zero();
     private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Zero());
     private readonly isSightObstacle = (candidate: AbstractMesh) => candidate !== this.mesh && !candidate.name.includes('projectile') && candidate.isPickable;
-    constructor(readonly mesh: AbstractMesh, private readonly presentation: GamePresentation) {
+    constructor(readonly mesh: AbstractMesh, protected readonly presentation: GamePresentation) {
         this.damageEffect = new CharacterDamageEffect(mesh);
     }
 
@@ -51,19 +51,10 @@ export class CharacterView implements CharacterBody {
         this.mesh.computeWorldMatrix(true);
     }
 
-    rotate(rotation: number) {
-        this.rotationAnimation?.unsubscribe();
-        this.rotationAnimation = AssetUtils.rotateMeshY(this.mesh, rotation, 8);
-    }
-
-    intersectsProjectile(id: string) {
-        const projectile = this.presentation.getProjectileMesh(id);
-        if (!projectile) {
-            return false;
-        }
-        projectile.computeWorldMatrix();
-        this.mesh.computeWorldMatrix();
-        return this.mesh.intersectsMesh(projectile, true);
+    /** Where a projectile of this radius appears when the character fires. */
+    getShotOrigin(direction: number, radius: number): Position {
+        const { x, z } = this.mesh.position;
+        return { x: x + radius * Math.sin(direction), y: radius, z: z + radius * Math.cos(direction) };
     }
 
     hasLineOfSight(target: Position, range: number) {
@@ -91,8 +82,6 @@ export class CharacterView implements CharacterBody {
         if (this.isDisposed || this.deathEffect) {
             return;
         }
-        this.rotationAnimation?.unsubscribe();
-        this.rotationAnimation = undefined;
         this.healthBar?.dispose();
         for (const mesh of [this.mesh, ...this.mesh.getChildMeshes()]) {
             mesh.checkCollisions = false;
@@ -107,7 +96,6 @@ export class CharacterView implements CharacterBody {
         }
         this.isDisposed = true;
         this.damageEffect.dispose();
-        this.rotationAnimation?.unsubscribe();
         this.healthBar?.dispose();
         this.deathEffect?.dispose();
         this.deathEffect = undefined;

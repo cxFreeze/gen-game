@@ -1,24 +1,34 @@
 import type { Position } from '../../math/position';
+import type { Faction } from '../combat/faction.interface';
+import { hasHitTarget } from '../combat/hit-test';
 import type { Projectile } from '../projectiles/projectile';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
 import { isInWorldBounds } from '../world/world-bounds';
 import { worldConfig } from '../world/world-config';
 import type { CharacterBody } from './character-body.interface';
-import { getDirectionRotation, type CharDirection } from './character-direction';
 import { CharacterState } from './character-state';
 import type { CharacterStats } from './character-stats.interface';
 
+/** Radius of a projectile dealing 1 damage; it grows with the cube root of the damage. */
+const projectileBaseRadius = 1.25;
+
+export interface CharacterIdentity {
+    readonly faction: Faction;
+    /** Radius of the circle that projectiles must touch, in world units. */
+    readonly hitRadius: number;
+}
+
 export class Character {
     private readonly state;
-    private currentDirection: CharDirection = 'front';
     private hasDisposed = false;
 
     constructor(
         private readonly body: CharacterBody,
-        private readonly stats: CharacterStats,
+        private readonly getStats: () => CharacterStats,
         private readonly projectiles: ProjectileSystem,
+        private readonly identity: CharacterIdentity,
     ) {
-        this.state = new CharacterState(stats);
+        this.state = new CharacterState(getStats);
     }
 
     dispose() {
@@ -99,14 +109,9 @@ export class Character {
         return this.state.maxHealth;
     }
 
-    move(x: number, z: number, direction: CharDirection) {
-        if (this.state.isDead || this.hasDisposed) {
-            return;
-        }
-        this.moveBy(x, z);
-        if (direction !== this.currentDirection) {
-            this.currentDirection = direction;
-            this.body.rotate(getDirectionRotation(direction));
+    heal(health: number) {
+        if (!this.hasDisposed) {
+            this.state.heal(health);
         }
     }
 
@@ -114,12 +119,28 @@ export class Character {
         if (this.hasDisposed || !this.state.canFire(this.projectiles.getTime(), canFire)) {
             return false;
         }
-        this.projectiles.createProjectile({ speed: this.stats.projectileSpeed, damage: this.stats.damage, range: this.stats.range, direction }, this.body.name);
+        const { damage, projectileSpeed, range } = this.getStats();
+        const { x, y, z } = this.body.position;
+        this.projectiles.createProjectile({
+            faction: this.identity.faction,
+            shooterPosition: { x, y, z },
+            direction,
+            speed: projectileSpeed,
+            damage,
+            range,
+            radius: projectileBaseRadius * Math.cbrt(damage),
+        }, this.body.name);
         return true;
     }
 
+    /** Projectiles fly through a character that cannot be hit. */
+    protected get canBeHit() {
+        return !this.hasDisposed && !this.state.isDead;
+    }
+
     checkDamageCollisions(projectile: Projectile): boolean {
-        if (this.hasDisposed || this.state.isDead || projectile.ownerName === this.body.name || !this.body.intersectsProjectile(projectile.id)) {
+        if (!this.canBeHit || projectile.faction === this.identity.faction
+            || !hasHitTarget(projectile.previousPosition, projectile.position, projectile.radius, this.body.position, this.identity.hitRadius)) {
             return false;
         }
         this.takeDamage(projectile.damage);

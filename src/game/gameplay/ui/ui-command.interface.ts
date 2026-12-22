@@ -3,6 +3,12 @@ export type DebugCommand =
     /** World coordinates on the ground, kept inside the world. */
     | { readonly type: 'debugTeleport', readonly x: number, readonly y: number }
     | { readonly type: 'debugReturnToVillage' }
+    /** Follows the rules of a hit: the shield absorbs first, and an invulnerable player takes nothing. */
+    | { readonly type: 'debugDamagePlayer', readonly damage: number }
+    | { readonly type: 'debugHealPlayer', readonly health: number }
+    | { readonly type: 'debugAddShield', readonly points: number }
+    /** Sets the shield points that come back by themselves. */
+    | { readonly type: 'debugSetShieldCapacity', readonly points: number }
     | { readonly type: 'debugClearSave' };
 
 /** Commands carried out by the gameplay session. */

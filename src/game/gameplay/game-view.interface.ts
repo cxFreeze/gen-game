@@ -8,7 +8,7 @@ import type { Position } from '../math/position';
 
 /** Rendering operations implemented by GamePresentation, without game rules. */
 export interface GameView {
-    createPlayer(position: Position, range: number): PlayerBody;
+    createPlayer(position: Position): PlayerBody;
     createEnemy(name: string, type: EnemyAsset, position: Position): CharacterBody;
     createProjectile(id: string, infos: ProjectileInfos, owner: string): ProjectileBody;
     isEnemySpaceAvailable(name: string, position: Position): boolean;

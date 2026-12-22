@@ -15,7 +15,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 
 | Stream | Content | Without a session |
 |---|---|---|
-| `hud$` | Health, maximum health, shield, crystals, items, boss, prompt | Zeros and empty values |
+| `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt | Zeros and empty values |
 | `runState$` | `status`: `playing`, `dead`, or `victory` | `playing` |
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null` | `null` |
 | `profile$` | Profile to save | `null` |
@@ -23,7 +23,9 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 
 - The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
-- For now `shield`, `items`, `boss`, `prompt`, `interaction$`, and `gameEvent$` stay empty, and `victory` never happens.
+- `rollCharge` is 0 during a roll, then rises in steps of 0.05 and reaches 1 when the next roll is ready.
+- Nothing gives shield points yet, except the debug commands.
+- For now `items`, `boss`, `prompt`, `interaction$`, and `gameEvent$` stay empty, and `victory` never happens.
 
 The game starts with `GameRuntime.start(canvas, { profile })`.
 
@@ -37,6 +39,10 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'debugSetInvincible', isInvincible }` | The player takes no damage. Lasts until the end of the session. |
 | `{ type: 'debugTeleport', x, y }` | Moves the player to a world position, kept inside the world. Obstacles are ignored, so the player can land inside one. |
 | `{ type: 'debugReturnToVillage' }` | Moves the player to the starting position. |
+| `{ type: 'debugDamagePlayer', damage }` | Hits the player with the usual rules: no effect while invulnerable or invincible, and the shield absorbs first. |
+| `{ type: 'debugHealPlayer', health }` | Heals the player, up to the maximum health. |
+| `{ type: 'debugAddShield', points }` | Adds temporary shield points, up to 40. |
+| `{ type: 'debugSetShieldCapacity', points }` | Sets the shield points that come back by themselves. 0 removes them. |
 | `{ type: 'debugClearSave' }` | Replaces the profile with a new one, which is then saved. |
 
 `setInputSuspended` is carried out by the runtime, which owns `PlayerInputs`. The others go to `Game.send`.
@@ -62,7 +68,13 @@ In development mode only (`isDevMode()`), `DebugBridgeService` (`src/app/feature
 ggDebug.snapshot();
 // {
 //   isReady: true, mode: 'playing', runStatus: 'playing', seed: '1a2b3c4d',
-//   player: { x: 7500, y: -100, health: 40, maxHealth: 40, isInvincible: false },
+//   player: {
+//     x: 7500, y: -100, health: 40, maxHealth: 40, isInvincible: false, isInvulnerable: false,
+//     bodyDirection: 3.14, aimDirection: 1.57, canFire: true,
+//     roll: { isRolling: false, cooldownRemaining: 0 },
+//     shield: { points: 0, capacity: 0 },
+//     projectiles: { player: 1, enemy: 0 },
+//   },
 //   enemyCount: 1,
 //   enemies: [{ type: 'blob', x: 7010, y: 320, health: 50 }],
 // }
@@ -73,4 +85,8 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 - `isReady` is `false` until the game has loaded; `send` does nothing until then.
 - `send` accepts every command above. An unknown command is ignored.
 - Positions are world coordinates: +x is the left of the screen, +y the top.
+- Directions are in radians, from 0 to 2π: 0 is the top of the screen (+y), π/2 the left (+x).
+- `canFire` is `true` when the aim is inside the firing arc and the player is not rolling. It ignores the time between two shots.
+- `isInvulnerable` covers a roll and the moment after a hit; `isInvincible` is the debug protection. `cooldownRemaining` is in milliseconds.
+- `projectiles` counts the projectiles in flight by side.
 - `enemies` lists the living enemies of the loaded chunks.

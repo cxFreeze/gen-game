@@ -23,8 +23,7 @@ export class DebugManager {
     }
 
     toggleCharMesh() {
-        this.player.mesh.isVisible = !this.player.mesh.isVisible;
-        return this.player.mesh.isVisible;
+        return this.player.toggleVisibility();
     }
 
     toggle3ditems() {

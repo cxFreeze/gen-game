@@ -9,7 +9,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
-import type { BiomeAssetType, EnemyAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { BiomeAssetType, EnemyAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import { worldConfig } from '../../gameplay/world/world-config';
 import type { WorldAssetRef } from '../../gameplay/world/world-items.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
@@ -36,6 +36,7 @@ type ZoneAssetCollection = {
 interface AssetLibrary {
     readonly worldAssets: Map<WorldAsset, GG3DAsset>;
     readonly enemyAssets: Map<EnemyAsset, GG3DAsset>;
+    readonly weaponAssets: Map<WeaponAsset, GG3DAsset>;
     readonly biomeAssets: Record<BiomeType, BiomeAssetCollection>;
     readonly zoneAssets: Record<ZoneType, ZoneAssetCollection>;
     readonly projectile: Mesh;
@@ -106,6 +107,10 @@ export class AssetManager {
 
     static getEnemyAsset(name: EnemyAsset): GG3DAsset {
         return this.getRequiredAsset(this.getLibrary().enemyAssets, name);
+    }
+
+    static getWeaponAsset(name: WeaponAsset): GG3DAsset {
+        return this.getRequiredAsset(this.getLibrary().weaponAssets, name);
     }
 
     /** The visual variants of a biome or zone item, in catalog order. */
@@ -204,6 +209,7 @@ export class AssetManager {
         const library: AssetLibrary = {
             worldAssets: new Map(),
             enemyAssets: new Map(),
+            weaponAssets: new Map(),
             biomeAssets: {
                 [BiomeType.forest]: { ground: [], tree: [], rock: [], flower: [], grass: [] },
             },
@@ -236,6 +242,9 @@ export class AssetManager {
                 break;
             case 'enemy':
                 library.enemyAssets.set(slot.asset, asset);
+                break;
+            case 'weapon':
+                library.weaponAssets.set(slot.asset, asset);
                 break;
             case 'biome':
                 library.biomeAssets[slot.biome][slot.asset].push(asset);

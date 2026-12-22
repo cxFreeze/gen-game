@@ -41,7 +41,7 @@ test('unknown startup failures have a useful message', () => {
 
 function createUiSnapshot({ health = 0, maxHealth = 0, status = 'playing', crystals = 0 } = {}) {
     return {
-        hud: { health, maxHealth, shield: 0, crystals, items: [], boss: null, prompt: null },
+        hud: { health, maxHealth, shield: 0, rollCharge: 1, crystals, items: [], boss: null, prompt: null },
         runState: { status },
         interaction: null,
         profile: { ...createPlayerProfile(), crystals },

@@ -1,20 +1,24 @@
 import type { CharacterStats } from './character-stats.interface';
 
 export class CharacterState {
-    readonly maxHealth;
-    private readonly fireRate;
     private currentHealth;
     private hasDied = false;
     private lastFireTime = 0;
 
-    constructor(stats: CharacterStats) {
-        this.maxHealth = stats.health;
-        this.fireRate = stats.fireRate;
-        this.currentHealth = stats.health;
+    private readonly getStats: () => CharacterStats;
+
+    /** The statistics are read at each use: they can change during a run. */
+    constructor(getStats: () => CharacterStats) {
+        this.getStats = getStats;
+        this.currentHealth = this.maxHealth;
+    }
+
+    get maxHealth() {
+        return this.getStats().health;
     }
 
     get health() {
-        return this.currentHealth;
+        return Math.min(this.currentHealth, this.maxHealth);
     }
 
     get isDead() {
@@ -22,11 +26,17 @@ export class CharacterState {
     }
 
     takeDamage(damage: number) {
-        if (this.hasDied) {
+        if (this.hasDied || damage <= 0) {
             return;
         }
-        this.currentHealth = Math.max(0, Math.min(this.maxHealth, this.currentHealth - damage));
+        this.currentHealth = Math.max(0, this.health - damage);
         this.hasDied = this.currentHealth === 0;
+    }
+
+    heal(health: number) {
+        if (!this.hasDied && health > 0) {
+            this.currentHealth = Math.min(this.maxHealth, this.health + health);
+        }
     }
 
     die() {
@@ -34,7 +44,7 @@ export class CharacterState {
     }
 
     canFire(now: number, canFire = true): boolean {
-        if (this.hasDied || now - this.lastFireTime <= 1000 / this.fireRate || !canFire) {
+        if (this.hasDied || now - this.lastFireTime <= 1000 / this.getStats().fireRate || !canFire) {
             return false;
         }
         this.lastFireTime = now;

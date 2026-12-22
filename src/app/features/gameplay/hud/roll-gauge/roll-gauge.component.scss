@@ -1,0 +1,17 @@
+:host {
+    display: block;
+    box-sizing: border-box;
+    width: calc(var(--size-1000) * 1.5);
+    height: var(--size-125);
+    border: var(--size-025) solid #d8e2ea;
+    background: rgb(0 0 0 / 45%);
+}
+
+.fill {
+    height: 100%;
+    background: #8fa3b3;
+}
+
+:host(.is-ready) .fill {
+    background: #ffd257;
+}

@@ -1,15 +1,18 @@
-import type { Biome3DAssetType, EnemyAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { Biome3DAssetType, EnemyAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
 import type { Asset3DSettings } from './gg-asset';
 
 export const modelsPath = './3d';
 export const texturesPath = './textures';
 export const playerModelPath = `${modelsPath}/player.glb`;
+export const rifleModelPath = `${modelsPath}/weapons/rifle.glb`;
 
 /** Where a loaded model is registered; models sharing a slot are variants picked at random when the world is filled. */
 export type ModelSlot =
     | { kind: 'world'; asset: WorldAsset }
     | { kind: 'enemy'; asset: EnemyAsset }
+    /** Held by a character: modeled in the units of the model that holds it. */
+    | { kind: 'weapon'; asset: WeaponAsset }
     | { kind: 'biome'; biome: BiomeType; asset: Biome3DAssetType }
     | { kind: 'zone'; zone: ZoneType; asset: ZoneAssetType };
 
@@ -36,6 +39,7 @@ const townCenter: Asset3DSettings = { isStatic: true, colliderSize: 0.9 };
 export const modelDefinitions: readonly ModelDefinition[] = [
     { name: 'player', file: 'player.glb', slot: { kind: 'world', asset: 'player' }, settings: { type: 'player', scale: 13 } },
     { name: 'fence', file: 'fence.glb', slot: { kind: 'world', asset: 'fence' }, settings: { isStatic: true, scale: 22, ignoreCollisions: true, isPickable: false, castsShadow: false } },
+    { name: 'rifle', file: 'weapons/rifle.glb', slot: { kind: 'weapon', asset: 'rifle' }, settings: { ignoreCollisions: true, isPickable: false } },
     { name: 'blob', file: 'enemies/blob.glb', slot: { kind: 'enemy', asset: 'blob' }, settings: { scale: 10 } },
 
     { name: 'tree1', file: 'forest/tree1.glb', slot: forest('tree'), settings: tree },

@@ -6,20 +6,38 @@ export interface CharacterBody {
     rotation: number;
     translate(x: number, z: number): void;
     setPosition(position: Position): void;
-    rotate(rotation: number): void;
-    intersectsProjectile(id: string): boolean;
     hasLineOfSight(target: Position, range: number): boolean;
     showDamage(previousHealth: number, currentHealth: number, maxHealth: number): void;
     /** Presents death and releases the body when its visual transition finishes. */
     showDeath(): void;
     dispose(): void;
 }
+
+/** What the player looks like on this frame. Directions are world angles, in radians. */
+export interface PlayerPresentation {
+    readonly hasMoved: boolean;
+    readonly isMoving: boolean;
+    /** World units per second. */
+    readonly movementSpeed: number;
+    readonly isRolling: boolean;
+    /** Seconds. */
+    readonly rollDuration: number;
+    /** Where the rifle can point: the aim, or the limit of the firing arc when the aim is outside. */
+    readonly rifleDirection: number;
+    readonly aimDirection: number;
+    readonly isAimInArc: boolean;
+    readonly range: number;
+    /** The trigger is held, even when no shot can leave. */
+    readonly isFiring: boolean;
+    /** A shot left on this frame. */
+    readonly hasFired: boolean;
+    /** Milliseconds left of the protection that follows a hit; 0 when there is none. */
+    readonly hitProtection: number;
+}
+
 export interface PlayerBody extends CharacterBody {
-    present(state: {
-        hasMoved: boolean;
-        isMoving: boolean;
-        movementSpeed: number;
-        aimDirection: number;
-        isFiring: boolean;
-    }): void;
+    /** While true, moves ignore the enemies but still stop against the scenery. */
+    setPassingThroughEnemies(isPassing: boolean): void;
+    isOverlappingEnemy(): boolean;
+    present(state: PlayerPresentation): void;
 }

@@ -20,10 +20,10 @@ const { EnemyCombat } = loadTypeScript('../src/game/gameplay/enemies/enemy-comba
 });
 
 test('damage, healing, death, and firing cooldowns work without a rendered character', () => {
-    const state = new CharacterState(playerConfig.stats);
+    const state = new CharacterState(() => playerConfig.stats);
     state.takeDamage(25);
     assert.equal(state.health, playerConfig.stats.health - 25);
-    state.takeDamage(-100);
+    state.heal(100);
     assert.equal(state.health, playerConfig.stats.health);
     assert.equal(state.canFire(1000, false), false);
     assert.equal(state.canFire(1000), true);
@@ -32,9 +32,20 @@ test('damage, healing, death, and firing cooldowns work without a rendered chara
     state.takeDamage(200);
     assert.equal(state.health, 0);
     assert.equal(state.isDead, true);
-    state.takeDamage(-100);
+    state.heal(100);
     assert.equal(state.health, 0);
     assert.equal(state.canFire(5000), false);
+});
+
+test('health follows a maximum that changes during a run', () => {
+    let health = 40;
+    const state = new CharacterState(() => ({ ...playerConfig.stats, health }));
+    health = 60;
+    assert.equal(state.health, 40, 'A higher maximum does not heal by itself');
+    state.heal(100);
+    assert.equal(state.health, 60);
+    health = 50;
+    assert.equal(state.health, 50);
 });
 
 test('movement preserves speed diagonally and cancels opposing inputs', () => {
@@ -61,17 +72,24 @@ test('trajectory captures getter-based coordinates and stops at range or an obst
  return 20; 
 } };
     const infos = { speed: 2, direction: Math.PI / 2, damage: 10, range: 120 };
-    const trajectory = new ProjectileTrajectory(infos, origin, 1000, Infinity);
+    const trajectory = new ProjectileTrajectory(infos, origin, Infinity);
     originX = 999;
-    const midway = trajectory.sample(1500);
-    assert.equal(midway.position.x, 40);
-    assert.equal(midway.position.y, 4);
-    assert.ok(Math.abs(midway.position.z - 20) < 1e-10);
-    assert.equal(midway.hasReachedLimit, false);
-    assert.equal(trajectory.sample(3000).hasReachedLimit, false);
-    assert.equal(trajectory.sample(3001).hasReachedLimit, true);
-    const blocked = new ProjectileTrajectory(infos, origin, 1000, 25);
-    assert.equal(blocked.sample(1500).hasReachedLimit, true);
+    trajectory.advance(200);
+    trajectory.advance(300);
+    assert.ok(Math.abs(trajectory.position.x - 40) < 1e-10);
+    assert.equal(trajectory.position.y, 4);
+    assert.ok(Math.abs(trajectory.position.z - 20) < 1e-10);
+    assert.equal(trajectory.hasReachedLimit, false);
+    trajectory.advance(1499);
+    assert.equal(trajectory.hasReachedLimit, false);
+    trajectory.advance(100);
+    assert.equal(trajectory.hasReachedLimit, true);
+    assert.ok(Math.abs(trajectory.position.x - 130) < 1e-10, 'The last step ends exactly at the range');
+    originX = 10;
+    const blocked = new ProjectileTrajectory(infos, origin, 25);
+    blocked.advance(500);
+    assert.equal(blocked.hasReachedLimit, true);
+    assert.ok(Math.abs(blocked.position.x - 35) < 1e-10);
 });
 
 function createEnemy({ position = { x: 0, y: 0, z: 0 }, canMove = () => true } = {}) {
@@ -91,7 +109,7 @@ function createEnemy({ position = { x: 0, y: 0, z: 0 }, canMove = () => true } =
             }
         },
     };
-    const enemyType = { maxSpawnDistance: 500, detectionRange: 200, stats: { ...playerConfig.stats, range: 100 } };
+    const enemyType = { maxSpawnDistance: 500, detectionRange: 200, stats: { ...playerConfig.stats, speed: 1, range: 100 } };
     const movement = new EnemyMovement(body, { x: 0, y: 0, z: 0 }, enemyType);
     return { body, movement, requests };
 }

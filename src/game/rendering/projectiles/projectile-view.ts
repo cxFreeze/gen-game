@@ -5,29 +5,48 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem.js';
 import type { Position } from '../../math/position';
 import type { ProjectileBody } from '../../gameplay/projectiles/projectile-body.interface';
+import type { ProjectileInfos } from '../../gameplay/projectiles/projectile-trajectory';
 import { GameRuntime } from '../../runtime/game-runtime';
 import { AssetManager } from '../assets/assets';
 import type { GamePresentation } from '../game-presentation';
+
+const maxObstacleDistance = 500;
+
+/** Characters are hit by gameplay rules, so only the scenery stops the ray. */
+const isObstacle = (mesh: AbstractMesh) => mesh.isPickable && mesh.name !== 'player' && !mesh.name.startsWith('char-') && !mesh.name.startsWith('noproj-')
+    && !mesh.name.includes('collider') && !mesh.name.includes('projectile');
 
 export class ProjectileView implements ProjectileBody {
     readonly mesh;
     readonly obstacleDistance: number;
     private isDisposed = false;
 
-    constructor(id: string, appearance: {
-        damage: number;
-        direction: number;
-    }, owner: AbstractMesh, private readonly presentation: GamePresentation) {
-        const scale = 2.5 * Math.cbrt(appearance.damage);
-        const mesh = AssetManager.projectile.createInstance(id);
-        mesh.scaling = new Vector3(scale, scale, scale);
-        mesh.position = new Vector3(owner.position.x + scale / 2 * Math.sin(appearance.direction), scale / 2, owner.position.z + scale / 2 * Math.cos(appearance.direction));
-        const direction = new Vector3(Math.sin(appearance.direction), 0, Math.cos(appearance.direction));
-        // A custom predicate replaces Babylon's default filter, so pickability must be checked here.
-        const hit = GameRuntime.scene.pickWithRay(new Ray(mesh.position, direction.normalize(), 500), candidate => candidate.isPickable && candidate !== mesh && candidate !== owner && !candidate.name.includes('collider') && !candidate.name.includes('projectile')
-            && candidate.name !== 'player' && !candidate.name.startsWith('char-') && !candidate.name.startsWith('noproj-'));
-        this.mesh = mesh;
-        this.obstacleDistance = hit?.pickedMesh ? hit.distance - scale / 2 : Infinity;
+    constructor(id: string, infos: ProjectileInfos, origin: Position, private readonly presentation: GamePresentation) {
+        const { radius, direction, shooterPosition } = infos;
+        this.mesh = AssetManager.projectile.createInstance(id);
+        this.mesh.scaling.setAll(radius * 2);
+        this.mesh.position.set(origin.x, origin.y, origin.z);
+
+        // Rays stay near the ground, whatever the height of the weapon, so that low obstacles stop projectiles too.
+        const shooter = new Vector3(shooterPosition.x, radius, shooterPosition.z);
+        const start = new Vector3(origin.x, radius, origin.z);
+        // The weapon can reach past a wall that the shooter is standing against.
+        const wallDistance = this.getObstacleDistance(shooter, start.subtract(shooter), Vector3.Distance(shooter, start));
+        if (wallDistance === Infinity) {
+            const distance = this.getObstacleDistance(start, new Vector3(Math.sin(direction), 0, Math.cos(direction)), maxObstacleDistance);
+            this.obstacleDistance = Math.max(0, distance - radius);
+        }
+        else {
+            const wall = Vector3.Lerp(shooter, start, wallDistance / Vector3.Distance(shooter, start));
+            this.mesh.position.set(wall.x, origin.y, wall.z);
+            this.obstacleDistance = 0;
+        }
+    }
+
+    private getObstacleDistance(start: Vector3, direction: Vector3, length: number) {
+        // A custom predicate replaces Babylon's default filter, so isObstacle also checks pickability.
+        const hit = GameRuntime.scene.pickWithRay(new Ray(start, direction.normalize(), length), isObstacle);
+        return hit?.pickedMesh ? hit.distance : Infinity;
     }
 
     get position() {

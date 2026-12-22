@@ -22,6 +22,8 @@ export const en = {
     'debug.teleportY': 'Teleport target y',
     'debug.title': 'DEBUG PANEL',
     'hud.health': 'Health',
+    'hud.roll': 'Roll charge',
+    'hud.shield': 'Shield',
     'language.label': 'Language',
     'loading.error': 'Error',
     'loading.failed': 'Unable to initialize the game',

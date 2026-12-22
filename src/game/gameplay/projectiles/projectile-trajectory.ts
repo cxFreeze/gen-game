@@ -1,37 +1,49 @@
 import type { Position } from '../../math/position';
+import type { Faction } from '../combat/faction.interface';
 
 export interface ProjectileInfos {
+    faction: Faction;
+    /** The shot starts at the weapon, but also hits what stands between the shooter and the weapon. */
+    shooterPosition: Position;
+    /** World units per second, divided by 30. */
     speed: number;
     direction: number;
     damage: number;
     range: number;
+    radius: number;
     color?: string;
 }
 
+/** Moves a projectile step by step, so that its direction may change on the way. */
 export class ProjectileTrajectory {
     private readonly speed: number;
     private readonly direction: number;
-    private readonly initialPosition: Position;
-    private readonly createdAt: number;
-    private readonly distanceToTravel: number;
+    private currentPosition: Position;
+    private remainingDistance: number;
 
-    constructor(infos: ProjectileInfos, origin: Position, createdAt: number, obstacleDistance: number) {
-        this.speed = infos.speed;
+    constructor(infos: Pick<ProjectileInfos, 'speed' | 'direction' | 'range'>, origin: Position, obstacleDistance: number) {
+        this.speed = infos.speed * 30;
         this.direction = infos.direction;
-        this.initialPosition = { x: origin.x, y: origin.y, z: origin.z };
-        this.createdAt = createdAt;
-        this.distanceToTravel = Math.min(infos.range, obstacleDistance);
+        this.currentPosition = { x: origin.x, y: origin.y, z: origin.z };
+        this.remainingDistance = Math.max(0, Math.min(infos.range, obstacleDistance));
     }
 
-    sample(now: number) {
-        const distance = this.speed * 30 * (now - this.createdAt) / 1000;
-        return {
-            position: {
-                x: this.initialPosition.x + Math.sin(this.direction) * distance,
-                y: this.initialPosition.y,
-                z: this.initialPosition.z + Math.cos(this.direction) * distance,
-            },
-            hasReachedLimit: distance > this.distanceToTravel,
+    get position() {
+        return this.currentPosition;
+    }
+
+    get hasReachedLimit() {
+        return this.remainingDistance <= 0;
+    }
+
+    advance(deltaTime: number) {
+        const distance = Math.min(this.speed * deltaTime / 1000, this.remainingDistance);
+        const { x, y, z } = this.currentPosition;
+        this.currentPosition = {
+            x: x + Math.sin(this.direction) * distance,
+            y,
+            z: z + Math.cos(this.direction) * distance,
         };
+        this.remainingDistance -= distance;
     }
 }

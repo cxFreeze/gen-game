@@ -15,7 +15,7 @@ export class Enemy extends Character {
         private readonly enemyType: EnemyType,
         projectiles: ProjectileSystem,
     ) {
-        super(enemyBody, enemyType.stats, projectiles);
+        super(enemyBody, () => enemyType.stats, projectiles, { faction: 'enemy', hitRadius: enemyType.hitRadius });
         this.rotation = Random.randomNumber(`rotY--${this.position.y}--${this.name}--${this.position.x}`) / 100 * Math.PI * 2;
         this.movement = new EnemyMovement(this, this.position, enemyType);
         this.combat = new EnemyCombat(this.enemyType.stats.range);
