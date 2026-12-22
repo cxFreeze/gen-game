@@ -4,6 +4,7 @@ import tseslint from 'typescript-eslint';
 
 
 export default [
+  { ignores: ['.angular/', 'dist/', 'public/'] },
   { files: ['**/*.{js,mjs,cjs,ts}'] },
   { languageOptions: { globals: globals.browser } },
   pluginJs.configs.recommended,

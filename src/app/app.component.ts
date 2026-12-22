@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { DebugBridgeService } from './features/debug/debug-bridge.service';
 import { GameViewportComponent } from './features/gameplay/game-viewport/game-viewport.component';
 import { GameOverlayComponent } from './features/gameplay/game-overlay/game-overlay.component';
 import { GameUiService } from './features/gameplay/game-ui.service';
@@ -26,4 +27,8 @@ export class AppComponent {
     protected readonly gameUiService = inject(GameUiService);
     protected readonly gameSession = inject(GameSessionService);
     protected readonly hasStarted = signal(false);
+
+    constructor() {
+        inject(DebugBridgeService).install();
+    }
 }

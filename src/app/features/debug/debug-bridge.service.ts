@@ -1,0 +1,53 @@
+import { inject, isDevMode, Service } from '@angular/core';
+import { GameRuntimeService, type DebugSnapshot, type RunState, type UiCommand, type UiMode } from '../../core/game-runtime/game-runtime.service';
+
+export interface DebugBridgeSnapshot {
+    /** False until the game has loaded; commands are ignored until then. */
+    readonly isReady: boolean;
+    readonly mode: UiMode;
+    readonly runStatus: RunState['status'];
+    readonly seed: string;
+    readonly player: DebugSnapshot['player'] | null;
+    readonly enemyCount: number;
+    readonly enemies: DebugSnapshot['enemies'];
+}
+
+export interface DebugBridge {
+    snapshot(): DebugBridgeSnapshot;
+    send(command: UiCommand): void;
+}
+
+declare global {
+    interface Window {
+        ggDebug?: DebugBridge;
+    }
+}
+
+/** Exposes the game to browser scripts as `window.ggDebug`, in development mode only. */
+@Service()
+export class DebugBridgeService {
+    private readonly gameRuntime = inject(GameRuntimeService);
+
+    install() {
+        if (!isDevMode()) {
+            return;
+        }
+        window.ggDebug = {
+            snapshot: () => this.createSnapshot(),
+            send: command => this.gameRuntime.send(command),
+        };
+    }
+
+    private createSnapshot(): DebugBridgeSnapshot {
+        const game = this.gameRuntime.getDebugSnapshot();
+        return {
+            isReady: this.gameRuntime.isReady,
+            mode: this.gameRuntime.mode(),
+            runStatus: this.gameRuntime.runState().status,
+            seed: this.gameRuntime.seed(),
+            player: game?.player ?? null,
+            enemyCount: game?.enemies.length ?? 0,
+            enemies: game?.enemies ?? [],
+        };
+    }
+}

@@ -1,0 +1,42 @@
+/** Reference dictionary: every displayed text. `{name}` marks a parameter. */
+export const en = {
+    'app.title': 'GEN-GAME',
+    'debug.backToVillage': 'Back to village',
+    'debug.clearSave': 'Clear save',
+    'debug.disableInvincibility': 'Disable invincibility',
+    'debug.enableInvincibility': 'Enable invincibility',
+    'debug.fps': '{fps} fps',
+    'debug.frameTime': 'CPU frame time : {time} ms',
+    'debug.hideDuck': 'Hide duck',
+    'debug.hideShadows': 'Hide shadows',
+    'debug.hideTrees': 'Hide trees',
+    'debug.playerView': 'Player view',
+    'debug.position': 'position : {position}',
+    'debug.sceneItems': '3D items : assets : {meshes} - polys : {polygons}',
+    'debug.seed': 'seed : {seed}',
+    'debug.showDuck': 'Show duck',
+    'debug.showTrees': 'Show trees',
+    'debug.skyView': 'Sky view',
+    'debug.teleport': 'Teleport',
+    'debug.teleportX': 'Teleport target x',
+    'debug.teleportY': 'Teleport target y',
+    'debug.title': 'DEBUG PANEL',
+    'hud.health': 'Health',
+    'language.label': 'Language',
+    'loading.error': 'Error',
+    'loading.failed': 'Unable to initialize the game',
+    'loading.inProgress': 'Loading...',
+    'menu.duckIdling': 'Duck idling',
+    'menu.duckRunning': 'Duck running',
+    'menu.mainMenu': 'Main Menu',
+    'menu.play': 'Play',
+    'menu.replay': 'Replay',
+    'menu.resume': 'Resume',
+    'pause.title': 'Paused',
+    'run.gameOver': 'Game Over',
+    'viewport.label': 'Gen Game 3D viewport',
+};
+
+export type TranslationKey = keyof typeof en;
+/** Typing a dictionary with this makes a missing or unknown key a compile error. */
+export type Translations = Readonly<Record<TranslationKey, string>>;

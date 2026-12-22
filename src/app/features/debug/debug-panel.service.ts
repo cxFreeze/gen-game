@@ -19,6 +19,7 @@ export class DebugPanelService {
     readonly isDuckVisible = computed(() => this.gameRuntime.controls().isDuckVisible);
     readonly areTreesVisible = computed(() => this.gameRuntime.controls().areTreesVisible);
     readonly isSkyView = computed(() => this.gameRuntime.controls().isSkyView);
+    readonly isInvincible = computed(() => this.gameRuntime.controls().isInvincible);
     readonly worldPosition = computed(() => `${this.worldX().toFixed(0)} / ${this.worldY().toFixed(0)}`);
 
     togglePanel() {
@@ -39,5 +40,21 @@ export class DebugPanelService {
 
     toggleSkyView() {
         this.gameRuntime.toggleSkyView();
+    }
+
+    toggleInvincibility() {
+        this.gameRuntime.send({ type: 'debugSetInvincible', isInvincible: !this.isInvincible() });
+    }
+
+    teleport(x: number, y: number) {
+        this.gameRuntime.send({ type: 'debugTeleport', x, y });
+    }
+
+    returnToVillage() {
+        this.gameRuntime.send({ type: 'debugReturnToVillage' });
+    }
+
+    clearSave() {
+        this.gameRuntime.send({ type: 'debugClearSave' });
     }
 }

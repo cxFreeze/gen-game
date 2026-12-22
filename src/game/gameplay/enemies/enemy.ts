@@ -21,6 +21,10 @@ export class Enemy extends Character {
         this.combat = new EnemyCombat(this.enemyType.stats.range);
     }
 
+    get type() {
+        return this.enemyType.name;
+    }
+
     getMovementMode() {
         return this.movement.mode;
     }

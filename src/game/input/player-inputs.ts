@@ -14,9 +14,18 @@ export class PlayerInputs {
     private static joystick: VirtualJoystick | undefined;
     private static canvas: HTMLCanvasElement | undefined;
     private static isPaused = false;
+    private static isSuspended = false;
+    /** Keys pressed since the last frame, for the actions triggered once per press. */
+    private static readonly newlyPressedKeys = new Set<string>();
+    private static isRollTriggered = false;
+    private static isInteractTriggered = false;
 
     static readonly firePressed = new Subject<number>();
     static readonly aimChanged = new Subject<number>();
+
+    private static get isBlocked() {
+        return this.isPaused || this.isSuspended;
+    }
 
     static get forwardPressed() {
         return this.pressedKeys.has('ArrowUp') || this.pressedKeys.has('KeyW') || this.jUpArrowPressed;
@@ -46,7 +55,7 @@ export class PlayerInputs {
         }
 
         canvas.addEventListener('pointerdown', event => {
-            if (this.isPaused || event.button !== 0) {
+            if (this.isBlocked || event.button !== 0) {
                 return;
             }
             this.updateCursorDirection(event);
@@ -58,8 +67,11 @@ export class PlayerInputs {
         canvas.addEventListener('pointermove', event => this.updateCursorDirection(event), options);
 
         window.addEventListener('keydown', event => {
-            if (this.isPaused || event.defaultPrevented || this.isInteractiveTarget(event)) {
+            if (this.isBlocked || event.defaultPrevented || this.isInteractiveTarget(event)) {
                 return;
+            }
+            if (!event.repeat && !this.pressedKeys.has(event.code)) {
+                this.newlyPressedKeys.add(event.code);
             }
             this.pressedKeys.add(event.code);
         }, options);
@@ -79,6 +91,7 @@ export class PlayerInputs {
 
     static dispose() {
         this.isPaused = false;
+        this.isSuspended = false;
         this.controller?.abort();
         this.controller = undefined;
         this.joystick?.releaseCanvas();
@@ -93,11 +106,21 @@ export class PlayerInputs {
         this.resetPressedInputs();
     }
 
+    /** Cuts the player's commands while the world keeps running, unlike a pause. */
+    static setSuspended(isSuspended: boolean) {
+        this.isSuspended = isSuspended;
+        this.resetPressedInputs();
+    }
+
+    /** Reads the inputs of a new frame. A press of a one-shot key lasts until the next call. */
     static checkInputs() {
-        if (!this.controller || this.isPaused) {
+        if (!this.controller || this.isBlocked) {
             return;
         }
-        if (this.pressedKeys.has('Space') || this.pressedPointers.size > 0) {
+        this.isRollTriggered = this.newlyPressedKeys.has('Space');
+        this.isInteractTriggered = this.newlyPressedKeys.has('KeyE');
+        this.newlyPressedKeys.clear();
+        if (this.pressedPointers.size > 0) {
             this.firePressed.next(this.cursorDirection);
         }
         const direction = this.joystick?.pressed ? this.joystick.deltaPosition : undefined;
@@ -114,12 +137,17 @@ export class PlayerInputs {
             leftPressed: this.leftPressed,
             rightPressed: this.rightPressed,
             aimDirection: this.cursorDirection,
-            isFiring: this.pressedKeys.has('Space') || this.pressedPointers.size > 0,
+            isFiring: this.pressedPointers.size > 0,
+            rollPressed: this.isRollTriggered,
+            interactPressed: this.isInteractTriggered,
         };
     }
 
     private static resetPressedInputs() {
         this.pressedKeys.clear();
+        this.newlyPressedKeys.clear();
+        this.isRollTriggered = false;
+        this.isInteractTriggered = false;
         this.pressedPointers.clear();
         this.jUpArrowPressed = false;
         this.jDownArrowPressed = false;
@@ -133,7 +161,7 @@ export class PlayerInputs {
     }
 
     private static updateCursorDirection(event: PointerEvent) {
-        if (!this.canvas || this.isPaused) {
+        if (!this.canvas || this.isBlocked) {
             return;
         }
         const bounds = this.canvas.getBoundingClientRect();

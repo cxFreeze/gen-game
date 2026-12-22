@@ -18,3 +18,9 @@ button {
     margin-top: var(--size-200);
     margin-bottom: var(--size-075);
 }
+
+input {
+    width: calc(var(--size-1000) * 1.2);
+    margin-right: var(--size-100);
+    font: inherit;
+}

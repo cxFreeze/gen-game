@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
+import { TranslationService } from '../../../core/i18n/translation.service';
 import { FpsCounterComponent } from '../fps-counter/fps-counter.component';
 import { ButtonDirective } from '../../../shared/button/button.directive';
 import { PanelComponent } from '../../../shared/panel/panel.component';
@@ -15,6 +16,7 @@ import { DebugPanelService } from '../debug-panel.service';
     },
 })
 export class DebugPanelComponent {
+    protected readonly i18n = inject(TranslationService);
     protected readonly debugPanelService = inject(DebugPanelService);
 
     protected onKeypress(event: KeyboardEvent) {

@@ -9,6 +9,8 @@ const { EnemySystem } = loadTypeScript('../src/game/gameplay/enemies/enemy-syste
 const { ProjectileSystem } = loadTypeScript('../src/game/gameplay/projectiles/projectile-system.ts', {}, { Date });
 const { World } = loadTypeScript('../src/game/gameplay/world/world.ts');
 const { Game } = loadTypeScript('../src/game/gameplay/game.ts', {}, { Date });
+const { createPlayerProfile } = loadTypeScript('../src/game/gameplay/progression/player-profile.ts');
+const { worldConfig } = loadTypeScript('../src/game/gameplay/world/world-config.ts');
 const { playerConfig } = loadTypeScript('../src/game/gameplay/player/player-config.ts');
 
 function createBody(name = 'player') {
@@ -382,7 +384,7 @@ test('a complete gameplay session calls its view and releases its entities', con
     context.mock.method(Date, 'now', () => 1000);
     const body = createBody();
     const view = new TestGameView(body);
-    const game = new Game(view);
+    const game = new Game(view, createPlayerProfile());
     const frame = game.update({ forwardPressed: true, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: 0, isFiring: true }, 100);
     assert.equal(frame.isMoving, true);
     assert.equal(game.player.health, playerConfig.stats.health);
@@ -397,7 +399,7 @@ test('gameplay projectiles and firing cooldowns advance only with simulated game
     let now = 1000;
     context.mock.method(Date, 'now', () => now);
     const view = new TestGameView();
-    const game = new Game(view);
+    const game = new Game(view, createPlayerProfile());
     context.after(() => game.dispose());
     for (const body of view.enemyBodies) {
         body.intersectsProjectile = () => false;
@@ -439,7 +441,7 @@ test('game creates and disposes enemies as its world loads and unloads chunks', 
     const playerBody = createBody();
     const view = new TestGameView(playerBody);
     const { enemyBodies } = view;
-    const game = new ScheduledGame(view);
+    const game = new ScheduledGame(view, createPlayerProfile());
     try {
         assert.equal(enemyBodies.length, 1);
         assert.equal(enemyBodies[0].disposeCount, 0);
@@ -453,4 +455,50 @@ test('game creates and disposes enemies as its world loads and unloads chunks', 
         game.dispose();
     }
     assert.equal(enemyBodies[1].disposeCount, 1);
+});
+
+const idleCommands = {
+    forwardPressed: false, backwardsPressed: false, leftPressed: false, rightPressed: false,
+    aimDirection: 0, isFiring: false, rollPressed: false, interactPressed: false,
+};
+
+test('the game ends the run when the player dies', () => {
+    const game = new Game(new TestGameView(), createPlayerProfile());
+    assert.equal(game.getUiSnapshot().runState.status, 'playing');
+    game.player.takeDamage(playerConfig.stats.health - 1);
+    assert.equal(game.getUiSnapshot().runState.status, 'playing');
+    game.player.takeDamage(1);
+    assert.equal(game.getUiSnapshot().runState.status, 'dead');
+    assert.equal(game.getUiSnapshot().hud.health, 0);
+    game.dispose();
+});
+
+test('cheat commands protect and move the player, and start the profile again', () => {
+    const game = new Game(new TestGameView(), { ...createPlayerProfile(), crystals: 50, day: 4 });
+    const spawn = { ...game.player.position };
+    const getPlayer = () => game.getDebugSnapshot().player;
+
+    game.send({ type: 'debugSetInvincible', isInvincible: true });
+    game.player.takeDamage(1000);
+    assert.equal(getPlayer().health, playerConfig.stats.health);
+    game.send({ type: 'debugSetInvincible', isInvincible: false });
+    game.player.takeDamage(10);
+    assert.equal(getPlayer().health, playerConfig.stats.health - 10);
+
+    game.send({ type: 'debugTeleport', x: 100, y: -200 });
+    assert.deepEqual([getPlayer().x, getPlayer().y], [100, -200]);
+    assert.equal(game.update(idleCommands, 16).isMoving, true, 'The camera must follow the teleport');
+    assert.equal(game.update(idleCommands, 16).isMoving, false);
+    game.send({ type: 'debugTeleport', x: NaN, y: 0 });
+    assert.equal(getPlayer().x, 100, 'An empty position is ignored');
+    game.send({ type: 'debugTeleport', x: 1e9, y: -1e9 });
+    assert.ok(getPlayer().x < worldConfig.safeDrawWorldSize.length / 2);
+    assert.ok(getPlayer().y > -worldConfig.safeDrawWorldSize.height / 2);
+    game.send({ type: 'debugReturnToVillage' });
+    assert.deepEqual([getPlayer().x, getPlayer().y], [spawn.x, spawn.z]);
+
+    assert.equal(game.getUiSnapshot().hud.crystals, 50);
+    game.send({ type: 'debugClearSave' });
+    assert.deepEqual(JSON.parse(JSON.stringify(game.getUiSnapshot().profile)), JSON.parse(JSON.stringify(createPlayerProfile())));
+    game.dispose();
 });

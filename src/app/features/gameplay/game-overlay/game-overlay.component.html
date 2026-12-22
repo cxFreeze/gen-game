@@ -1,5 +1,5 @@
-<gg-damage-vignette [current]="playerHealth().current" [max]="playerHealth().max" />
+<gg-damage-vignette [current]="hud().health" [max]="hud().maxHealth" />
 <gg-debug-panel />
-@if (playerHealth().max > 0) {
-    <gg-health-bar [current]="playerHealth().current" [max]="playerHealth().max" />
+@if (hud().maxHealth > 0) {
+    <gg-health-bar [current]="hud().health" [max]="hud().maxHealth" />
 }

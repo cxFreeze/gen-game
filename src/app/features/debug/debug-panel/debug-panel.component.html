@@ -1,20 +1,32 @@
 @if (debugPanelService.isVisible()) {
 <gg-panel class="debug-panel">
-    <h3>DEBUG PANEL</h3>
-    <div>CPU frame time : {{ debugPanelService.frameTime() | number:'1.2-2' }} ms</div>
-    <div>seed : {{ debugPanelService.seed() }}</div>
-    <div>3D items : assets : {{ debugPanelService.meshCount() }} - polys : {{ debugPanelService.polygonCount() }}</div>
-    <div>position : {{ debugPanelService.worldPosition() }}</div>
-    <button gg-button type="button" (click)="debugPanelService.hideShadows()">Hide shadows</button>
+    <h3>{{ i18n.t('debug.title') }}</h3>
+    <div>{{ i18n.t('debug.frameTime', { time: (debugPanelService.frameTime() | number:'1.2-2') ?? '' }) }}</div>
+    <div>{{ i18n.t('debug.seed', { seed: debugPanelService.seed() }) }}</div>
+    <div>{{ i18n.t('debug.sceneItems', { meshes: debugPanelService.meshCount(), polygons: debugPanelService.polygonCount() }) }}</div>
+    <div>{{ i18n.t('debug.position', { position: debugPanelService.worldPosition() }) }}</div>
+    <button gg-button type="button" (click)="debugPanelService.hideShadows()">{{ i18n.t('debug.hideShadows') }}</button>
     <button gg-button type="button" (click)="debugPanelService.toggleDuck()">
-        {{ debugPanelService.isDuckVisible() ? 'Hide duck' : 'Show duck' }}
+        {{ i18n.t(debugPanelService.isDuckVisible() ? 'debug.hideDuck' : 'debug.showDuck') }}
     </button>
     <button gg-button type="button" (click)="debugPanelService.toggleTrees()">
-        {{ debugPanelService.areTreesVisible() ? 'Hide trees' : 'Show trees' }}
+        {{ i18n.t(debugPanelService.areTreesVisible() ? 'debug.hideTrees' : 'debug.showTrees') }}
     </button>
     <button gg-button type="button" (click)="debugPanelService.toggleSkyView()">
-        {{ debugPanelService.isSkyView() ? 'Player view' : 'Sky view' }}
+        {{ i18n.t(debugPanelService.isSkyView() ? 'debug.playerView' : 'debug.skyView') }}
     </button>
+    <button gg-button type="button" (click)="debugPanelService.toggleInvincibility()">
+        {{ i18n.t(debugPanelService.isInvincible() ? 'debug.disableInvincibility' : 'debug.enableInvincibility') }}
+    </button>
+    <button gg-button type="button" (click)="debugPanelService.returnToVillage()">{{ i18n.t('debug.backToVillage') }}</button>
+    <button gg-button type="button" (click)="debugPanelService.clearSave()">{{ i18n.t('debug.clearSave') }}</button>
+    <div>
+        <input #teleportX type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportX')">
+        <input #teleportY type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportY')">
+        <button gg-button type="button" (click)="debugPanelService.teleport(teleportX.valueAsNumber, teleportY.valueAsNumber)">
+            {{ i18n.t('debug.teleport') }}
+        </button>
+    </div>
 </gg-panel>
 }
 

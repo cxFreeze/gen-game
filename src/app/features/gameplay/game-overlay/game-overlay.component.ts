@@ -1,5 +1,6 @@
 import { Component, effect, inject, output, untracked } from '@angular/core';
 import { GameRuntimeService } from '../../../core/game-runtime/game-runtime.service';
+import { TranslationService } from '../../../core/i18n/translation.service';
 import { DialogService } from '../../../shared/services/dialog.service';
 import { DebugPanelComponent } from '../../debug/debug-panel/debug-panel.component';
 import { DamageVignetteComponent } from '../damage-vignette/damage-vignette.component';
@@ -18,24 +19,24 @@ import { GameSessionService } from '../game-session.service';
 })
 export class GameOverlayComponent {
     private readonly runtime = inject(GameRuntimeService);
+    private readonly i18n = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     protected readonly session = inject(GameSessionService);
-    protected readonly playerHealth = this.runtime.playerHealth;
-    protected readonly isGameOver = this.runtime.isGameOver;
-    protected readonly isPaused = this.runtime.isPaused;
+    protected readonly hud = this.runtime.hud;
     readonly replay = output<void>();
     readonly mainMenu = output<void>();
 
     constructor() {
         effect(onCleanup => {
-            const mode = this.isGameOver() ? 'game-over' : this.isPaused() ? 'pause' : null;
-            if (!mode) {
+            const uiMode = this.runtime.mode();
+            if (uiMode !== 'run-over' && uiMode !== 'paused') {
                 return;
             }
+            const mode = uiMode === 'paused' ? 'pause' : 'game-over';
             untracked(() => {
                 const dialog = this.dialogs.open(GameMenuComponent, 'middle', {
                     inputs: { mode },
-                    ariaLabel: mode === 'pause' ? 'Paused' : 'Game Over',
+                    ariaLabel: () => this.i18n.t(mode === 'pause' ? 'pause.title' : 'run.gameOver'),
                     closeOnEscape: false,
                 });
                 dialog.outputs.resume.subscribe(() => this.session.resume());

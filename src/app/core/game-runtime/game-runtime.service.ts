@@ -1,16 +1,22 @@
 import { computed, Service, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { debugStats$, playerHealth$ } from '../../../game/runtime/game-observables';
-import { GameRuntime } from '../../../game/runtime/game-runtime';
+import { debugStats$, gameEvent$, hud$, interaction$, profile$, runState$ } from '../../../game/runtime/game-observables';
+import { GameRuntime, type DebugSnapshot, type PlayerProfile, type UiCommand, type UiInteraction } from '../../../game/runtime/game-runtime';
 import { GameSeed } from '../../../game/runtime/game-seed';
 import { MenuRuntime } from '../../../game/runtime/menu-runtime';
 
 export type { GameStats } from '../../../game/runtime/game-stats.interface';
+export type { DebugSnapshot, GameEvent, HudSnapshot, PlayerProfile, RunState, UiCommand, UiInteraction } from '../../../game/runtime/game-runtime';
+export { createPlayerProfile } from '../../../game/runtime/game-runtime';
+
+/** What the screen shows. An interaction opened by the game uses the mode of its kind. */
+export type UiMode = 'playing' | 'paused' | 'run-over' | UiInteraction['kind'];
 
 class DebugControls {
     readonly isDuckVisible: boolean = true;
     readonly areTreesVisible: boolean = true;
     readonly isSkyView: boolean = false;
+    readonly isInvincible: boolean = false;
 }
 
 /** Angular's entry point to the game runtime. UI services never access managers directly. */
@@ -22,17 +28,30 @@ export class GameRuntimeService {
     private readonly menuPreviews = new Map<HTMLCanvasElement, MenuRuntime>();
 
     readonly seed = this.currentSeed.asReadonly();
-    readonly isPaused = this.paused.asReadonly();
     readonly stats = toSignal(debugStats$, { requireSync: true });
-    readonly playerHealth = toSignal(playerHealth$, { requireSync: true });
-    readonly isGameOver = computed(() => {
-        const health = this.playerHealth();
-        return health.max > 0 && health.current === 0;
+    readonly hud = toSignal(hud$, { requireSync: true });
+    readonly runState = toSignal(runState$, { requireSync: true });
+    readonly interaction = toSignal(interaction$, { requireSync: true });
+    readonly profile = toSignal(profile$, { requireSync: true });
+    /** The latest event. Use `gameEvent$` when every event matters: a signal skips values set in a row. */
+    readonly gameEvent = toSignal(gameEvent$, { initialValue: null });
+    readonly gameEvent$ = gameEvent$;
+    /** Emits every profile to save, without waiting for change detection. */
+    readonly profile$ = profile$;
+    readonly mode = computed<UiMode>(() => {
+        if (this.runState().status !== 'playing') {
+            return 'run-over';
+        }
+        return this.paused() ? 'paused' : this.interaction()?.kind ?? 'playing';
     });
     readonly controls = this.debugControls.asReadonly();
 
     get loaded$() {
         return GameRuntime.hideLoadingScreen$;
+    }
+
+    get isReady() {
+        return GameRuntime.isReady;
     }
 
     createSeed() {
@@ -72,18 +91,32 @@ export class GameRuntimeService {
         this.menuPreviews.clear();
     }
 
-    start(canvas: HTMLCanvasElement) {
+    start(canvas: HTMLCanvasElement, profile: PlayerProfile) {
         this.paused.set(false);
         this.debugControls.set(new DebugControls());
-        return GameRuntime.start(canvas);
+        return GameRuntime.start(canvas, { profile });
     }
 
     setPaused(isPaused: boolean) {
-        if (!GameRuntime.isReady || (isPaused && this.isGameOver())) {
+        if (!GameRuntime.isReady || (isPaused && this.mode() === 'run-over')) {
             return;
         }
         GameRuntime.setPaused(isPaused);
         this.paused.set(isPaused);
+    }
+
+    send(command: UiCommand) {
+        if (!GameRuntime.isReady) {
+            return;
+        }
+        GameRuntime.send(command);
+        if (command.type === 'debugSetInvincible') {
+            this.debugControls.update(controls => ({ ...controls, isInvincible: command.isInvincible }));
+        }
+    }
+
+    getDebugSnapshot(): DebugSnapshot | null {
+        return GameRuntime.getDebugSnapshot();
     }
 
     dispose() {

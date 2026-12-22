@@ -1,7 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Scene, ScenePerformancePriority } from '@babylonjs/core/scene.js';
 import { EMPTY, of } from 'rxjs';
-import { Game } from '../gameplay/game';
+import { Game, type DebugSnapshot, type PlayerProfile, type UiCommand } from '../gameplay/game';
 import { PlayerInputs } from '../input/player-inputs';
 import { AssetManager } from '../rendering/assets/assets';
 import { WorldView } from '../rendering/camera/world-view';
@@ -12,7 +12,14 @@ import { Performance } from '../rendering/scene/performance';
 import { WorldRenderer } from '../rendering/world/world-renderer';
 import { DebugManager } from './debug';
 import { GameLifetime } from './game-lifetime';
-import { publishDebugStats, publishPlayerHealth, resetDebugStats, resetPlayerHealth } from './game-observables';
+import { publishDebugStats, publishGameEvent, publishUiSnapshot, resetDebugStats, resetUiSnapshot } from './game-observables';
+
+export { createPlayerProfile } from '../gameplay/game';
+export type { DebugSnapshot, GameEvent, HudSnapshot, PlayerProfile, RunState, UiCommand, UiInteraction } from '../gameplay/game';
+
+export interface GameStartOptions {
+    readonly profile: PlayerProfile;
+}
 
 export class GameRuntime {
     private static readonly resizeHandler = () => this._engine?.resize();
@@ -61,6 +68,29 @@ export class GameRuntime {
         }
     }
 
+    /** Carries out an interface command. Ignored when no session is running. */
+    public static send(command: UiCommand) {
+        if (!this.game) {
+            return;
+        }
+        if (command.type === 'setInputSuspended') {
+            PlayerInputs.setSuspended(command.isSuspended);
+        }
+        else {
+            this.game.send(command);
+        }
+        this.publishUi(this.game);
+    }
+
+    public static getDebugSnapshot(): DebugSnapshot | null {
+        return this.game?.getDebugSnapshot() ?? null;
+    }
+
+    private static publishUi(game: Game) {
+        publishUiSnapshot(game.getUiSnapshot());
+        game.takeEvents().forEach(publishGameEvent);
+    }
+
     private static _scene: Scene | undefined;
     public static get scene() {
         if (!this._scene) {
@@ -77,13 +107,13 @@ export class GameRuntime {
         return this._engine;
     }
 
-    public static async start(canvas: HTMLCanvasElement) {
+    public static async start(canvas: HTMLCanvasElement, options: GameStartOptions) {
         this.dispose();
         const lifetime = new GameLifetime();
         this.lifetime = lifetime;
 
         try {
-            await this.initialize(canvas, lifetime.signal);
+            await this.initialize(canvas, options, lifetime.signal);
         }
         catch (error: unknown) {
             if (this.lifetime === lifetime) {
@@ -93,7 +123,7 @@ export class GameRuntime {
         }
     }
 
-    private static async initialize(canvas: HTMLCanvasElement, signal: AbortSignal) {
+    private static async initialize(canvas: HTMLCanvasElement, options: GameStartOptions, signal: AbortSignal) {
         configureBabylon();
         const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, powerPreference: 'high-performance' });
         this._engine = engine;
@@ -122,9 +152,9 @@ export class GameRuntime {
 
         const presentation = new GamePresentation();
         this.presentation = presentation;
-        const game = new Game(presentation);
+        const game = new Game(presentation, options.profile);
         this.game = game;
-        publishPlayerHealth({ current: game.player.health, max: game.player.maxHealth });
+        this.publishUi(game);
 
         const worldManager = new WorldView(presentation.playerView);
 
@@ -141,7 +171,7 @@ export class GameRuntime {
             const time = engine.getDeltaTime();
             PlayerInputs.checkInputs();
             worldManager.present(game.update(PlayerInputs.getCommands(), time));
-            publishPlayerHealth({ current: game.player.health, max: game.player.maxHealth });
+            this.publishUi(game);
 
             if (engine.frameId % 10 === 0) {
                 publishDebugStats({
@@ -179,6 +209,6 @@ export class GameRuntime {
         this._scene = undefined;
         this._engine = undefined;
         resetDebugStats();
-        resetPlayerHealth();
+        resetUiSnapshot();
     }
 }

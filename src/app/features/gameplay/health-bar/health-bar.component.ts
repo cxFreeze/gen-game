@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { TranslationService } from '../../../core/i18n/translation.service';
 import { HeartComponent } from '../../../shared/heart/heart.component';
 import { healthPerHeart } from '../health-display';
 
@@ -7,7 +8,7 @@ import { healthPerHeart } from '../health-display';
     imports: [HeartComponent],
     host: {
         'role': 'meter',
-        'aria-label': 'Health',
+        '[attr.aria-label]': 'i18n.t("hud.health")',
         'aria-valuemin': '0',
         '[attr.aria-valuemax]': 'max()',
         '[attr.aria-valuenow]': 'current()',
@@ -20,6 +21,7 @@ import { healthPerHeart } from '../health-display';
     styleUrl: './health-bar.component.scss',
 })
 export class HealthBarComponent {
+    protected readonly i18n = inject(TranslationService);
     readonly current = input.required<number>();
     readonly max = input.required<number>();
     protected readonly hearts = computed(() => {

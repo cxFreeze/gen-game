@@ -6,6 +6,7 @@ import type { ProjectileSystem } from '../projectiles/projectile-system';
 import type { GameView } from '../game-view.interface';
 import type { EnemyAsset } from '../world/asset-types.interface';
 import type { Position } from '../../math/position';
+import type { DebugEnemy } from '../ui/ui-snapshot.interface';
 
 export class EnemySystem {
     private enemyCount = 0;
@@ -69,6 +70,15 @@ export class EnemySystem {
                 enemy.update(this.player, deltaTime);
             }
         }
+    }
+
+    getDebugEnemies(): DebugEnemy[] {
+        return [...this.activeEnemies].filter(enemy => !enemy.isDead).map(enemy => ({
+            type: enemy.type,
+            x: enemy.position.x,
+            y: enemy.position.z,
+            health: enemy.health,
+        }));
     }
 
     checkDamageCollisions(projectile: Projectile): boolean {

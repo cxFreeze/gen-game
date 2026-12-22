@@ -1,31 +1,37 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { GameRuntimeService } from '../../core/game-runtime/game-runtime.service';
+import { TranslationService } from '../../core/i18n/translation.service';
 import { ButtonDirective } from '../../shared/button/button.directive';
+import { LanguageSelectorComponent } from '../../shared/language-selector/language-selector.component';
 
 @Component({
     selector: 'gg-main-menu',
-    imports: [ButtonDirective],
+    imports: [ButtonDirective, LanguageSelectorComponent],
     host: {
         '[class.loading-screen]': 'mode() === "loading"',
     },
     template: `
         <main aria-labelledby="menu-title">
             <div class="preview" [attr.aria-busy]="isLoading()">
-                <canvas #previewCanvas role="img" [attr.aria-label]="mode() === 'loading' ? 'Duck running' : 'Duck idling'"></canvas>
+                <canvas #previewCanvas role="img" [attr.aria-label]="i18n.t(mode() === 'loading' ? 'menu.duckRunning' : 'menu.duckIdling')"></canvas>
             </div>
             <div class="menu-content">
-                <h1 id="menu-title">GEN-GAME</h1>
+                <h1 id="menu-title">{{ i18n.t('app.title') }}</h1>
                 @if (mode() === 'loading') {
-                    @if (error(); as message) {
-                        <p class="status" role="alert">Error</p>
-                        <p class="error-message">{{ message }}</p>
+                    @if (error() !== null) {
+                        <p class="status" role="alert">{{ i18n.t('loading.error') }}</p>
+                        <p class="error-message">{{ i18n.t('loading.failed') }}</p>
+                        @if (error(); as detail) {
+                            <p class="error-message">{{ detail }}</p>
+                        }
                     }
                     @else {
-                        <p class="status" role="status">Loading...</p>
+                        <p class="status" role="status">{{ i18n.t('loading.inProgress') }}</p>
                     }
                 }
                 @else {
-                    <button gg-button type="button" size="xl" (click)="play.emit()">Play</button>
+                    <button gg-button type="button" size="xl" (click)="play.emit()">{{ i18n.t('menu.play') }}</button>
+                    <gg-language-selector />
                 }
             </div>
         </main>
@@ -33,6 +39,7 @@ import { ButtonDirective } from '../../shared/button/button.directive';
     styleUrl: './main-menu.component.scss',
 })
 export class MainMenuComponent {
+    protected readonly i18n = inject(TranslationService);
     private readonly previewCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('previewCanvas');
     private readonly destroyRef = inject(DestroyRef);
     private readonly runtime = inject(GameRuntimeService);
@@ -40,6 +47,7 @@ export class MainMenuComponent {
     protected readonly isLoading = signal(true);
     protected readonly hasPreviewError = signal(false);
     readonly mode = input<'menu' | 'loading'>('menu');
+    /** Technical detail of a failed loading, possibly empty; null when nothing failed. */
     readonly error = input<string | null>(null);
     readonly play = output<void>();
 

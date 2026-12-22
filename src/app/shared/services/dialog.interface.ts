@@ -27,7 +27,8 @@ export type DialogOutputs<T> = {
 
 export interface DialogOptions<T> {
     readonly inputs?: DialogInputs<T>;
-    readonly ariaLabel?: string;
+    /** A function follows language changes while the dialog is open. */
+    readonly ariaLabel?: string | (() => string);
     readonly closeOnEscape?: boolean;
     readonly injector?: Injector;
 }

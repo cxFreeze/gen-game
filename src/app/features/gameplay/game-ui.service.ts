@@ -14,6 +14,7 @@ export class GameUiService {
     readonly status = computed(() => this.state().status);
     readonly isLoading = computed(() => this.status() === 'loading');
     readonly hasLoadingOverlay = computed(() => this.status() !== 'ready');
+    /** Technical detail of a failed loading, empty when unknown, or null when nothing failed. */
     readonly loadingError = computed(() => {
         const state = this.state();
         return state.status === 'error' ? state.message : null;
@@ -30,7 +31,7 @@ export class GameUiService {
     }
 
     failLoading(error: unknown) {
-        const message = error instanceof Error ? error.message : 'Unable to initialize the game';
+        const message = error instanceof Error ? error.message : '';
         this.loadingState.set({ status: 'error', message });
     }
 

@@ -1,0 +1,76 @@
+# Game and interface contract
+
+The game decides; Angular displays, translates, and saves. They exchange plain data and identifiers only, never displayed text.
+
+```text
+Game (gameplay) ── getUiSnapshot(), takeEvents() ──► GameRuntime ──► game-observables ──► GameRuntimeService (signals)
+Game (gameplay) ◄── send(command) ── GameRuntime ◄── send(command) ── GameRuntimeService
+```
+
+Types live in `src/game/gameplay/ui/` (`ui-snapshot.interface.ts`, `ui-command.interface.ts`). `gameplay/game` and `runtime/game-runtime` re-export those that Angular uses.
+
+## From the game to Angular
+
+Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `GameRuntimeService`:
+
+| Stream | Content | Without a session |
+|---|---|---|
+| `hud$` | Health, maximum health, shield, crystals, items, boss, prompt | Zeros and empty values |
+| `runState$` | `status`: `playing`, `dead`, or `victory` | `playing` |
+| `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null` | `null` |
+| `profile$` | Profile to save | `null` |
+| `gameEvent$` | One-time events | — |
+
+- The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
+- `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
+- For now `shield`, `items`, `boss`, `prompt`, `interaction$`, and `gameEvent$` stay empty, and `victory` never happens.
+
+The game starts with `GameRuntime.start(canvas, { profile })`.
+
+## From Angular to the game
+
+`GameRuntimeService.send(command)` ignores commands until the game has loaded.
+
+| Command | Effect |
+|---|---|
+| `{ type: 'setInputSuspended', isSuspended }` | Cuts the player's commands while the world keeps running. Held keys must be pressed again afterwards. |
+| `{ type: 'debugSetInvincible', isInvincible }` | The player takes no damage. Lasts until the end of the session. |
+| `{ type: 'debugTeleport', x, y }` | Moves the player to a world position, kept inside the world. Obstacles are ignored, so the player can land inside one. |
+| `{ type: 'debugReturnToVillage' }` | Moves the player to the starting position. |
+| `{ type: 'debugClearSave' }` | Replaces the profile with a new one, which is then saved. |
+
+`setInputSuspended` is carried out by the runtime, which owns `PlayerInputs`. The others go to `Game.send`.
+
+## Interface modes
+
+`GameRuntimeService.mode` is the only signal describing what the screen shows:
+
+| Mode | Comes from |
+|---|---|
+| `run-over` | `runState$` is not `playing` |
+| `paused` | `GameRuntimeService.setPaused(true)` |
+| `dialogue`, `shop`, `item` | The `kind` of `interaction$` |
+| `playing` | None of the above |
+
+The first matching line wins. Escape switches between `playing` and `paused` only. The end of a run is decided by the game, never deduced from health by Angular.
+
+## `window.ggDebug`
+
+In development mode only (`isDevMode()`), `DebugBridgeService` (`src/app/features/debug/`) gives browser scripts access to the game:
+
+```js
+ggDebug.snapshot();
+// {
+//   isReady: true, mode: 'playing', runStatus: 'playing', seed: '1a2b3c4d',
+//   player: { x: 7500, y: -100, health: 40, maxHealth: 40, isInvincible: false },
+//   enemyCount: 1,
+//   enemies: [{ type: 'blob', x: 7010, y: 320, health: 50 }],
+// }
+ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
+```
+
+- `snapshot()` reads the game at the time of the call, even during a pause. `player` is `null` without a session.
+- `isReady` is `false` until the game has loaded; `send` does nothing until then.
+- `send` accepts every command above. An unknown command is ignored.
+- Positions are world coordinates: +x is the left of the screen, +y the top.
+- `enemies` lists the living enemies of the loaded chunks.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signal, untracked } from '@angular/core';
+import { computed, signal, untracked } from '@angular/core';
 import { loadTypeScript } from './load-typescript.mjs';
 
 const component = () => target => target;
@@ -29,6 +29,8 @@ function createMenu(dialog) {
             output,
             inject: () => dialog,
         },
+        '../../../core/i18n/translation.service': { TranslationService: class {} },
+        '../../../shared/language-selector/language-selector.component': { LanguageSelectorComponent: class {} },
         '../../../shared/button/button.directive': { ButtonDirective: class {} },
         '../../../shared/services/dialog-context': { DialogContext: class {} },
     });
@@ -53,13 +55,18 @@ function createOverlay() {
     const runtimeToken = {};
     const sessionToken = {};
     const dialogsToken = {};
+    const translationToken = {};
     const isPaused = signal(false);
     const isGameOver = signal(false);
     const openedDialogs = [];
     let cleanup;
     let flush;
     const dependencies = new Map([
-        [runtimeToken, { playerHealth: signal({ current: 100, max: 100 }), isGameOver, isPaused }],
+        [runtimeToken, {
+            hud: signal({ health: 100, maxHealth: 100 }),
+            mode: computed(() => isGameOver() ? 'run-over' : isPaused() ? 'paused' : 'playing'),
+        }],
+        [translationToken, { t: key => key }],
         [sessionToken, {
             togglePause: () => {
                 if (!isGameOver()) {
@@ -99,6 +106,7 @@ function createOverlay() {
             },
         },
         '../../../core/game-runtime/game-runtime.service': { GameRuntimeService: runtimeToken },
+        '../../../core/i18n/translation.service': { TranslationService: translationToken },
         '../../../shared/services/dialog.service': { DialogService: dialogsToken },
         '../game-session.service': { GameSessionService: sessionToken },
         '../game-menu/game-menu.component': { GameMenuComponent: class {} },
@@ -137,7 +145,7 @@ test('the overlay opens pause and Game Over through the service and cleans up on
     const pauseDialog = openedDialogs[0];
     assert.equal(pauseDialog.position, 'middle');
     assert.equal(pauseDialog.options.closeOnEscape, false);
-    assert.equal(pauseDialog.options.ariaLabel, 'Paused');
+    assert.equal(pauseDialog.options.ariaLabel(), 'pause.title');
     assert.equal(pauseDialog.options.inputs.mode, 'pause');
     assert.equal('componentRef' in pauseDialog, false);
     pauseDialog.outputs.resume.emit();
@@ -153,7 +161,7 @@ test('the overlay opens pause and Game Over through the service and cleans up on
     assert.equal(openedDialogs[1].isClosed, true);
     const gameOverDialog = openedDialogs[2];
     assert.equal(gameOverDialog.options.inputs.mode, 'game-over');
-    assert.equal(gameOverDialog.options.ariaLabel, 'Game Over');
+    assert.equal(gameOverDialog.options.ariaLabel(), 'run.gameOver');
     gameOverDialog.outputs.replay.emit();
     gameOverDialog.outputs.mainMenu.emit();
     assert.equal(overlay.replay.emissions, 1);

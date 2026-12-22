@@ -7,7 +7,7 @@ GenGame is a 3D game with Angular UI
 
 ## Behavior
 
-- do not build or open the app in a browser
+- the development server with hot reload (`npm start`) may be started to test the app in the browser; never run `ng build` and never modify `dist/`
 - only create tests if relevent to the working of the game, never for implementation details
 - keep relevent infos (technical & game related) in a docs folder structure under /gengame
 
@@ -117,5 +117,6 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 ## Language
 
-- The game must be in english
+- The game is available in English and in French; English is the reference
+- Every displayed text goes through the translation service (see `docs/ui/translation.md`); `src/game/` contains no displayed text
 - Never speak directly to the player

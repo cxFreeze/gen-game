@@ -10,7 +10,7 @@ import type { DialogPosition } from '../services/dialog.interface';
     styleUrl: './dialog.component.scss',
     host: {
         '[attr.data-position]': 'position()',
-        '[attr.aria-label]': 'ariaLabel()',
+        '[attr.aria-label]': 'getLabel()',
         '(keydown.escape)': 'onEscape($event)',
         '(cancel)': 'onCancel($event)',
         '(close)': 'context.close()',
@@ -21,7 +21,7 @@ export class DialogComponent {
     private readonly element = inject<ElementRef<HTMLDialogElement>>(ElementRef);
     readonly content = viewChild.required('content', { read: ViewContainerRef });
     readonly position = input<DialogPosition>('middle');
-    readonly ariaLabel = input<string | null>(null);
+    readonly ariaLabel = input<string | (() => string) | null>(null);
     readonly closeOnEscape = input(true);
 
     constructor() {
@@ -30,6 +30,11 @@ export class DialogComponent {
                 this.element.nativeElement.showModal();
             }
         });
+    }
+
+    protected getLabel() {
+        const label = this.ariaLabel();
+        return typeof label === 'function' ? label() : label;
     }
 
     protected onCancel(event: Event) {

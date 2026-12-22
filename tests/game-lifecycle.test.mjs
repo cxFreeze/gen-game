@@ -66,6 +66,9 @@ test('pausing preserves deferred work delays, including work scheduled while pau
     assert.deepEqual(calls, ['during-pause', 'before-pause']);
 });
 
+const { createPlayerProfile } = loadTypeScript('../src/game/gameplay/progression/player-profile.ts');
+const startOptions = { profile: createPlayerProfile() };
+
 function createRuntime(loadAssets) {
     const observables = loadTypeScript('../src/game/runtime/game-observables.ts');
     const engines = [];
@@ -73,7 +76,7 @@ function createRuntime(loadAssets) {
     const playerViews = [];
     const worldViews = [];
     const cleanups = new Map();
-    const counts = { players: 0, inputs: 0, renders: 0, updates: [], inputChecks: 0, pauseChanges: [], animationResets: 0 };
+    const counts = { players: 0, inputs: 0, renders: 0, updates: [], inputChecks: 0, pauseChanges: [], suspensions: [], commands: [], animationResets: 0 };
     const players = [];
     let elapsedTime = 0;
     const manager = name => ({
@@ -134,13 +137,29 @@ function createRuntime(loadAssets) {
         '@babylonjs/core/scene.js': { Scene, ScenePerformancePriority: { Intermediate: 1 } },
         '../gameplay/game': { Game: class {
             player = { health: 100, maxHealth: 100 };
-            constructor() {
+            constructor(view, profile) {
+                this.profile = profile;
                 counts.players++;
                 players.push(this.player);
             }
             update(commands, deltaTime) {
                 counts.updates.push(deltaTime);
                 elapsedTime += 2;
+            }
+            send(command) {
+                counts.commands.push(command);
+            }
+            getUiSnapshot() {
+                const { health, maxHealth } = this.player;
+                return {
+                    hud: { health, maxHealth, shield: 0, crystals: this.profile.crystals, items: [], boss: null, prompt: null },
+                    runState: { status: health === 0 ? 'dead' : 'playing' },
+                    interaction: null,
+                    profile: this.profile,
+                };
+            }
+            takeEvents() {
+                return [];
             }
             dispose() {
                 cleanups.set('game', (cleanups.get('game') ?? 0) + 1);
@@ -155,6 +174,8 @@ function createRuntime(loadAssets) {
         } },
         '../input/player-inputs': { PlayerInputs: { ...manager('inputs'), setPaused(isPaused) {
             counts.pauseChanges.push(isPaused);
+        }, setSuspended(isSuspended) {
+            counts.suspensions.push(isSuspended);
         }, checkInputs() {
             counts.inputChecks++;
         }, getCommands() {
@@ -202,7 +223,7 @@ function deferred() {
 test('stopping during asset loading prevents player creation and render-loop startup', async () => {
     const assets = deferred();
     const runtime = createRuntime(() => assets.promise);
-    const startup = runtime.GameRuntime.start({});
+    const startup = runtime.GameRuntime.start({}, startOptions);
     const stopped = assert.rejects(startup, { name: 'AbortError' });
     runtime.GameRuntime.dispose();
     assets.resolve();
@@ -218,9 +239,9 @@ test('a late failure from an old startup cannot dispose the replacement session'
     const oldAssets = deferred();
     let loadCount = 0;
     const runtime = createRuntime(() => ++loadCount === 1 ? oldAssets.promise : Promise.resolve());
-    const firstStartup = runtime.GameRuntime.start({});
+    const firstStartup = runtime.GameRuntime.start({}, startOptions);
     const firstFailed = assert.rejects(firstStartup, /old request failed/);
-    await runtime.GameRuntime.start({});
+    await runtime.GameRuntime.start({}, startOptions);
     const debug = runtime.GameRuntime.debug;
     assert.equal(debug.player, runtime.playerViews[0]);
     assert.equal(debug.worldView, runtime.worldViews[0]);
@@ -238,7 +259,7 @@ test('a late failure from an old startup cannot dispose the replacement session'
 
 test('a failed startup releases the scene, engine and every manager', async () => {
     const runtime = createRuntime(() => Promise.reject(new Error('asset failed')));
-    await assert.rejects(runtime.GameRuntime.start({}), /asset failed/);
+    await assert.rejects(runtime.GameRuntime.start({}, startOptions), /asset failed/);
     assert.equal(runtime.engines[0].isDisposed, true);
     assert.equal(runtime.scenes[0].isDisposed, true);
     assert.equal(runtime.GameRuntime.isReady, false);
@@ -255,7 +276,7 @@ test('runtime publishes debug statistics every ten frames and ignores stopped re
         subscription.unsubscribe();
         runtime.GameRuntime.dispose();
     });
-    await runtime.GameRuntime.start({});
+    await runtime.GameRuntime.start({}, startOptions);
     assert.equal(updates.at(-1).fps, 0);
     updates.length = 0;
     const firstEngine = runtime.engines[0];
@@ -266,7 +287,7 @@ test('runtime publishes debug statistics every ten frames and ignores stopped re
     firstEngine.render();
     assert.deepEqual({ ...updates[0] }, { fps: 60, frameTime: 5, worldX: 10, worldY: -6, meshCount: 3, polygonCount: 10 });
     assert.equal(runtime.counts.updates.at(-1), 16, 'Gameplay keeps the interval between frames as its delta time');
-    await runtime.GameRuntime.start({});
+    await runtime.GameRuntime.start({}, startOptions);
     assert.equal(updates.at(-1).fps, 0);
     firstEngine.render();
     assert.equal(updates.length, 2);
@@ -283,13 +304,13 @@ test('runtime publishes debug statistics every ten frames and ignores stopped re
 test('runtime publishes initial health, damage, healing, death, and resets between sessions', async t => {
     const runtime = createRuntime(() => Promise.resolve());
     const updates = [];
-    const subscription = runtime.playerHealth$.subscribe(health => updates.push({ ...health }));
+    const subscription = runtime.hud$.subscribe(({ health, maxHealth }) => updates.push({ current: health, max: maxHealth }));
     t.after(() => {
         subscription.unsubscribe();
         runtime.GameRuntime.dispose();
     });
     assert.deepEqual(updates.at(-1), { current: 0, max: 0 });
-    await runtime.GameRuntime.start({});
+    await runtime.GameRuntime.start({}, startOptions);
     assert.deepEqual(updates.at(-1), { current: 100, max: 100 });
     const engine = runtime.engines[0];
     const player = runtime.players[0];
@@ -305,7 +326,7 @@ test('runtime publishes initial health, damage, healing, death, and resets betwe
     player.health = 0;
     engine.render();
     assert.deepEqual(updates.at(-1), { current: 0, max: 100 });
-    await runtime.GameRuntime.start({});
+    await runtime.GameRuntime.start({}, startOptions);
     assert.deepEqual(updates.at(-2), { current: 0, max: 0 });
     assert.deepEqual(updates.at(-1), { current: 100, max: 100 });
     const restartUpdateCount = updates.length;
@@ -318,7 +339,7 @@ test('runtime publishes initial health, damage, healing, death, and resets betwe
 test('pause freezes rendering, inputs, and gameplay, then resumes without restarting the session', async t => {
     const runtime = createRuntime(() => Promise.resolve());
     t.after(() => runtime.GameRuntime.dispose());
-    await runtime.GameRuntime.start({});
+    await runtime.GameRuntime.start({}, startOptions);
     const engine = runtime.engines[0];
     runtime.GameRuntime.setPaused(true);
     engine.render();
@@ -343,22 +364,24 @@ test('pause freezes rendering, inputs, and gameplay, then resumes without restar
     assert.equal(runtime.counts.players, 1);
 
     runtime.GameRuntime.setPaused(true);
-    await runtime.GameRuntime.start({});
+    await runtime.GameRuntime.start({}, startOptions);
     runtime.engines[1].render();
     assert.equal(runtime.counts.renders, 3, 'A new session starts unpaused');
     engine.render();
     assert.equal(runtime.counts.renders, 3);
 });
 
-function createSessionService({ GameRuntime, debugStats$, playerHealth$ }, t) {
+function createSessionService(runtime, t) {
     const destroyRef = {};
     const uiStoreToken = {};
+    const saveToken = {};
     const errors = [];
+    const saves = [];
     const destroyCallbacks = [];
     const { GameRuntimeService } = loadTypeScript('../src/app/core/game-runtime/game-runtime.service.ts', {
         '@angular/core': { Service: () => target => target, computed, signal },
-        '../../../game/runtime/game-runtime': { GameRuntime },
-        '../../../game/runtime/game-observables': { debugStats$, playerHealth$ },
+        '../../../game/runtime/game-runtime': { GameRuntime: runtime.GameRuntime },
+        '../../../game/runtime/game-observables': runtime,
         '../../../game/runtime/menu-runtime': { MenuRuntime: class {} },
         '../../../game/runtime/game-seed': { GameSeed: class { value = 'test'; } },
     });
@@ -387,6 +410,7 @@ function createSessionService({ GameRuntime, debugStats$, playerHealth$ }, t) {
         [GameRuntimeService, engine],
         [destroyRef, { onDestroy: callback => destroyCallbacks.push(callback) }],
         [uiStoreToken, ui],
+        [saveToken, { profile: () => saves.at(-1) ?? createPlayerProfile(), save: profile => saves.push(profile) }],
     ]);
     const { GameSessionService } = loadTypeScript('../src/app/features/gameplay/game-session.service.ts', {
         '@angular/core': {
@@ -395,9 +419,10 @@ function createSessionService({ GameRuntime, debugStats$, playerHealth$ }, t) {
             DestroyRef: destroyRef,
         },
         '../../core/game-runtime/game-runtime.service': { GameRuntimeService },
+        '../../core/save/save.service': { SaveService: saveToken },
         './game-ui.service': { GameUiService: uiStoreToken },
     }, { console: { error: error => errors.push(error) } });
-    return { service: new GameSessionService(), engine, ui, errors, destroyCallbacks };
+    return { service: new GameSessionService(), engine, ui, errors, saves, destroyCallbacks };
 }
 
 test('the Angular service ignores old startup errors and disposes the current session on destruction', async t => {
@@ -442,7 +467,7 @@ test('replay replaces the dead session on the same canvas and restores player he
     const firstEngine = runtime.engines[0];
     runtime.players[0].health = 0;
     firstEngine.render();
-    assert.equal(engine.isGameOver(), true);
+    assert.equal(engine.mode(), 'run-over');
     await service.replay();
     assert.equal(firstEngine.isDisposed, true);
     assert.equal(firstEngine.isRunning, false);
@@ -451,14 +476,14 @@ test('replay replaces the dead session on the same canvas and restores player he
     assert.equal(runtime.counts.players, 2);
     assert.equal(runtime.counts.inputs, 2);
     assert.equal(ui.initializations, 2);
-    assert.equal(engine.isGameOver(), false);
-    assert.deepEqual({ ...engine.playerHealth() }, { current: 100, max: 100 });
+    assert.equal(engine.mode(), 'playing');
+    assert.deepEqual([engine.hud().health, engine.hud().maxHealth], [100, 100]);
     firstEngine.render();
-    assert.equal(engine.isGameOver(), false);
+    assert.equal(engine.mode(), 'playing');
     service.dispose();
     await service.replay();
     assert.equal(runtime.engines.length, 2);
-    assert.equal(engine.isGameOver(), false);
+    assert.equal(engine.mode(), 'playing');
 });
 
 test('the session toggles pause only during gameplay and clears pause on resume, replay, and disposal', async t => {
@@ -466,39 +491,70 @@ test('the session toggles pause only during gameplay and clears pause on resume,
     const { service, engine, ui } = createSessionService(runtime, t);
     t.after(() => service.dispose());
     service.togglePause();
-    assert.equal(engine.isPaused(), false);
+    assert.equal(engine.mode(), 'playing');
     await service.start({});
     service.togglePause();
-    assert.equal(engine.isPaused(), false);
+    assert.equal(engine.mode(), 'playing');
     runtime.GameRuntime.finishLoading();
     service.togglePause();
-    assert.equal(engine.isPaused(), false, 'The loading overlay must be dismissed first');
+    assert.equal(engine.mode(), 'playing', 'The loading overlay must be dismissed first');
     ui.finishLoading();
     service.togglePause();
-    assert.equal(engine.isPaused(), true);
+    assert.equal(engine.mode(), 'paused');
     service.togglePause();
-    assert.equal(engine.isPaused(), false);
+    assert.equal(engine.mode(), 'playing');
     service.togglePause();
     service.resume();
-    assert.equal(engine.isPaused(), false);
+    assert.equal(engine.mode(), 'playing');
     service.togglePause();
     await service.replay();
-    assert.equal(engine.isPaused(), false);
+    assert.equal(engine.mode(), 'playing');
     runtime.GameRuntime.finishLoading();
     ui.finishLoading();
     runtime.players[1].health = 0;
     runtime.engines[1].render();
-    assert.equal(engine.isGameOver(), true);
+    assert.equal(engine.mode(), 'run-over');
     service.togglePause();
-    assert.equal(engine.isPaused(), false, 'Game Over cannot be dismissed with Escape');
+    assert.equal(engine.mode(), 'run-over', 'Game Over cannot be dismissed with Escape');
     await service.replay();
     runtime.GameRuntime.finishLoading();
     ui.finishLoading();
     service.togglePause();
-    assert.equal(engine.isPaused(), true);
+    assert.equal(engine.mode(), 'paused');
     service.dispose();
-    assert.equal(engine.isPaused(), false);
+    assert.equal(engine.mode(), 'playing');
     service.togglePause();
-    assert.equal(engine.isPaused(), false);
-    assert.equal(engine.isPaused.set, undefined);
+    assert.equal(engine.mode(), 'playing');
+    assert.equal(engine.mode.set, undefined);
+});
+
+test('interface commands reach the inputs or the game of the running session only', async t => {
+    const runtime = createRuntime(() => Promise.resolve());
+    t.after(() => runtime.GameRuntime.dispose());
+    runtime.GameRuntime.send({ type: 'debugReturnToVillage' });
+    await runtime.GameRuntime.start({}, startOptions);
+    runtime.GameRuntime.send({ type: 'setInputSuspended', isSuspended: true });
+    runtime.engines[0].render();
+    assert.deepEqual(runtime.counts.suspensions, [true]);
+    assert.deepEqual(runtime.counts.updates, [16], 'The world keeps running');
+    runtime.GameRuntime.send({ type: 'debugTeleport', x: 1, y: 2 });
+    assert.deepEqual(runtime.counts.commands, [{ type: 'debugTeleport', x: 1, y: 2 }]);
+});
+
+test('the session starts from the saved profile and saves the profile published by the game', async t => {
+    const runtime = createRuntime(() => Promise.resolve());
+    const { service, engine, saves, destroyCallbacks } = createSessionService(runtime, t);
+    const saved = { ...createPlayerProfile(), crystals: 12 };
+    saves.push(saved);
+    await service.start({});
+    assert.equal(engine.hud().crystals, 12);
+    assert.equal(saves.at(-1).crystals, 12);
+    const saveCount = saves.length;
+    runtime.engines[0].render();
+    service.dispose();
+    assert.equal(saves.length, saveCount, 'Neither an unchanged profile nor the end of a session is saved');
+    destroyCallbacks.forEach(callback => callback());
+    await engine.start({}, createPlayerProfile());
+    assert.equal(saves.length, saveCount);
+    engine.dispose();
 });
