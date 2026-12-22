@@ -170,8 +170,11 @@ export class GameRuntime {
             mesh.alwaysSelectAsActiveMesh = false;
         });
         this._scene.blockMaterialDirtyMechanism = true;
+        // The ground covers the whole view, so the color buffer is never cleared.
         this._scene.autoClear = false;
-        this._scene.autoClearDepthAndStencil = false;
+        // The depth buffer must be: once the optimizer turns the post-processes off at a low frame rate,
+        // nothing else clears it, and the previous frame would show through as ghosts.
+        this._scene.autoClearDepthAndStencil = true;
 
 
         Performance.setPerformance(this.engine.getFps());
