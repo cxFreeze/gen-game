@@ -3,8 +3,11 @@ import type { EnemyAttackPhase } from '../enemies/enemy-attack';
 import type { EnemyState } from '../enemies/enemy-brain';
 import type { ItemId, ItemRarity } from '../items/item-definitions';
 import type { ChestKind, PickupKind } from '../loot/loot.interface';
+import type { DialogueId } from '../npcs/dialogues';
+import type { NpcId, NpcService } from '../npcs/npc.interface';
 import type { PlayerStats } from '../player/player-stats.interface';
 import type { PlayerProfile } from '../progression/player-profile.interface';
+import type { UpgradeState } from '../progression/upgrade-definitions';
 import type { EnemyAsset } from '../world/asset-types.interface';
 import type { PlaceKind, PlaceStatus } from '../world/place.interface';
 import type { Region } from '../world/regions';
@@ -43,9 +46,46 @@ export interface RunState {
 
 /** A panel the game asks the interface to open. */
 export type UiInteraction =
-    | { readonly kind: 'dialogue' | 'shop' }
+    | DialogueInteraction
+    | UpgradeShopInteraction
+    | ArmoryInteraction
     /** One of these items to take, with `takeItem`. The simulation is paused meanwhile. */
     | { readonly kind: 'item', readonly items: readonly OfferedItem[] };
+
+/** What an NPC says: its pages belong to the interface. The simulation keeps running. */
+export interface DialogueInteraction {
+    readonly kind: 'dialogue';
+    readonly npc: NpcId;
+    readonly dialogue: DialogueId;
+    /** Said right after, or null. */
+    readonly followUp: DialogueId | null;
+    /** Values used by the texts. */
+    readonly params: { readonly day: number };
+    /** What opens after the last page, or null. */
+    readonly service: NpcService | null;
+}
+
+export interface UpgradeShopInteraction {
+    readonly kind: 'shop';
+    readonly npc: NpcId;
+    readonly service: 'upgrades';
+    readonly upgrades: readonly UpgradeState[];
+}
+
+export interface ArmoryInteraction {
+    readonly kind: 'shop';
+    readonly npc: NpcId;
+    readonly service: 'armory';
+    readonly price: number;
+    /** One to buy, with `purchaseArmoryItem`. */
+    readonly items: readonly ArmoryItem[];
+}
+
+export interface ArmoryItem {
+    readonly id: ItemId;
+    readonly rarity: ItemRarity;
+    readonly canPurchase: boolean;
+}
 
 export interface OfferedItem {
     readonly id: ItemId;
@@ -114,6 +154,15 @@ export interface DebugChest {
     readonly isVisible: boolean;
 }
 
+export interface DebugNpc {
+    readonly id: NpcId;
+    readonly x: number;
+    readonly y: number;
+    /** From the player. */
+    readonly distance: number;
+    readonly isFacingPlayer: boolean;
+}
+
 /** Angles are in radians: 0 is the top of the screen (+y), and a quarter turn is the left (+x). */
 export interface DebugPlayer {
     readonly x: number;
@@ -150,4 +199,9 @@ export interface DebugSnapshot {
     readonly chests: readonly DebugChest[];
     readonly enemies: readonly DebugEnemy[];
     readonly places: readonly DebugPlace[];
+    readonly npcs: readonly DebugNpc[];
+    readonly interaction: UiInteraction | null;
+    readonly upgrades: readonly UpgradeState[];
+    readonly armory: { readonly items: readonly ItemId[], readonly price: number, readonly hasPurchased: boolean };
+    readonly hasSeenIntro: boolean;
 }

@@ -1,9 +1,10 @@
-import { Component, effect, inject, output, untracked } from '@angular/core';
+import { Component, computed, effect, inject, output, untracked } from '@angular/core';
 import { GameRuntimeService } from '../../../core/game-runtime/game-runtime.service';
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { DialogService } from '../../../shared/services/dialog.service';
 import { DebugPanelComponent } from '../../debug/debug-panel/debug-panel.component';
 import { DamageVignetteComponent } from '../damage-vignette/damage-vignette.component';
+import { DialogueBoxComponent } from '../dialogue/dialogue-box/dialogue-box.component';
 import { HealthBarComponent } from '../health-bar/health-bar.component';
 import { AnnouncementComponent } from '../hud/announcement/announcement.component';
 import { CrystalCounterComponent } from '../hud/crystal-counter/crystal-counter.component';
@@ -13,6 +14,9 @@ import { RollGaugeComponent } from '../hud/roll-gauge/roll-gauge.component';
 import { ShieldBarComponent } from '../hud/shield-bar/shield-bar.component';
 import { GameMenuComponent } from '../game-menu/game-menu.component';
 import { ItemPanelComponent } from '../item-panel/item-panel.component';
+import { ArmoryComponent } from '../shops/armory/armory.component';
+import { UpgradeShopComponent } from '../shops/upgrade-shop/upgrade-shop.component';
+import { WorldLabelsComponent } from '../world-labels/world-labels.component';
 import { GameSessionService } from '../game-session.service';
 
 @Component({
@@ -22,6 +26,7 @@ import { GameSessionService } from '../game-session.service';
     imports: [
         DebugPanelComponent, HealthBarComponent, ShieldBarComponent, RollGaugeComponent, DamageVignetteComponent,
         CrystalCounterComponent, ItemBarComponent, InteractionPromptComponent, AnnouncementComponent,
+        DialogueBoxComponent, WorldLabelsComponent,
     ],
     host: {
         '(window:keydown.escape)': 'onEscape($event)',
@@ -33,6 +38,10 @@ export class GameOverlayComponent {
     private readonly dialogs = inject(DialogService);
     protected readonly session = inject(GameSessionService);
     protected readonly hud = this.runtime.hud;
+    protected readonly dialogue = computed(() => {
+        const interaction = this.runtime.interaction();
+        return this.runtime.mode() === 'dialogue' && interaction?.kind === 'dialogue' ? interaction : null;
+    });
     readonly replay = output<void>();
     readonly mainMenu = output<void>();
 
@@ -47,6 +56,10 @@ export class GameOverlayComponent {
                     });
                     onCleanup(() => dialog.close());
                 });
+                return;
+            }
+            if (uiMode === 'shop') {
+                untracked(() => onCleanup(this.openShop()));
                 return;
             }
             if (uiMode !== 'run-over' && uiMode !== 'paused') {
@@ -67,12 +80,33 @@ export class GameOverlayComponent {
         });
     }
 
+    /** Returns what closes it. */
+    private openShop() {
+        const interaction = this.runtime.interaction();
+        const isArmory = interaction?.kind === 'shop' && interaction.service === 'armory';
+        const options = {
+            ariaLabel: () => this.i18n.t(isArmory ? 'shop.armory.title' : 'shop.upgrades.title'),
+            closeOnEscape: false,
+        };
+        const dialog = isArmory
+            ? this.dialogs.open(ArmoryComponent, 'middle', options)
+            : this.dialogs.open(UpgradeShopComponent, 'middle', options);
+        return () => dialog.close();
+    }
+
     protected onEscape(event: Event) {
         if (!(event instanceof KeyboardEvent) || event.defaultPrevented) {
             return;
         }
         event.preventDefault();
-        if (!event.repeat) {
+        if (event.repeat) {
+            return;
+        }
+        const mode = this.runtime.mode();
+        if (mode === 'dialogue' || mode === 'shop') {
+            this.runtime.send({ type: 'endInteraction' });
+        }
+        else {
             this.session.togglePause();
         }
     }

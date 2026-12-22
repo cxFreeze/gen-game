@@ -58,13 +58,17 @@ function createOverlay() {
     const translationToken = {};
     const isPaused = signal(false);
     const isGameOver = signal(false);
+    const interaction = signal(null);
+    const commands = [];
     const openedDialogs = [];
     let cleanup;
     let flush;
     const dependencies = new Map([
         [runtimeToken, {
             hud: signal({ health: 100, maxHealth: 100 }),
-            mode: computed(() => isGameOver() ? 'run-over' : isPaused() ? 'paused' : 'playing'),
+            mode: computed(() => isGameOver() ? 'run-over' : isPaused() ? 'paused' : interaction()?.kind ?? 'playing'),
+            interaction,
+            send: command => commands.push(command),
         }],
         [translationToken, { t: key => key }],
         [sessionToken, {
@@ -93,6 +97,7 @@ function createOverlay() {
     const { GameOverlayComponent } = loadTypeScript('../src/app/features/gameplay/game-overlay/game-overlay.component.ts', {
         '@angular/core': {
             Component: component,
+            computed,
             output,
             untracked,
             inject: token => dependencies.get(token),
@@ -115,7 +120,7 @@ function createOverlay() {
         '../../debug/debug-panel/debug-panel.component': { DebugPanelComponent: class {} },
     }, { KeyboardEvent: Event });
     const overlay = new GameOverlayComponent();
-    return { overlay, isPaused, isGameOver, openedDialogs, flush: () => flush(), destroy: () => cleanup?.() };
+    return { overlay, isPaused, isGameOver, interaction, commands, openedDialogs, flush: () => flush(), destroy: () => cleanup?.() };
 }
 
 test('Escape toggles pause once per press and prevents native dismissal from toggling it twice', () => {
@@ -170,4 +175,22 @@ test('the overlay opens pause and Game Over through the service and cleans up on
     assert.equal(isGameOver(), true);
     destroy();
     assert.equal(gameOverDialog.isClosed, true);
+});
+
+test('Escape leaves a conversation or a shop instead of pausing', () => {
+    const { overlay, isPaused, interaction, commands, openedDialogs, flush } = createOverlay();
+    const press = () => overlay.onEscape(Object.assign(new Event('keydown', { cancelable: true }), { repeat: false }));
+    interaction.set({ kind: 'dialogue' });
+    press();
+    interaction.set({ kind: 'shop', service: 'armory' });
+    flush();
+    assert.equal(openedDialogs[0].options.ariaLabel(), 'shop.armory.title');
+    press();
+    assert.deepEqual(commands.map(({ type }) => type), ['endInteraction', 'endInteraction']);
+    assert.equal(isPaused(), false);
+    interaction.set(null);
+    flush();
+    assert.equal(openedDialogs[0].isClosed, true);
+    press();
+    assert.equal(isPaused(), true);
 });

@@ -10,6 +10,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
 import type { BiomeAssetType, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { NpcId } from '../../gameplay/npcs/npc.interface';
 import type { ProjectileStyle } from '../../gameplay/projectiles/projectile-trajectory';
 import { worldConfig } from '../../gameplay/world/world-config';
 import type { WorldAssetRef } from '../../gameplay/world/world-items.interface';
@@ -37,6 +38,7 @@ type ZoneAssetCollection = {
 interface AssetLibrary {
     readonly worldAssets: Map<WorldAsset, GG3DAsset>;
     readonly enemyAssets: Map<EnemyAsset, GG3DAsset>;
+    readonly npcAssets: Map<NpcId, GG3DAsset>;
     readonly weaponAssets: Map<WeaponAsset, GG3DAsset>;
     readonly pickupAssets: Map<PickupAsset, GG3DAsset>;
     readonly biomeAssets: Record<BiomeType, BiomeAssetCollection>;
@@ -127,6 +129,10 @@ export class AssetManager {
 
     static getEnemyAsset(name: EnemyAsset): GG3DAsset {
         return this.getRequiredAsset(this.getLibrary().enemyAssets, name);
+    }
+
+    static getNpcAsset(name: NpcId): GG3DAsset {
+        return this.getRequiredAsset(this.getLibrary().npcAssets, name);
     }
 
     static getWeaponAsset(name: WeaponAsset): GG3DAsset {
@@ -233,6 +239,7 @@ export class AssetManager {
         const library: AssetLibrary = {
             worldAssets: new Map(),
             enemyAssets: new Map(),
+            npcAssets: new Map(),
             weaponAssets: new Map(),
             pickupAssets: new Map(),
             biomeAssets: {
@@ -279,6 +286,9 @@ export class AssetManager {
                 break;
             case 'enemy':
                 library.enemyAssets.set(slot.asset, asset);
+                break;
+            case 'npc':
+                library.npcAssets.set(slot.asset, asset);
                 break;
             case 'weapon':
                 library.weaponAssets.set(slot.asset, asset);

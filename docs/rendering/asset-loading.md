@@ -6,12 +6,13 @@
 
 - **3D models**: one line each in `modelDefinitions` (`asset-catalog.ts`). A line gives:
   - the `.glb` file, relative to `public/3d/`
-  - the slot it fills: world, enemy, weapon, pickup, biome or zone asset
+  - the slot it fills: world, enemy, NPC, weapon, pickup, biome or zone asset
   - its visual and physical settings: scale, collider, shadows, pickability, whether it blocks space
 - **Placement rules** (density, spacing, displacement, size variation) are not here: they belong to the gameplay biomes (see `docs/gameplay/world-population.md`).
 - **Variants**: models sharing a slot are variants (for example `tree1` and `tree2`). Gameplay picks a variant index per position, so the catalog order is part of world generation.
 - **Zone models**: the hub and the hamlets reuse everything registered for the town zone, including the props that only the hub places (`bell`, `cauldron`, `anvil`, `telescope`). Camps reuse the forest rocks. `spikeRock` belongs to the lair zone.
 - **Weapons** (`weapon` slot, `public/3d/weapons/`): modeled in the units of the character that holds them, with the origin at the grip, the barrel along +Z and the top along +Y. They have no scale: they take the one of their holder. The loader keeps meshes only, so an empty node such as `Muzzle` is lost: its position is a constant of `player-rig.ts` (see `player-rig.md`).
+- **NPCs** (`npc` slot, `public/3d/npcs/`): one model per villager, on the skeleton of the player and at its scale (Pip at 0.9 times). They have neither a collider nor pickability here: `NpcView` adds a cylinder of a fixed size (see `docs/gameplay/npcs-and-dialogue.md`). The resting model is centered on its origin; its `Idle` animation puts the feet on it.
 - **Pickups** (`pickup` slot, `public/3d/pickups/`): crystal, heart, heart container, shield and chests, at scale 10. They have no collider and are not pickable, so they stop neither characters nor projectiles. `PickupView` and `ChestView` (`rendering/loot/`) animate instances in code. The bigger crystals and the half heart are the same models at another scale, and the boss chest is the gold one.
 - **Elite crown** (`eliteCrown`, a world asset): modeled in the units of the enemy models. It has no scale: it takes the one of the elite that wears it, with a placement per type in `enemy-view.ts` (see [enemy-animation.md](enemy-animation.md)).
 - **Generated assets**: the ground tiles, the town, hub, hamlet, camp and lair discs, grass sprites and projectiles (one source mesh and color per shooter, and per element of the player's shots, `projectileColors`; the core and its transparent halo are one mesh, so one draw call) are built in code in `assets.ts`.

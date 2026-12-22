@@ -12,6 +12,13 @@
     font-display: swap;
 }
 
+// The StayPixel file draws every digit as a "DEMO" mark: its digits come from the Goblin font instead.
+@font-face {
+    font-family: stayPixel;
+    src: url('../public/fonts/VTCGoblinHand.ttf');
+    unicode-range: U+0030-0039;
+}
+
 *,
 *::before,
 *::after {
@@ -23,6 +30,8 @@ body {
     color: var(--text-color);
     background-color: var(--background-color);
     font-family: 'Goblin', sans-serif;
+    // Goblin draws lowercase letters as capitals but has no accented letter: the fallback font must use capitals too.
+    text-transform: uppercase;
     margin: 0;
     overflow: hidden;
 }

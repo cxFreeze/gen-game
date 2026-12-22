@@ -1,5 +1,6 @@
 import { BehaviorSubject, Subject } from 'rxjs';
 import type { GameEvent, HudSnapshot, PlayerProfile, RunState, UiInteraction, UiSnapshot } from '../gameplay/game';
+import type { WorldAnchor } from '../rendering/ui/world-anchor.interface';
 import type { GameStats } from './game-stats.interface';
 import { hasSameData } from './has-same-data';
 
@@ -19,6 +20,7 @@ const hud = new BehaviorSubject<HudSnapshot>(emptyHud);
 const runState = new BehaviorSubject<RunState>(initialRunState);
 const interaction = new BehaviorSubject<UiInteraction | null>(null);
 const profile = new BehaviorSubject<PlayerProfile | null>(null);
+const worldAnchors = new BehaviorSubject<readonly WorldAnchor[]>([]);
 const gameEvent = new Subject<GameEvent>();
 
 export const debugStats$ = debugStats.asObservable();
@@ -28,6 +30,8 @@ export const runState$ = runState.asObservable();
 export const interaction$ = interaction.asObservable();
 /** The profile to save, or null when no session is running. */
 export const profile$ = profile.asObservable();
+/** Labels on screen, up to once per frame. */
+export const worldAnchors$ = worldAnchors.asObservable();
 export const gameEvent$ = gameEvent.asObservable();
 
 function publishChange<T>(subject: BehaviorSubject<T>, value: T) {
@@ -44,7 +48,12 @@ export function publishUiSnapshot(snapshot: UiSnapshot) {
     publishChange(profile, snapshot.profile);
 }
 
+export function publishWorldAnchors(anchors: readonly WorldAnchor[]) {
+    publishChange(worldAnchors, anchors);
+}
+
 export function resetUiSnapshot() {
+    publishWorldAnchors([]);
     publishChange(hud, emptyHud);
     publishChange(runState, initialRunState);
     publishChange(interaction, null);

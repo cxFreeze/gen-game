@@ -1,0 +1,31 @@
+:host {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    container-type: size;
+}
+
+.label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    font-family: stayPixel;
+    /* The capitals of the page are for the other font. */
+    text-transform: none;
+    line-height: 1.1;
+    text-align: center;
+    white-space: nowrap;
+    text-shadow: 0 var(--size-025) 0 var(--neutral-darker), 0 0 var(--size-075) var(--neutral-darker);
+    will-change: transform;
+}
+
+.name {
+    color: var(--heading-color);
+    font-size: var(--size-250);
+}
+
+.role {
+    color: var(--neutral-light);
+    font-size: var(--size-175);
+}

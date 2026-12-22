@@ -1,3 +1,6 @@
+@if (hud().maxHealth > 0) {
+    <gg-world-labels />
+}
 <gg-damage-vignette [current]="hud().health" [max]="hud().maxHealth" />
 <gg-debug-panel />
 @if (hud().maxHealth > 0) {
@@ -14,4 +17,7 @@
     <gg-announcement />
     <gg-interaction-prompt [prompt]="hud().prompt" />
     <gg-item-bar [items]="hud().items" />
+    @if (dialogue(); as interaction) {
+        <gg-dialogue-box [interaction]="interaction" />
+    }
 }

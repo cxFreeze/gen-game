@@ -9,10 +9,10 @@ The world is a long horizontal strip, set in `worldConfig` (`src/game/gameplay/w
 
 ## Hub town
 
-The starting town, where equipment upgrades, vendors and NPCs will live. It is fixed: always the same place and the same layout, whatever the seed.
+The starting town, where the NPCs live and sell the progression (see [npcs-and-dialogue.md](npcs-and-dialogue.md)). It is fixed: always the same place and the same layout, whatever the seed.
 
 - **Place** (`worldConfig.hub`): the center of the leftmost chunk on screen (the +x end), halfway up, with a ground of radius 220.
-- **Layout** (`Biomes.zones[ZoneType.hub]`): the Recall Bell (`bell`) at the center of the plaza, six houses at 165 and a watchtower at 170 from it, doors facing it. The ring is open to the south, where the player starts, and to the east, toward the rest of the world. A cauldron, an anvil and a telescope mark the posts of the wizard, the armorer and the astrologer, who are not there yet.
+- **Layout** (`Biomes.zones[ZoneType.hub]`): the Recall Bell (`bell`) at the center of the plaza, six houses at 165 and a watchtower at 170 from it, doors facing it. The ring is open to the south, where the player starts, and to the east, toward the rest of the world. A cauldron, an anvil and a telescope mark the posts of the wizard, the armorer and the astrologer.
 - **Models**: the town models, on their own ground disc (`hubGround`). Each item has a fixed position, rotation and variant (`FixedPlacement`).
 - No enemy spawns in the hub chunk, and no biome item (trees, rocks, grass…) grows inside the hub circle (`clearingRadius`); the rest of the chunk stays forest.
 - The two main roads leave the hub through the gaps of its ring (`roadExitAngles`): the north road through the east gap, the south road through the south gap, past the player spawn.

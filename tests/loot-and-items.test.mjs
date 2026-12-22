@@ -86,6 +86,7 @@ function createView() {
             view.pickups.push(pickup);
             return pickup;
         },
+        createNpc: () => ({ rotation: 0, dispose() {} }),
         createChest(id, kind, position) {
             const chest = { kind, position, openings: 0, isDisposed: false, open: () => chest.openings++, dispose: () => chest.isDisposed = true };
             view.chests.push(chest);

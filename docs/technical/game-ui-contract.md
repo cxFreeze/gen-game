@@ -17,17 +17,28 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 |---|---|---|
 | `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt | Zeros and empty values |
 | `runState$` | `status`: `playing`, `dead`, or `victory` | `playing` |
-| `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
+| `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
 | `profile$` | Profile to save | `null` |
+| `worldAnchors$` | Labels of the NPCs on screen: `npc`, and `x`, `y` as fractions of the canvas from its top left corner. Not a signal: it can change on every frame | Empty |
 | `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies (`place`: `town`, `hamlet` or `camp`; the position is its center); `{ type: 'item-obtained', item }`; `{ type: 'chest-opened', chest }` | — |
 
 - The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
 - `rollCharge` is 0 during a roll, then rises in steps of 0.05 and reaches 1 when the next roll is ready.
-- `items` lists the items of the run (`id`, `rarity`, `count`) in the order they were obtained. `prompt` is `open` next to a closed chest.
+- `items` lists the items of the run (`id`, `rarity`, `count`) in the order they were obtained. `prompt` is `talk` close to an NPC, `open` next to a closed chest, and `null` during a conversation.
 - While `interaction$` holds an `item`, the runtime pauses the simulation. The pause of the user is separate.
 - `profile$` emits at each crystal collected, so that it is saved at once.
-- For now `boss` stays empty, `interaction$` is only an `item`, `prompt` is never `talk`, and `victory` never happens.
+- While it holds a `dialogue` or a `shop`, the runtime suspends the player's commands and the simulation keeps running.
+- For now `boss` stays empty and `victory` never happens.
+
+### Interactions
+
+| `kind` | Content |
+|---|---|
+| `dialogue` | `npc`, `dialogue` and `followUp` (identifiers of what is said, `followUp` or `null`), `params` (`day`), `service` that opens afterwards: `upgrades`, `armory` or `null` |
+| `shop`, `service: 'upgrades'` | `npc`, `upgrades`: for each one `id`, `level`, `maxLevel`, `effect` and `nextEffect` (named values for the text), `step` (`done`, `total`, or `null`), `cost`, `canPurchase`. `nextEffect` and `cost` are `null` at the maximum level |
+| `shop`, `service: 'armory'` | `npc`, `price`, `items` (`id`, `rarity`, `canPurchase`) |
+| `item` | `items` to choose from |
 
 The game starts with `GameRuntime.start(canvas, { profile })`.
 
@@ -39,6 +50,13 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 |---|---|
 | `{ type: 'setInputSuspended', isSuspended }` | Cuts the player's commands while the world keeps running. Held keys must be pressed again afterwards. |
 | `{ type: 'takeItem', index }` | Takes one of the items of `interaction$`. An unknown index changes nothing. |
+| `{ type: 'continueInteraction' }` | The last page has been read: opens the service of the NPC, or ends the conversation. |
+| `{ type: 'endInteraction' }` | Leaves the conversation or the shop at once. Closing the introduction of the mayor marks it as seen. |
+| `{ type: 'purchaseUpgrade', id }` | Buys a level of an upgrade. Refused without enough crystals or at the maximum level. |
+| `{ type: 'purchaseArmoryItem', index }` | Buys one of the items of the armorer. Refused without enough crystals, after a purchase, or when the item is held at its maximum. |
+| `{ type: 'debugTeleportToNpc', npc }` | Moves the player in front of an NPC, close enough to talk. |
+| `{ type: 'debugResetIntro' }` | Sets `hasSeenIntro` to false: the introduction plays at the next start, or when talking to the mayor. |
+| `{ type: 'debugSetUpgradeLevel', upgrade, level }` | Sets the level of an upgrade for free, kept between 0 and its maximum. |
 | `{ type: 'debugSetInvincible', isInvincible }` | The player takes no damage. Lasts until the end of the session. |
 | `{ type: 'debugTeleport', x, y }` | Moves the player to a world position, kept inside the world. Obstacles are ignored, so the player can land inside one. |
 | `{ type: 'debugTeleportToPlace', place }` | Moves the player to a free spot just outside the closest place of a kind, on the village side if possible. `place` is `camp`, `occupiedHamlet`, `peacefulHamlet`, `town` or `lair`. A cleared place is chosen only when no other is left. |
@@ -61,6 +79,8 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 
 `setInputSuspended` is carried out by the runtime, which owns `PlayerInputs`. The others go to `Game.send`.
 
+The purchases do not need the shop to be open, which helps scripts.
+
 ## Interface modes
 
 `GameRuntimeService.mode` is the only signal describing what the screen shows:
@@ -72,7 +92,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `dialogue`, `shop`, `item` | The `kind` of `interaction$` |
 | `playing` | None of the above |
 
-The first matching line wins. Escape switches between `playing` and `paused` only. The end of a run is decided by the game, never deduced from health by Angular.
+The first matching line wins. Escape switches between `playing` and `paused`, and sends `endInteraction` in `dialogue` and `shop`. The end of a run is decided by the game, never deduced from health by Angular.
 
 ## `window.ggDebug`
 
@@ -105,6 +125,14 @@ ggDebug.snapshot();
 //     { kind: 'village', x: 7500, y: 0, region: 1, status: 'peaceful', remainingEnemies: 0 },
 //     { kind: 'camp', x: 3500, y: 1000, region: 1, status: 'occupied', remainingEnemies: 5 },
 //   ],
+//   npcs: [{ id: 'fred', x: 7599.6, y: -57.5, distance: 107.4, isFacingPlayer: false }],
+//   interaction: { kind: 'dialogue', npc: 'fred', dialogue: 'fred.moon', followUp: 'fred.lard', params: { day: 1 }, service: null },
+//   upgrades: [{
+//     id: 'vitality', level: 3, maxLevel: 80, effect: { hearts: 0 }, nextEffect: { hearts: 0.5 },
+//     step: { done: 3, total: 10 }, cost: 10, canPurchase: true,
+//   }],
+//   armory: { items: ['heavy-slugs', 'oiled-bolt', 'long-barrel'], price: 30, hasPurchased: false },
+//   hasSeenIntro: true,
 // }
 ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 ```

@@ -1,0 +1,39 @@
+<!-- The title takes the focus: a key held when the shop opens must not buy anything. -->
+<header>
+    <h1 tabindex="-1" autofocus>{{ i18n.t('shop.upgrades.title') }}</h1>
+    <gg-crystal-counter [count]="crystals()" />
+</header>
+<div class="upgrades" role="list">
+    @for (upgrade of upgrades(); track upgrade.id) {
+        <div class="upgrade" role="listitem">
+            <gg-icon [name]="upgrade.id" />
+            <div class="identity">
+                <h2>{{ i18n.t(`upgrade.${upgrade.id}.name`) }}</h2>
+                <div class="level">{{ i18n.t('shop.level', { level: upgrade.level, max: upgrade.maxLevel }) }}</div>
+            </div>
+            <div class="effects">
+                <div>{{ getEffectText(upgrade.id, upgrade.effect) }}</div>
+                @if (upgrade.nextEffect; as nextEffect) {
+                    <div class="next-effect">{{ getEffectText(upgrade.id, nextEffect) }}</div>
+                }
+                @if (upgrade.step; as step) {
+                    <div class="dots" role="img" [attr.aria-label]="i18n.t('shop.nextHalfHeart', { done: step.done, total: step.total })">
+                        @for (isDone of getDots(step); track $index) {
+                            <span class="dot" [class.is-done]="isDone"></span>
+                        }
+                    </div>
+                }
+            </div>
+            @if (upgrade.cost !== null) {
+                <button gg-button type="button" [disabled]="!upgrade.canPurchase" (ggHoldRepeat)="purchase(upgrade.id)"
+                    [attr.aria-label]="i18n.t('shop.buyLabel', { item: i18n.t(`upgrade.${upgrade.id}.name`), cost: upgrade.cost })">
+                    <span class="price">{{ i18n.t('shop.buy') }} <gg-icon name="crystal" /> {{ upgrade.cost }}</span>
+                </button>
+            }
+            @else {
+                <div class="max-level">{{ i18n.t('shop.maxLevel') }}</div>
+            }
+        </div>
+    }
+</div>
+<button gg-button type="button" variant="secondary" (click)="close()">{{ i18n.t('shop.close') }}</button>

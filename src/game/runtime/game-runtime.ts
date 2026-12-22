@@ -12,10 +12,13 @@ import { Performance } from '../rendering/scene/performance';
 import { WorldRenderer } from '../rendering/world/world-renderer';
 import { DebugManager } from './debug';
 import { GameLifetime } from './game-lifetime';
-import { publishDebugStats, publishGameEvent, publishUiSnapshot, resetDebugStats, resetUiSnapshot } from './game-observables';
+import { publishDebugStats, publishGameEvent, publishUiSnapshot, publishWorldAnchors, resetDebugStats, resetUiSnapshot } from './game-observables';
 
 export { createPlayerProfile } from '../gameplay/game';
-export type { DebugSnapshot, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunState, UiCommand, UiInteraction } from '../gameplay/game';
+export type {
+    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunState, UiCommand, UiInteraction, UpgradeShopInteraction,
+} from '../gameplay/game';
+export type { WorldAnchor } from '../rendering/ui/world-anchor.interface';
 
 export interface GameStartOptions {
     readonly profile: PlayerProfile;
@@ -31,6 +34,10 @@ export class GameRuntime {
     /** An item panel stops the simulation while it is read. */
     private static isPausedByPanel = false;
     private static isPaused = false;
+    private static areInputsSuspendedByCommand = false;
+    /** A conversation or a shop takes the keys while the world keeps running. */
+    private static areInputsSuspendedByPanel = false;
+    private static areInputsSuspended = false;
 
     public static get debug() {
         if (!this.debugManager) {
@@ -79,13 +86,21 @@ export class GameRuntime {
         }
     }
 
+    private static updateInputSuspension() {
+        const areSuspended = this.areInputsSuspendedByCommand || this.areInputsSuspendedByPanel;
+        if (this.areInputsSuspended !== areSuspended) {
+            this.areInputsSuspended = areSuspended;
+            PlayerInputs.setSuspended(areSuspended);
+        }
+    }
+
     /** Carries out an interface command. Ignored when no session is running. */
     public static send(command: UiCommand) {
         if (!this.game) {
             return;
         }
         if (command.type === 'setInputSuspended') {
-            PlayerInputs.setSuspended(command.isSuspended);
+            this.areInputsSuspendedByCommand = command.isSuspended;
         }
         else {
             this.game.send(command);
@@ -101,8 +116,11 @@ export class GameRuntime {
         const snapshot = game.getUiSnapshot();
         publishUiSnapshot(snapshot);
         game.takeEvents().forEach(publishGameEvent);
-        this.isPausedByPanel = snapshot.interaction?.kind === 'item';
+        const panel = snapshot.interaction?.kind;
+        this.isPausedByPanel = panel === 'item';
         this.updatePause();
+        this.areInputsSuspendedByPanel = panel === 'dialogue' || panel === 'shop';
+        this.updateInputSuspension();
     }
 
     private static _scene: Scene | undefined;
@@ -175,6 +193,7 @@ export class GameRuntime {
         worldManager.generateWorld();
         this.debugManager = new DebugManager(presentation.playerView, worldManager);
         PlayerInputs.init(canvas);
+        this.hideLoadingScreen$.subscribe(() => game.onLoaded());
 
         engine.runRenderLoop(() => {
             if (signal.aborted || this.isPaused) {
@@ -182,6 +201,10 @@ export class GameRuntime {
             }
             const frameStartTime = performance.now();
             scene.render(false);
+            // Before the camera moves, so that the labels match the image.
+            if (scene.activeCamera) {
+                publishWorldAnchors(presentation.getWorldAnchors(scene.activeCamera));
+            }
             const time = engine.getDeltaTime();
             PlayerInputs.checkInputs();
             worldManager.present(game.update(PlayerInputs.getCommands(), time));
@@ -206,6 +229,9 @@ export class GameRuntime {
         this.isPausedByUser = false;
         this.isPausedByPanel = false;
         this.isPaused = false;
+        this.areInputsSuspendedByCommand = false;
+        this.areInputsSuspendedByPanel = false;
+        this.areInputsSuspended = false;
         window.removeEventListener('resize', this.resizeHandler);
         this._engine?.stopRenderLoop();
         this.lifetime?.dispose();

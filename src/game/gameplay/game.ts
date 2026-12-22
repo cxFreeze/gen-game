@@ -16,8 +16,11 @@ import { ItemOffers } from './items/item-offers';
 import { LootSystem } from './loot/loot-system';
 import { rarityWeights } from './loot/loot-tables';
 import { isChestKind, isPickupKind } from './loot/loot-config';
+import { NpcSystem } from './npcs/npc-system';
+import { ArmoryOffer, armoryConfig } from './progression/armory-offer';
 import { createPlayerProfile } from './progression/player-profile';
 import type { PlayerProfile } from './progression/player-profile.interface';
+import { getUpgradeModifiers, getUpgradeState, isUpgradeId, purchaseUpgrade, setUpgradeLevel, upgradeIds } from './progression/upgrade-definitions';
 import type { DebugPlaceTarget, GameCommand } from './ui/ui-command.interface';
 import type { StatModifier } from './player/player-stats.interface';
 import type { DebugSnapshot, GameEvent, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
@@ -27,7 +30,9 @@ import type { GameView } from './game-view.interface';
 export { createPlayerProfile };
 export type { PlayerProfile };
 export type { UiCommand } from './ui/ui-command.interface';
-export type { DebugSnapshot, GameEvent, HudItem, HudSnapshot, OfferedItem, RunState, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
+export type {
+    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, RunState, UiInteraction, UiSnapshot, UpgradeShopInteraction,
+} from './ui/ui-snapshot.interface';
 
 /** The roll gauge is published in steps rather than on every frame. */
 const rollChargeSteps = 20;
@@ -42,6 +47,8 @@ export class Game {
     private readonly encounters;
     private readonly world;
     private readonly loot;
+    private readonly npcs;
+    private readonly armory = new ArmoryOffer();
     private readonly inventory = new Inventory(() => this.applyModifiers());
     private readonly offers = new ItemOffers();
     private readonly debugRandom = Random.createSource('debug-items');
@@ -69,6 +76,19 @@ export class Game {
         this.enemies.onEnemyDeath(death => this.loot.onEnemyDeath(death));
         this.world = new World(layout, view, this.enemies, this.encounters, this.loot);
         this.world.update(this.player.position, 0);
+        this.npcs = new NpcSystem(view, {
+            getProfile: () => this.profile,
+            hasArmoryOffer: () => !this.armory.hasPurchased,
+            onIntroSeen: () => this.profile = { ...this.profile, hasSeenIntro: true },
+        });
+        this.applyModifiers();
+        // The run starts with every heart, including those of the upgrades.
+        this.player.heal(this.player.maxHealth);
+    }
+
+    /** To call once the world is on screen. */
+    onLoaded() {
+        this.npcs.scheduleIntro();
     }
 
     update(commands: PlayerCommands, deltaTime: number) {
@@ -77,7 +97,10 @@ export class Game {
         this.projectiles.update(this.player, this.enemies, deltaTime);
         this.enemies.updateEnemies(deltaTime);
         this.world.update(this.player.position, deltaTime);
-        this.loot.update(commands.interactPressed, deltaTime);
+        const { x, z } = this.player.position;
+        const canOpenChest = !this.npcs.canTalk && !this.npcs.conversation;
+        this.npcs.update(this.player.isDead ? null : { x, y: z }, commands.interactPressed, deltaTime);
+        this.loot.update(commands.interactPressed && canOpenChest, deltaTime);
         this.offers.update(deltaTime);
         if (this.player.isDead) {
             this.offers.clear();
@@ -89,6 +112,19 @@ export class Game {
         switch (command.type) {
             case 'takeItem':
                 this.giveItem(this.offers.take(command.index));
+                break;
+            case 'continueInteraction':
+                this.npcs.continue();
+                break;
+            case 'endInteraction':
+                this.npcs.end();
+                break;
+            case 'purchaseUpgrade':
+                // Browser scripts can send anything.
+                this.setUpgrades(isUpgradeId(command.id) ? purchaseUpgrade(this.profile, command.id) : null);
+                break;
+            case 'purchaseArmoryItem':
+                this.purchaseArmoryItem(command.index);
                 break;
             case 'debugSetInvincible':
                 this.player.isInvincible = command.isInvincible;
@@ -154,8 +190,23 @@ export class Game {
             case 'debugOpenChest':
                 this.loot.openClosestChest();
                 break;
+            case 'debugTeleportToNpc': {
+                const spot = this.npcs.getSpotInFrontOf(command.npc);
+                if (spot) {
+                    this.player.teleport(spot.x, spot.y);
+                }
+                break;
+            }
+            case 'debugResetIntro':
+                this.profile = { ...this.profile, hasSeenIntro: false };
+                break;
+            case 'debugSetUpgradeLevel':
+                if (isUpgradeId(command.upgrade) && Number.isSafeInteger(command.level)) {
+                    this.setUpgrades(setUpgradeLevel(this.profile, command.upgrade, command.level));
+                }
+                break;
             case 'debugClearSave':
-                this.profile = createPlayerProfile();
+                this.setUpgrades(createPlayerProfile());
                 break;
         }
     }
@@ -179,19 +230,72 @@ export class Game {
         }
     }
 
+    /** Replaces the profile and applies its upgrades at once. Null changes nothing. */
+    private setUpgrades(profile: PlayerProfile | null) {
+        if (!profile) {
+            return;
+        }
+        const { maxHealth } = this.player;
+        this.profile = profile;
+        this.applyModifiers();
+        // A new half heart comes full.
+        this.player.heal(this.player.maxHealth - maxHealth);
+    }
+
+    private purchaseArmoryItem(index: number) {
+        const item = this.armory.purchase(index, this.profile.crystals, id => this.inventory.canAdd(id));
+        if (item) {
+            this.profile = { ...this.profile, crystals: this.profile.crystals - armoryConfig.price };
+            this.giveItem(item);
+            this.npcs.onArmorySold();
+        }
+    }
+
     private applyModifiers() {
-        this.player.setStatModifiers([...this.inventory.modifiers, ...this.debugModifiers]);
+        this.player.setStatModifiers([...getUpgradeModifiers(this.profile), ...this.inventory.modifiers, ...this.debugModifiers]);
     }
 
     private getInteraction(): UiInteraction | null {
         const items = this.player.isDead ? null : this.offers.current;
-        return items && {
+        if (!items) {
+            return this.getConversation();
+        }
+        return {
             kind: 'item',
             items: items.map(id => {
                 const { rarity, maxCount } = itemDefinitions[id];
                 return { id, rarity, count: this.inventory.getCount(id), maxCount };
             }),
         };
+    }
+
+    private getConversation(): UiInteraction | null {
+        const { conversation } = this.npcs;
+        if (!conversation) {
+            return null;
+        }
+        const { npc, dialogue, followUp, service, isServiceOpen } = conversation;
+        if (!isServiceOpen || !service) {
+            return { kind: 'dialogue', npc, dialogue, followUp, params: { day: this.profile.day }, service };
+        }
+        if (service === 'upgrades') {
+            return { kind: 'shop', npc, service, upgrades: this.getUpgradeStates() };
+        }
+        return {
+            kind: 'shop',
+            npc,
+            service,
+            price: armoryConfig.price,
+            items: this.armory.items.map(id => ({
+                id,
+                rarity: itemDefinitions[id].rarity,
+                canPurchase: this.armory.canPurchase(id, this.profile.crystals, item => this.inventory.canAdd(item)),
+            })),
+        };
+    }
+
+    private getUpgradeStates() {
+        return upgradeIds.map(id => getUpgradeState(this.profile, id));
     }
 
     /** To the edge of the closest place of a kind; places already cleared come last. */
@@ -226,12 +330,19 @@ export class Game {
                 crystals: this.profile.crystals,
                 items: this.inventory.items,
                 boss: null,
-                prompt: this.loot.canOpenChest ? 'open' : null,
+                prompt: this.getPrompt(),
             },
             runState: { status: this.player.isDead ? 'dead' : 'playing' },
             interaction: this.getInteraction(),
             profile: this.profile,
         };
+    }
+
+    private getPrompt() {
+        if (this.npcs.canTalk) {
+            return 'talk';
+        }
+        return this.loot.canOpenChest && !this.npcs.conversation ? 'open' : null;
     }
 
     /** Returns the events since the last call; each one is delivered once. */
@@ -240,6 +351,7 @@ export class Game {
     }
 
     getDebugSnapshot(): DebugSnapshot {
+        const { x, z } = this.player.position;
         return {
             player: {
                 ...this.player.getDebugState(),
@@ -253,6 +365,11 @@ export class Game {
             chests: this.loot.getDebugChests(),
             enemies: this.enemies.getDebugEnemies(),
             places: this.encounters.getPlaces().map(({ kind, x, y, region, status, remainingEnemies }) => ({ kind, x, y, region, status, remainingEnemies })),
+            npcs: this.npcs.getDebugNpcs({ x, y: z }),
+            interaction: this.getInteraction(),
+            upgrades: this.getUpgradeStates(),
+            armory: { items: this.armory.items, price: armoryConfig.price, hasPurchased: this.armory.hasPurchased },
+            hasSeenIntro: this.profile.hasSeenIntro,
         };
     }
 
@@ -270,6 +387,7 @@ export class Game {
 
     dispose() {
         this.world.dispose();
+        this.npcs.dispose();
         this.loot.dispose();
         this.encounters.dispose();
         this.projectiles.dispose();

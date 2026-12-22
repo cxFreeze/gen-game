@@ -76,7 +76,7 @@ function createRuntime(loadAssets) {
     const playerViews = [];
     const worldViews = [];
     const cleanups = new Map();
-    const counts = { players: 0, inputs: 0, renders: 0, updates: [], inputChecks: 0, pauseChanges: [], suspensions: [], commands: [], animationResets: 0 };
+    const counts = { players: 0, inputs: 0, renders: 0, updates: [], inputChecks: 0, pauseChanges: [], suspensions: [], commands: [], animationResets: 0, loadings: 0 };
     const players = [];
     let elapsedTime = 0;
     const manager = name => ({
@@ -160,6 +160,9 @@ function createRuntime(loadAssets) {
                     interaction: this.player.interaction ?? null,
                     profile: this.profile,
                 };
+            }
+            onLoaded() {
+                counts.loadings++;
             }
             takeEvents() {
                 return [];
@@ -358,6 +361,28 @@ test('an item panel pauses the session until the item is taken, whatever the pau
     engine.render();
     assert.equal(runtime.counts.renders, renders + 1);
     assert.deepEqual(runtime.counts.pauseChanges, [true, false]);
+});
+
+test('a conversation takes the keys while the world keeps running, and the game learns when it is on screen', async t => {
+    const runtime = createRuntime(() => Promise.resolve());
+    t.after(() => runtime.GameRuntime.dispose());
+    await runtime.GameRuntime.start({}, startOptions);
+    const [engine] = runtime.engines;
+    engine.render();
+    assert.equal(runtime.counts.loadings, 0);
+    runtime.GameRuntime.finishLoading();
+    await wait(600);
+    assert.equal(runtime.counts.loadings, 1);
+    runtime.players[0].interaction = { kind: 'dialogue' };
+    engine.render();
+    engine.render();
+    assert.deepEqual(runtime.counts.suspensions, [true]);
+    runtime.players[0].interaction = { kind: 'shop' };
+    engine.render();
+    assert.equal(runtime.counts.updates.length, 4);
+    runtime.players[0].interaction = null;
+    engine.render();
+    assert.deepEqual(runtime.counts.suspensions, [true, false]);
 });
 
 test('pause freezes rendering, inputs, and gameplay, then resumes without restarting the session', async t => {

@@ -75,6 +75,12 @@ button.gg-button {
         transform: translate3d(0, calc(0.4 * var(--size-100)), calc(-1 * var(--size-100)));
     }
 
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        transform: none;
+    }
+
     &:focus-visible {
         outline: var(--size-025) solid var(--focus-color);
         outline-offset: var(--size-050);

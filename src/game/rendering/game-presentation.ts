@@ -1,23 +1,29 @@
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { GameView } from '../gameplay/game-view.interface';
 import type { EnemyAppearance } from '../gameplay/enemies/enemy-presentation.interface';
 import type { WorldItemPlacement } from '../gameplay/world/world-items.interface';
 import type { WorldLayout } from '../gameplay/world/world-layout';
 import type { ChestKind, PickupKind } from '../gameplay/loot/loot.interface';
+import type { NpcId } from '../gameplay/npcs/npc.interface';
 import type { ProjectileInfos } from '../gameplay/projectiles/projectile-trajectory';
 import type { Position } from '../math/position';
 import type { CharacterView } from './characters/character-view';
 import { EnemyView } from './characters/enemy-view';
+import { NpcView } from './characters/npc-view';
 import { PlayerView } from './characters/player-view';
 import { ImpactEffects } from './effects/impact-effects';
 import { ChestView } from './loot/chest-view';
 import { PickupView } from './loot/pickup-view';
 import { ProjectileView } from './projectiles/projectile-view';
+import type { WorldAnchor } from './ui/world-anchor.interface';
+import { getWorldAnchors } from './ui/world-anchors';
 import { AssetShapes } from './world/asset-shapes';
 import { WorldRenderer } from './world/world-renderer';
 
 /** Creates physical bodies and presents the world; entity lifecycles belong to gameplay. */
 export class GamePresentation implements GameView {
     private readonly characters = new Map<string, CharacterView>();
+    private readonly npcs = new Map<NpcId, NpcView>();
     private readonly projectiles = new Map<string, ProjectileView>();
     readonly impacts = new ImpactEffects();
     readonly worldAssetShapes = new AssetShapes();
@@ -42,6 +48,12 @@ export class GamePresentation implements GameView {
         return view;
     }
 
+    createNpc(id: NpcId, position: Position): NpcView {
+        const view = new NpcView(id, position);
+        this.npcs.set(id, view);
+        return view;
+    }
+
     createProjectile(id: string, infos: ProjectileInfos, owner: string): ProjectileView {
         const character = this.characters.get(owner);
         if (!character) {
@@ -58,6 +70,11 @@ export class GamePresentation implements GameView {
 
     createChest(id: string, kind: ChestKind, position: Position): ChestView {
         return new ChestView(id, kind, position, this.impacts);
+    }
+
+    /** The labels to show over the image drawn by this camera. */
+    getWorldAnchors(camera: Camera): WorldAnchor[] {
+        return getWorldAnchors(this.npcs.values(), camera);
     }
 
     removeCharacter(name: string) {

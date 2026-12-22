@@ -15,6 +15,11 @@ export interface DebugBridgeSnapshot {
     readonly enemyCount: number;
     readonly enemies: DebugSnapshot['enemies'];
     readonly places: DebugSnapshot['places'];
+    readonly npcs: DebugSnapshot['npcs'];
+    readonly interaction: DebugSnapshot['interaction'];
+    readonly upgrades: DebugSnapshot['upgrades'];
+    readonly armory: DebugSnapshot['armory'] | null;
+    readonly hasSeenIntro: boolean;
 }
 
 export interface DebugBridge {
@@ -58,6 +63,11 @@ export class DebugBridgeService {
             enemyCount: game?.enemies.length ?? 0,
             enemies: game?.enemies ?? [],
             places: game?.places ?? [],
+            npcs: game?.npcs ?? [],
+            interaction: game?.interaction ?? null,
+            upgrades: game?.upgrades ?? [],
+            armory: game?.armory ?? null,
+            hasSeenIntro: game?.hasSeenIntro ?? false,
         };
     }
 }

@@ -1,0 +1,72 @@
+:host {
+    display: grid;
+    justify-items: center;
+    gap: var(--size-250);
+    padding: var(--size-250);
+    font-family: stayPixel;
+    /* The capitals of the page are for the other font. */
+    text-transform: none;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    justify-self: stretch;
+    gap: var(--size-300);
+}
+
+h1,
+h2 {
+    margin: 0;
+    line-height: 1.1;
+}
+
+h1 {
+    font-size: var(--size-500);
+    outline: none;
+}
+
+h2 {
+    font-size: var(--size-300);
+}
+
+.rule {
+    color: var(--neutral-light);
+}
+
+.items {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--size-300);
+}
+
+article {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    justify-items: center;
+    gap: var(--size-150);
+    width: 15rem;
+    padding: var(--size-250);
+    border: var(--size-025) solid;
+    border-radius: var(--size-100);
+}
+
+article > gg-icon {
+    --icon-size: var(--size-1000);
+}
+
+p {
+    margin: 0;
+}
+
+.price {
+    display: flex;
+    align-items: center;
+    gap: var(--size-075);
+
+    gg-icon {
+        --icon-size: var(--size-200);
+    }
+}

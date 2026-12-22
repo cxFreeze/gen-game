@@ -1,3 +1,4 @@
+import type { NpcId } from '../../gameplay/npcs/npc.interface';
 import type { Biome3DAssetType, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
 import type { Asset3DSettings } from './gg-asset';
@@ -7,10 +8,14 @@ export const texturesPath = './textures';
 export const playerModelPath = `${modelsPath}/player.glb`;
 export const rifleModelPath = `${modelsPath}/weapons/rifle.glb`;
 
+const playerScale = 13;
+
 /** Where a loaded model is registered; models sharing a slot are variants picked at random when the world is filled. */
 export type ModelSlot =
     | { kind: 'world'; asset: WorldAsset }
     | { kind: 'enemy'; asset: EnemyAsset }
+    /** A villager, one model each. */
+    | { kind: 'npc'; asset: NpcId }
     /** Held by a character: modeled in the units of the model that holds it. */
     | { kind: 'weapon'; asset: WeaponAsset }
     /** On the ground, for the player to take or open. */
@@ -32,11 +37,15 @@ const town = (asset: ZoneAssetType): ModelSlot => ({ kind: 'zone', zone: ZoneTyp
 
 const pickup = (asset: PickupAsset): ModelSlot => ({ kind: 'pickup', asset });
 
+const npc = (asset: NpcId): ModelSlot => ({ kind: 'npc', asset });
+
 const tree: Asset3DSettings = { isStatic: true, scale: 75 };
 /** Flower models are 1 unit tall. */
 const flower: Asset3DSettings = { isStatic: true, scale: 12, ignoreCollisions: true, isPickable: false, castsShadow: false };
 /** Neither characters nor projectiles notice them. */
 const loot: Asset3DSettings = { scale: 10, ignoreCollisions: true, isPickable: false };
+/** The skeleton and the scale of the player. They get a collider of a fixed size in `NpcView`. */
+const villager: Asset3DSettings = { scale: playerScale, ignoreCollisions: true, isPickable: false };
 const townCenter: Asset3DSettings = { isStatic: true, colliderSize: 0.9 };
 
 /**
@@ -44,7 +53,7 @@ const townCenter: Asset3DSettings = { isStatic: true, colliderSize: 0.9 };
  * Register new models here; the order of variants in a slot is part of world generation.
  */
 export const modelDefinitions: readonly ModelDefinition[] = [
-    { name: 'player', file: 'player.glb', slot: { kind: 'world', asset: 'player' }, settings: { type: 'player', scale: 13 } },
+    { name: 'player', file: 'player.glb', slot: { kind: 'world', asset: 'player' }, settings: { type: 'player', scale: playerScale } },
     { name: 'fence', file: 'fence.glb', slot: { kind: 'world', asset: 'fence' }, settings: { isStatic: true, scale: 22, ignoreCollisions: true, isPickable: false, castsShadow: false } },
     { name: 'rifle', file: 'weapons/rifle.glb', slot: { kind: 'weapon', asset: 'rifle' }, settings: { ignoreCollisions: true, isPickable: false } },
     { name: 'blob', file: 'enemies/blob.glb', slot: { kind: 'enemy', asset: 'blob' }, settings: { scale: 10 } },
@@ -55,6 +64,13 @@ export const modelDefinitions: readonly ModelDefinition[] = [
     { name: 'brute', file: 'enemies/brute.glb', slot: { kind: 'enemy', asset: 'brute' }, settings: { scale: 10 } },
     // In the units of the enemy models: it takes the scale of the elite that wears it.
     { name: 'elite-crown', file: 'enemies/elite-crown.glb', slot: { kind: 'world', asset: 'eliteCrown' }, settings: { ignoreCollisions: true, isPickable: false } },
+
+    { name: 'barnaby', file: 'npcs/mayor.glb', slot: npc('barnaby'), settings: villager },
+    { name: 'ozric', file: 'npcs/wizard.glb', slot: npc('ozric'), settings: villager },
+    { name: 'berta', file: 'npcs/armorer.glb', slot: npc('berta'), settings: villager },
+    { name: 'fred', file: 'npcs/astrologer.glb', slot: npc('fred'), settings: villager },
+    { name: 'pip', file: 'npcs/villager-rabbit.glb', slot: npc('pip'), settings: { ...villager, scale: 0.9 * playerScale } },
+    { name: 'rusty', file: 'npcs/villager-fox.glb', slot: npc('rusty'), settings: villager },
 
     { name: 'tree1', file: 'forest/tree1.glb', slot: forest('tree'), settings: tree },
     { name: 'tree2', file: 'forest/tree2.glb', slot: forest('tree'), settings: tree },

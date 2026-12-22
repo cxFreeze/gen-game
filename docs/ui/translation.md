@@ -21,11 +21,12 @@ protected readonly i18n = inject(TranslationService);
 
 `translations/en.ts` defines the keys. `translations/fr.ts` has the type `Translations`, derived from `en`: a missing or unknown key is a compile error. A test also checks that both languages use the same parameters.
 
-To add a text, add its key to both files. Keys are flat, prefixed by area (`menu.`, `hud.`, `run.`, `debug.`), and sorted.
+To add a text, add its key to both files. Keys are flat, prefixed by area (`menu.`, `hud.`, `run.`, `shop.`, `upgrade.`, `npc.`, `dialogue.`, `debug.`), and sorted.
 
 ## Writing rules
 
 - Never speak directly to the player: labels (`Roll — Space`), not sentences (`Press Space to roll`).
+- NPCs are the exception: they speak to the duck, inside the fiction. Their texts (`dialogue.`) come from annex A of `docs/roadmap/v1-playable-plan.md`.
 - `src/game/` contains no displayed text. It publishes identifiers, and Angular chooses the text.
 - The technical detail of a loading failure (an error message from the browser or an asset) is the one text shown untranslated, under a translated sentence.
 
@@ -38,4 +39,4 @@ To add a text, add its key to both files. Keys are flat, prefixed by area (`menu
 
 ## Fonts
 
-`StayPixel` (titles) has the French accented letters. `VTCGoblinHand` (everything else) has none of them: the browser draws those letters with the fallback sans-serif font.
+`StayPixel` (titles, dialogue box, NPC labels and shops) has the French accented letters. Its digits come from the other font, through a second `@font-face` rule in `style.scss`. `VTCGoblinHand` (everything else) has none of them: the browser draws those letters with the fallback sans-serif font.

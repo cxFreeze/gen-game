@@ -20,7 +20,7 @@ A projectile shows an impact when it hits a character or an obstacle. At the end
 
 `computePlayerStats(base, modifiers)` applies the fixed bonuses, then the multipliers, then the limits (health ≤ 100, fire rate ≤ 10 per second, arc ≤ 180° on each side, roll cooldown ≥ 0.4 s, 4 projectiles per shot, critical chance ≤ 100%).
 
-A `StatModifier` is one effect on one statistic: `{ stat: 'damage', multiply: 1.2 }` or `{ stat: 'health', add: 10 }`. The items produce a list (see [loot-and-items.md](loot-and-items.md)), later followed by that of the upgrades, and `Player.setStatModifiers(all)` replaces the previous ones.
+A `StatModifier` is one effect on one statistic: `{ stat: 'damage', multiply: 1.2 }` or `{ stat: 'health', add: 10 }`. The upgrades (see [progression.md](progression.md)) and the items (see [loot-and-items.md](loot-and-items.md)) each produce a list, and `Player.setStatModifiers(all)` replaces the previous ones.
 
 `Character` reads its statistics through an accessor, so a change applies at once. A higher maximum health does not heal.
 

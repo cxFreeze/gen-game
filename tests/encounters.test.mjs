@@ -47,6 +47,7 @@ function createSession(seed) {
         },
         createProjectile: () => ({ position: { x: 0, y: 0, z: 0 }, obstacleDistance: 0, setPosition() {}, showImpact() {}, dispose() {} }),
         createPickup: () => ({ present() {}, dispose() {} }),
+        createNpc: () => ({ rotation: 0, dispose() {} }),
         createChest: () => ({ open() {}, dispose() {} }),
         isEnemySpaceAvailable: name => !view.refusedTypes.some(type => name.startsWith(`char-${type}`)),
         initializeWorld() {},

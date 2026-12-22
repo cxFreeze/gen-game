@@ -1,5 +1,7 @@
 import type { ItemId } from '../items/item-definitions';
 import type { ChestKind, PickupKind } from '../loot/loot.interface';
+import type { NpcId } from '../npcs/npc.interface';
+import type { UpgradeId } from '../progression/player-profile.interface';
 import type { EnemyAsset } from '../world/asset-types.interface';
 
 /** A kind of place to teleport to. */
@@ -36,6 +38,12 @@ export type DebugCommand =
     | { readonly type: 'debugSpawnChest', readonly chest: ChestKind, readonly distance?: number, readonly direction?: number }
     /** The closest closed chest of the loaded chunks, whatever its distance. */
     | { readonly type: 'debugOpenChest' }
+    /** In front of an NPC, close enough to talk. */
+    | { readonly type: 'debugTeleportToNpc', readonly npc: NpcId }
+    /** The introduction will play again at the next start, or when talking to the mayor. */
+    | { readonly type: 'debugResetIntro' }
+    /** For free, within the limits of the upgrade. */
+    | { readonly type: 'debugSetUpgradeLevel', readonly upgrade: UpgradeId, readonly level: number }
     | { readonly type: 'debugClearSave' };
 
 /** Takes one of the items offered by the current interaction. */
@@ -44,8 +52,20 @@ export interface TakeItemCommand {
     readonly index: number;
 }
 
+/** The game checks the crystals and the limits: a refused purchase changes nothing. */
+export type PurchaseCommand =
+    | { readonly type: 'purchaseUpgrade', readonly id: UpgradeId }
+    /** One of the items of the armorer, by its position in the offer. */
+    | { readonly type: 'purchaseArmoryItem', readonly index: number };
+
+export type ConversationCommand =
+    /** The last page has been read: opens the service of the NPC, if any, otherwise ends the conversation. */
+    | { readonly type: 'continueInteraction' }
+    /** Leaves the conversation or the shop at once. */
+    | { readonly type: 'endInteraction' };
+
 /** Commands carried out by the gameplay session. */
-export type GameCommand = DebugCommand | TakeItemCommand;
+export type GameCommand = DebugCommand | TakeItemCommand | PurchaseCommand | ConversationCommand;
 
 /** Carried out by the runtime, which owns the player inputs. The world keeps running. */
 export interface InputSuspensionCommand {

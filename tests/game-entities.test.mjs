@@ -112,6 +112,10 @@ class TestGameView {
         return this.playerBody;
     }
 
+    createNpc(id, position) {
+        return { rotation: 0, position, dispose() {} };
+    }
+
     createEnemy(name, appearance, position) {
         const body = createBody(name);
         body.setPosition(position);

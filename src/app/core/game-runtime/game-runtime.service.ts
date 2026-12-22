@@ -1,12 +1,14 @@
 import { computed, Service, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { debugStats$, gameEvent$, hud$, interaction$, profile$, runState$ } from '../../../game/runtime/game-observables';
+import { debugStats$, gameEvent$, hud$, interaction$, profile$, runState$, worldAnchors$ } from '../../../game/runtime/game-observables';
 import { GameRuntime, type DebugSnapshot, type PlayerProfile, type UiCommand, type UiInteraction } from '../../../game/runtime/game-runtime';
 import { GameSeed } from '../../../game/runtime/game-seed';
 import { MenuRuntime } from '../../../game/runtime/menu-runtime';
 
 export type { GameStats } from '../../../game/runtime/game-stats.interface';
-export type { DebugSnapshot, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunState, UiCommand, UiInteraction } from '../../../game/runtime/game-runtime';
+export type {
+    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunState, UiCommand, UiInteraction, UpgradeShopInteraction, WorldAnchor,
+} from '../../../game/runtime/game-runtime';
 export { createPlayerProfile } from '../../../game/runtime/game-runtime';
 
 /** What the screen shows. An interaction opened by the game uses the mode of its kind. */
@@ -38,6 +40,8 @@ export class GameRuntimeService {
     readonly gameEvent$ = gameEvent$;
     /** Emits every profile to save, without waiting for change detection. */
     readonly profile$ = profile$;
+    /** Labels on screen, up to once per frame: write them to the page directly, without a signal. */
+    readonly worldAnchors$ = worldAnchors$;
     readonly mode = computed<UiMode>(() => {
         if (this.runState().status !== 'playing') {
             return 'run-over';
