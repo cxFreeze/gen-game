@@ -41,6 +41,13 @@ dd {
     text-align: right;
 }
 
+/* StayPixel has the accented letters. */
+.record {
+    margin-right: var(--size-100);
+    font-family: stayPixel;
+    color: var(--rarity-epic);
+}
+
 section {
     display: grid;
     justify-items: center;

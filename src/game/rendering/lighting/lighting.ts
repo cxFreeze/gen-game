@@ -76,11 +76,6 @@ export class LightingManager {
         );
     }
 
-    public toggleShadows() {
-        const sun = this.getSun();
-        sun.shadowEnabled = !sun.shadowEnabled;
-    }
-
     private getVisibleShadowCasters(renderList: readonly AbstractMesh[] | null, renderListLength: number): AbstractMesh[] | null {
         if (!renderList) {
             return null;

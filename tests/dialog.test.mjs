@@ -95,8 +95,14 @@ function createService(t, { hasCreationError = false } = {}) {
                     open: false,
                     closeCount: 0,
                     removeCount: 0,
-                    close() { this.open = false; this.closeCount++; },
-                    remove() { this.isConnected = false; this.removeCount++; },
+                    close() {
+                        this.open = false;
+                        this.closeCount++;
+                    },
+                    remove() {
+                        this.isConnected = false;
+                        this.removeCount++;
+                    },
                 };
                 elements.push(element);
                 return element;
@@ -121,7 +127,9 @@ function createService(t, { hasCreationError = false } = {}) {
                     inputs: {},
                     destroyCount: 0,
                     changeDetectorRef: { detectChanges() {} },
-                    setInput(name, value) { this.inputs[name] = value; },
+                    setInput(name, value) {
+                        this.inputs[name] = value;
+                    },
                     destroy() {
                         this.destroyCount++;
                         contentInstances.forEach(child => child.ngOnDestroy?.());
@@ -167,8 +175,12 @@ test('dialogs provide isolated contexts and release their views, children and DO
     const { service, containers, children, elements, attachedViews } = createService(t);
     class Content {
         destroyCount = 0;
-        constructor(context) { this.context = context; }
-        ngOnDestroy() { this.destroyCount++; }
+        constructor(context) {
+            this.context = context;
+        }
+        ngOnDestroy() {
+            this.destroyCount++;
+        }
     }
     const first = service.open(Content, 'top-right');
     const second = service.open(Content, 'bottom-left');
@@ -226,8 +238,12 @@ test('open applies aliased inputs and exposes only declared outputs with working
                 listeners.add(listener);
                 return { unsubscribe: () => listeners.delete(listener) };
             },
-            emit(value) { listeners.forEach(listener => listener(value)); },
-            clear() { listeners.clear(); },
+            emit(value) {
+                listeners.forEach(listener => listener(value));
+            },
+            clear() {
+                listeners.clear();
+            },
         };
     };
     class Content {
@@ -238,7 +254,9 @@ test('open applies aliased inputs and exposes only declared outputs with working
         static outputs = [{ propName: 'selected', templateName: 'selection' }];
         selected = createOutput();
         internalEvents = createOutput();
-        ngOnDestroy() { this.selected.clear(); }
+        ngOnDestroy() {
+            this.selected.clear();
+        }
     }
     const dialog = service.open(Content, 'middle', { inputs: { mode: 'pause', count: '3' } });
     const content = children[0].instance;

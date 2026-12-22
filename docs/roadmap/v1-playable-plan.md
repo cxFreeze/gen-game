@@ -3,7 +3,7 @@
 Document de référence pour transformer le prototype en une v1 jouable. Il décrit le design, l'architecture, les modèles 3D, l'ordre d'implémentation et les critères de fin. Toutes les valeurs chiffrées sont des valeurs de départ : elles vivent dans des fichiers de configuration et seront ajustées après les premiers essais.
 
 - **Rédigé le** : 2026-12-22, à partir du commit `6443ca2`.
-- **Statut** : décisions et hypothèses de la section 2 validées le 2026-12-22 ; rien n'est encore implémenté.
+- **Statut** : décisions et hypothèses de la section 2 validées le 2026-12-22 ; les lots 0 à 8 sont implémentés (branche `feat/v1-playable`, 2026-12-23). Les écarts entre ce plan et le code sont décrits dans la documentation de chaque domaine, sous `docs/`.
 - **Langue** : le plan est en français ; les identifiants, les noms de fichiers et la documentation technique de `docs/` restent en anglais, comme le reste du dépôt.
 
 ## Sommaire

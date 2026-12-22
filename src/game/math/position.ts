@@ -4,7 +4,7 @@ export interface Position {
     readonly z: number;
 }
 
-export function distanceSquared(a: Position, b: Position): number {
+function distanceSquared(a: Position, b: Position): number {
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
 }
 

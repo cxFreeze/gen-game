@@ -326,15 +326,15 @@ function trackedEnemy(isFighting = false) {
         position: { x: 0, y: 0, z: 0 },
         hitRadius: 9,
         update() {
- this.updates++; 
-},
+            this.updates++;
+        },
         checkDamageCollisions: () => false,
         die() {
- this.isDead = true; 
-},
+            this.isDead = true;
+        },
         dispose() {
- this.disposals++; 
-},
+            this.disposals++;
+        },
     };
 }
 
@@ -450,13 +450,27 @@ test('game creates and disposes enemies as its world loads and unloads chunks', 
         } },
         './world/world-layout': { WorldLayout: class {
             places = [];
-            getChunk(x) { return `${x}/0`; }
-            getChunksToLoad(chunk) { return [chunk]; }
-            isInWorldBounds() { return true; }
-            getZoneForChunk() { return null; }
-            getItemsForChunk() { return []; }
-            getSpawnNumber() { return 1; }
-            getRandomPositionInChunk(x) { return { x: x + 230, y: 230 }; }
+            getChunk(x) {
+                return `${x}/0`;
+            }
+            getChunksToLoad(chunk) {
+                return [chunk];
+            }
+            isInWorldBounds() {
+                return true;
+            }
+            getZoneForChunk() {
+                return null;
+            }
+            getItemsForChunk() {
+                return [];
+            }
+            getSpawnNumber() {
+                return 1;
+            }
+            getRandomPositionInChunk(x) {
+                return { x: x + 230, y: 230 };
+            }
         } },
     });
     const playerBody = createBody();

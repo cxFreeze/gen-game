@@ -1,9 +1,10 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { GameRuntimeService } from '../../core/game-runtime/game-runtime.service';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SaveService } from '../../core/save/save.service';
 import { ButtonDirective } from '../../shared/button/button.directive';
 import { ConfirmationComponent } from '../../shared/confirmation/confirmation.component';
+import { formatDuration } from '../../shared/format-duration';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { LanguageSelectorComponent } from '../../shared/language-selector/language-selector.component';
 import { DialogService } from '../../shared/services/dialog.service';
@@ -43,6 +44,9 @@ import { DialogService } from '../../shared/services/dialog.service';
                             @if (save.profile().victories > 0) {
                                 <div>{{ i18n.t('menu.bossDefeated', { count: save.profile().victories }) }}</div>
                             }
+                            @if (bestTime(); as time) {
+                                <div>{{ i18n.t('menu.bestTime', { time }) }}</div>
+                            }
                         </div>
                     }
                     <button gg-button type="button" size="xl" (click)="play.emit()">{{ i18n.t('menu.play') }}</button>
@@ -63,7 +67,11 @@ export class MainMenuComponent {
     private readonly runtime = inject(GameRuntimeService);
     private canvas: HTMLCanvasElement | undefined;
     protected readonly isLoading = signal(true);
-    protected readonly hasPreviewError = signal(false);
+    /** Null without a victory. */
+    protected readonly bestTime = computed(() => {
+        const { bestVictoryTimeMs } = this.save.profile();
+        return bestVictoryTimeMs === null ? null : formatDuration(bestVictoryTimeMs);
+    });
     readonly mode = input<'menu' | 'loading'>('menu');
     /** Technical detail of a failed loading, possibly empty; null when nothing failed. */
     readonly error = input<string | null>(null);
@@ -101,9 +109,7 @@ export class MainMenuComponent {
             await this.runtime.startMenuPreview(this.canvas, this.mode() === 'loading' ? 'Running' : 'Idle');
         }
         catch {
-            if (!this.destroyRef.destroyed) {
-                this.hasPreviewError.set(true);
-            }
+            // The menu works without its preview.
         }
         finally {
             if (!this.destroyRef.destroyed) {

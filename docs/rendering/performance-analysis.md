@@ -1,6 +1,6 @@
 # Rendering performance analysis
 
-Snapshot analysis (Babylon.js 9.28) of why the scene draws more than the camera sees, ordered by expected gain.
+Snapshot analysis (Babylon.js 9.28) of why the scene draws more than the camera sees, ordered by expected gain. The findings marked **Fixed** are done; the others still hold.
 
 ## Context
 
@@ -40,19 +40,19 @@ Every enemy in the 9 chunks is therefore drawn.
 
 **Fixed:** `GameRuntime` resets `alwaysSelectAsActiveMesh = false` on every mesh through `scene.onNewMeshAddedObservable`. `isPickable = false` is kept because line-of-sight and projectile picking rely on it.
 
-### 4. Heavy and multi-material models
+### 4. Multi-material models
 
 Each material is one draw call per pass (main and shadow), per visible model type.
 
 | Model | Materials | Triangles |
 |---|---|---|
-| forest/flower1 | 4 (13 primitives) | 5980 |
-| forest/flower2 | 3 (12 primitives) | 2174 |
-| town/house1 | 5 | 3971 |
-| town/statue1 | 5 | 1577 |
+| forest/flower1 | 3 | 898 |
+| forest/flower2 | 3 | 858 |
+| town/house1 | 5 | 3773 |
+| town/statue1 | 3 (4 primitives) | 786 |
 | forest/tree1 | 1 | 216 |
 
-A flower costs as much as 25 trees. Reduce the flowers to a few hundred triangles, and merge each model's materials into one flat-colour palette material.
+The flowers have been remade: they had up to 5980 triangles. A flower still costs as much as four trees. What is left to do: merge each model's materials into one flat-colour palette material.
 
 ### 5. Grass sprites are never culled
 
@@ -85,5 +85,5 @@ The panel shows `scene.meshes.length`, which counts loaded meshes, not drawn one
 
 ## Minor
 
-- Unloading a chunk calls `removeMesh` and `dispose`, each doing an `indexOf` over all scene meshes and all shadow casters: O(n²) hitches on chunk change.
-- `CharacterView.hasLineOfSight` runs a `pickWithRay` over all meshes for each enemy in range, with `name.includes` in the predicate.
+- Unloading a chunk calls `dispose` for each item, which does an `indexOf` over all scene meshes and all shadow casters: O(n²) hitches on chunk change.
+- `CharacterView.hasLineOfSight` runs a `pickWithRay` over all meshes for each enemy in range, every 150 ms at most (`enemyConfig.sightInterval`).

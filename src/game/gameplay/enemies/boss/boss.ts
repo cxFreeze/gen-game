@@ -25,6 +25,8 @@ export interface BossListener {
     clearProjectiles(): void;
     canSummon(): boolean;
     summon(): void;
+    /** The boss has just hit the ground at the end of a jump. */
+    onLanded(): void;
 }
 
 interface Jump {
@@ -62,6 +64,8 @@ export class Boss extends Character {
     private nextAction = 0;
     private lastAttack: BossAttackKind | null = null;
     private forcedAttack: BossAttackKind | null = null;
+    /** The attack in progress was asked for by `forceNextAttack`. */
+    private isAttackForced = false;
     private jump: Jump | null = null;
     private drops: Drop[] = [];
     private volleyCount = 0;
@@ -194,6 +198,10 @@ export class Boss extends Character {
         this.currentPhase = phase;
         this.motion = 'changing';
         this.motionTime = bossConfig.phaseChangeDuration;
+        if (this.isAttackForced && this.pattern) {
+            // Cut short, it has not really been seen: it comes back after the change, unless another one is waiting.
+            this.forcedAttack ??= this.pattern.kind;
+        }
         this.endAttack();
         this.pause = 0;
         this.drops = [];
@@ -202,6 +210,7 @@ export class Boss extends Character {
 
     private startAttack(target: BossTarget) {
         const kind = this.forcedAttack ?? pickBossAttack(this.currentPhase, this.lastAttack, this.listener.canSummon(), this.random);
+        this.isAttackForced = this.forcedAttack !== null;
         this.forcedAttack = null;
         this.lastAttack = kind;
         this.pattern = createBossPattern(kind, this.currentPhase, this.random);
@@ -276,6 +285,7 @@ export class Boss extends Character {
         this.jump = null;
         this.bossBody.setAirborne(false);
         this.bossBody.showSplash(this.position, this.hitRadius);
+        this.listener.onLanded();
         const { projectiles, speed } = attacks.slam;
         this.fireVolley(getRingAngles(projectiles), speed);
         if (this.isTouching(target)) {
@@ -381,7 +391,7 @@ export class Boss extends Character {
         return marks;
     }
 
-    /** Debug: the next attack, whatever the phase and the previous one. */
+    /** Debug: the next attack, whatever the phase, the previous one and the one in progress. */
     forceNextAttack(kind: BossAttackKind) {
         this.forcedAttack = kind;
     }

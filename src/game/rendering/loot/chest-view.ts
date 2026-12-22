@@ -11,8 +11,12 @@ import { LightingManager } from '../lighting/lighting';
 
 const assets: Readonly<Record<ChestKind, PickupAsset>> = { wood: 'chestWood', iron: 'chestIron', gold: 'chestGold', boss: 'chestGold' };
 
-const sparkColor = new Color3(1, 0.8, 0.3);
-const sparkReach = 24;
+const gold = new Color3(1, 0.75, 0.15);
+const burstColors: Readonly<Record<ChestKind, Color3>> = { wood: new Color3(0.75, 0.45, 0.2), iron: new Color3(0.6, 0.7, 0.85), gold, boss: gold };
+const glowColor = new Color3(1, 0.95, 0.75);
+/** A wide burst in the color of the chest, around a smaller, pale one. */
+const burstReach = 34;
+const glowReach = 18;
 /** Seconds. */
 const appearanceDuration = 0.4;
 const opening = { squashDuration: 0.12, jumpDuration: 0.3, shrinkDuration: 0.2, squash: 0.35, jumpHeight: 9 };
@@ -22,12 +26,14 @@ export class ChestView implements ChestBody {
     private readonly mesh;
     private readonly scale: number;
     private readonly scene: Scene;
+    private readonly burstColor: Color3;
     private observer: Nullable<Observer<Scene>> = null;
     private elapsed = 0;
 
     constructor(id: string, kind: ChestKind, position: Position, private readonly impacts: ImpactEffects) {
         const asset = AssetManager.getPickupAsset(assets[kind]);
         this.scale = asset.scale;
+        this.burstColor = burstColors[kind];
         this.mesh = asset.mesh.createInstance(`noproj-${id}`);
         this.scene = this.mesh.getScene();
         this.mesh.isPickable = false;
@@ -82,7 +88,8 @@ export class ChestView implements ChestBody {
         const shrink = Math.min(1, (elapsed - squashDuration - jumpDuration) / shrinkDuration);
         this.setSize(Math.max(0.01, 1 - shrink), 1);
         if (shrink >= 1) {
-            this.impacts.play(this.mesh.position, sparkColor, sparkReach);
+            this.impacts.play(this.mesh.position, this.burstColor, burstReach);
+            this.impacts.play(this.mesh.position, glowColor, glowReach);
             this.dispose();
         }
         return shrink >= 1;

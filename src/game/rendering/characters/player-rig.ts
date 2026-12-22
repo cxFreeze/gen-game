@@ -2,10 +2,11 @@ import type { Bone } from '@babylonjs/core/Bones/bone.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
-import type { PlayerPresentation } from '../../gameplay/characters/character-body.interface';
+import type { PlayerPresentation, RifleAccessory } from '../../gameplay/characters/character-body.interface';
 import { MathUtils } from '../../math/math';
 import type { Position } from '../../math/position';
 import { MuzzleFlash } from '../effects/muzzle-flash';
+import { RifleAccessories } from './rifle-accessories';
 
 // Settings, to adjust by eye. The model faces +Z, with +Y up; its units are 13 times larger than the world's.
 
@@ -88,6 +89,8 @@ export class PlayerRig {
     private readonly torso;
     private readonly head;
     private readonly flash;
+    private readonly accessories;
+    private shownAccessories: readonly RifleAccessory[] = [];
     private readonly recoilOffset = Vector3.Zero();
     private readonly beforeAnimations;
     private readonly afterAnimations;
@@ -104,12 +107,14 @@ export class PlayerRig {
         this.head = headBones.map(name => getJoint(playerMesh, name));
         attachRifle(rifle, playerMesh);
         this.flash = new MuzzleFlash(rifle, muzzlePosition);
+        this.accessories = new RifleAccessories(rifle);
         // Animations must start from their own pose: they blend from the current one when they change.
         this.beforeAnimations = this.scene.onBeforeAnimationsObservable.add(() => this.restoreAnimatedPose());
         this.afterAnimations = this.scene.onAfterAnimationsObservable.add(() => this.applyPose());
     }
 
     update(state: PlayerPresentation) {
+        this.shownAccessories = state.rifleAccessories;
         const bodyDirection = this.playerMesh.rotation.y;
         const rifleAngle = MathUtils.angleDifference(bodyDirection, state.rifleDirection);
         const aimAngle = MathUtils.angleDifference(bodyDirection, state.aimDirection);
@@ -177,6 +182,7 @@ export class PlayerRig {
         // The rifle is not a child of the player's mesh, so it does not disappear with it by itself.
         const isVisible = this.playerMesh.isVisible && this.playerMesh.isEnabled();
         this.rifle.isVisible = isVisible;
+        this.accessories.update(this.shownAccessories, isVisible);
         this.flash.update(deltaSeconds, isVisible);
     }
 
@@ -185,6 +191,7 @@ export class PlayerRig {
         this.scene.onAfterAnimationsObservable.remove(this.afterAnimations);
         this.restoreAnimatedPose();
         this.flash.dispose();
+        this.accessories.dispose();
         this.rifle.dispose();
     }
 }

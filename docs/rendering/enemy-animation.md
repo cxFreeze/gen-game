@@ -46,7 +46,7 @@ An instance of `enemies/elite-crown.glb`, child of the visual, so it follows its
 ## Colors and impacts
 
 - The death cloud of an enemy has the color of its projectiles (`projectileColors` in `assets.ts`).
-- `ImpactEffects` (`effects/impact-effects.ts`) keeps up to 16 particle systems and reuses them; beyond, a new impact takes over the oldest. All share the flare texture, and take the color of the projectile.
+- `ImpactEffects` (`effects/impact-effects.ts`) keeps up to 16 particle systems and reuses them; beyond, a new impact takes over the oldest. All share the flare texture, and take the color of the projectile. Pickups and chests use them too: see [feedback-effects.md](feedback-effects.md).
 
 ## Boss
 

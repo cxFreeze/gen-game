@@ -8,6 +8,8 @@ export type ChestKind = 'wood' | 'iron' | 'gold' | 'boss';
 export interface PickupBody {
     /** Called on every frame. The height is that of a pickup thrown in the air, 0 on the ground. */
     present(position: Position): void;
+    /** The player has just collected it; `dispose` follows. */
+    showCollection(): void;
     dispose(): void;
 }
 

@@ -33,7 +33,7 @@ const vitalityStep = { levels: 10, health: 5, hearts: 0.5 };
 const countVitalitySteps = (level: number) => Math.floor(level / vitalityStep.levels);
 
 /** What the wizard sells: many small lasting improvements. */
-export const upgradeDefinitions: Readonly<Record<UpgradeId, UpgradeDefinition>> = {
+const upgradeDefinitions: Readonly<Record<UpgradeId, UpgradeDefinition>> = {
     vitality: {
         maxLevel: 80,
         levelsPerStep: vitalityStep.levels,
@@ -80,7 +80,7 @@ export function isUpgradeId(id: string): id is UpgradeId {
 export const upgradeIds = Object.keys(upgradeDefinitions).filter(isUpgradeId);
 
 /** Crystals to go from a level to the next one. */
-export function getUpgradeCost(level: number): number {
+function getUpgradeCost(level: number): number {
     return 4 + 2 * level;
 }
 

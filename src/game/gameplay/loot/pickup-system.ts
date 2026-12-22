@@ -18,26 +18,27 @@ export class PickupSystem {
         private readonly random: RandomSource,
     ) {}
 
-    /** With `isAttracted`, crystals fly to the player from any distance. */
-    add(kind: PickupKind, origin: Point2D, landing = origin, isAttracted = false) {
+    /** With `isCredited`, the player already has the value of the crystals: they only fly to it, from any distance. */
+    add(kind: PickupKind, origin: Point2D, landing = origin, isCredited = false) {
         const body = this.view.createPickup(`pickup-${++this.count}`, kind, { x: origin.x, y: 0, z: origin.y });
-        this.pickups.add(new Pickup(kind, this.getChunk(landing.x, landing.y), origin, landing, body, isAttracted));
+        this.pickups.add(new Pickup(kind, this.getChunk(landing.x, landing.y), origin, landing, body, isCredited));
     }
 
     /** Throws pickups all around an origin. */
-    scatter(kinds: readonly PickupKind[], { x, y }: Point2D, distances: { readonly min: number, readonly max: number }, isAttracted = false) {
+    scatter(kinds: readonly PickupKind[], { x, y }: Point2D, distances: { readonly min: number, readonly max: number }, isCredited = false) {
         const firstAngle = this.random() * 2 * Math.PI;
         kinds.forEach((kind, index) => {
             const angle = firstAngle + index * 2 * Math.PI / kinds.length;
             const distance = distances.min + this.random() * (distances.max - distances.min);
-            this.add(kind, { x, y }, { x: x + Math.sin(angle) * distance, y: y + Math.cos(angle) * distance }, isAttracted);
+            this.add(kind, { x, y }, { x: x + Math.sin(angle) * distance, y: y + Math.cos(angle) * distance }, isCredited);
         });
     }
 
     /** Without a living player, the pickups stay where they are. */
     update(player: Point2D | null, deltaTime: number) {
         for (const pickup of this.pickups) {
-            if (pickup.update(player, deltaTime) && this.collect(pickup.kind)) {
+            if (pickup.update(player, deltaTime) && (pickup.isCredited || this.collect(pickup.kind))) {
+                pickup.showCollection();
                 this.remove(pickup);
             }
         }

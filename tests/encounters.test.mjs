@@ -46,7 +46,7 @@ function createSession(seed) {
             return createBody(name, position);
         },
         createProjectile: () => ({ position: { x: 0, y: 0, z: 0 }, obstacleDistance: 0, setPosition() {}, showImpact() {}, dispose() {} }),
-        createPickup: () => ({ present() {}, dispose() {} }),
+        createPickup: () => ({ present() {}, showCollection() {}, dispose() {} }),
         createBoss: (radius, position) => createBody('char-king-blob', position),
         createNpc: () => ({ rotation: 0, dispose() {} }),
         createChest: () => ({ open() {}, dispose() {} }),

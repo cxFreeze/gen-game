@@ -79,7 +79,8 @@ function createField({ playerPosition = far, isWall = () => false } = {}) {
         isEnemySpaceAvailable: () => true,
     };
     const projectiles = new ProjectileSystem(view, () => time);
-    const enemies = new EnemySystem(player, projectiles, view);
+    const impacts = [];
+    const enemies = new EnemySystem(player, projectiles, view, () => impacts.push('charge'));
     let slot = 0;
     const spawn = (type, x, z, options = {}) => {
         const known = new Set(bodies.keys());
@@ -98,7 +99,7 @@ function createField({ playerPosition = far, isWall = () => false } = {}) {
     };
     /** Hits an enemy as a projectile of the player would. */
     const hit = (body, damage) => enemies.checkDamageCollisions({ faction: 'player', damage, radius: 1, hitTargets: new Set(), previousPosition: body.position, position: body.position });
-    return { player, view, enemies, projectiles, shots, spawn, play, hit };
+    return { player, view, enemies, projectiles, shots, impacts, spawn, play, hit };
 }
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -363,6 +364,19 @@ test('the lancer aim freezes before the shot, so a moving player escapes it', ()
     });
     assert.ok(Math.abs(lockedTime - 200) <= 2 * frame, `${lockedTime} ms`);
     assert.equal(shots[0].direction, lockedDirection);
+});
+
+test('a charge is felt when it ends on the player or on an obstacle, not in the void', () => {
+    const countImpacts = (player, options) => {
+        const field = createField(options);
+        Object.assign(field.player, player);
+        field.spawn('brute', 0, 150);
+        field.play(3000);
+        return field.impacts.length;
+    };
+    assert.equal(countImpacts({}), 1);
+    assert.equal(countImpacts({}, { isWall: ({ z }) => z < far.z + 60 }), 1);
+    assert.equal(countImpacts({ isInvulnerable: true, isPassingThroughEnemies: true }), 0);
 });
 
 test('a charge into an obstacle stuns the brute, and a rolling player is not touched', () => {

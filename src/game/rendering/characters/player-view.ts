@@ -15,11 +15,10 @@ import { HitFlashPlugin } from './hit-flash-plugin';
 import { PlayerRig } from './player-rig';
 
 const everyCollisionGroup = -1;
-const aimLineDiameter = 2.6;
-const aimColor = new Color3(1, 0, 0);
-/** The aim is outside the firing arc: the line stays at the limit, short and gray. */
-const blockedAimColor = new Color3(0.5, 0.5, 0.5);
-const blockedAimLength = 40;
+const aimLook = { color: new Color3(1, 0.04, 0.04), opacity: 0.8, diameter: 1.6 };
+/** The aim is outside the firing arc: the line stays at the limit, short, thin and pale. */
+const blockedAimLook = { color: new Color3(0.88, 0.89, 0.92), opacity: 0.5, diameter: 1.1 };
+const blockedAimLength = 28;
 /** Milliseconds between two changes of visibility after a hit. */
 const blinkInterval = 70;
 /** Added to the animation blending on each frame. The roll is too short for the slow blending of the other animations. */
@@ -28,11 +27,20 @@ const rollBlendingSpeed = 0.35;
 /** Off-white: the default purple is the color of the enemies. */
 const deathCloudColor = new Color3(0.97, 0.95, 0.88);
 
+function createAimMaterial(name: string, { color, opacity }: typeof aimLook) {
+    const material = new StandardMaterial(name, GameRuntime.scene);
+    material.emissiveColor = color;
+    material.disableLighting = true;
+    material.alpha = opacity;
+    return material;
+}
+
 export class PlayerView extends CharacterView implements PlayerBody {
     private readonly asset;
     private readonly rig;
     private readonly aimLine;
     private readonly aimMaterial;
+    private readonly blockedAimMaterial;
     private readonly moved = new BehaviorSubject(false);
     private currentAnimation: AnimationGroup | undefined;
     private isShown = true;
@@ -64,12 +72,10 @@ export class PlayerView extends CharacterView implements PlayerBody {
         shadowGenerator.addShadowCaster(rifle);
         this.rig = new PlayerRig(mesh, rifle);
 
-        this.aimMaterial = new StandardMaterial('aimMat', GameRuntime.scene);
-        this.aimMaterial.emissiveColor = aimColor;
-        this.aimMaterial.disableLighting = true;
-        this.aimMaterial.alpha = 0.2;
-        // One unit long: its scaling gives its length.
-        this.aimLine = MeshBuilder.CreateCylinder('noproj-aimLine', { height: 1, diameter: aimLineDiameter, tessellation: 16 }, GameRuntime.scene);
+        this.aimMaterial = createAimMaterial('aimMat', aimLook);
+        this.blockedAimMaterial = createAimMaterial('blockedAimMat', blockedAimLook);
+        // One unit long and wide: its scaling gives its size.
+        this.aimLine = MeshBuilder.CreateCylinder('noproj-aimLine', { height: 1, diameter: 1, tessellation: 8 }, GameRuntime.scene);
         this.aimLine.material = this.aimMaterial;
         this.aimLine.isPickable = false;
         this.aimLine.isVisible = false;
@@ -132,10 +138,11 @@ export class PlayerView extends CharacterView implements PlayerBody {
         const direction = state.rifleDirection;
         const length = state.isAimInArc ? state.range : blockedAimLength;
         const muzzle = this.rig.getMuzzlePosition(direction);
-        this.aimLine.scaling.y = length;
+        const { diameter } = state.isAimInArc ? aimLook : blockedAimLook;
+        this.aimLine.scaling.set(diameter, length, diameter);
         this.aimLine.position.set(muzzle.x + Math.sin(direction) * length / 2, muzzle.y, muzzle.z + Math.cos(direction) * length / 2);
         this.aimLine.rotation.y = direction;
-        this.aimMaterial.emissiveColor = state.isAimInArc ? aimColor : blockedAimColor;
+        this.aimLine.material = state.isAimInArc ? this.aimMaterial : this.blockedAimMaterial;
     }
 
     protected override showHealthBar() {
@@ -160,6 +167,7 @@ export class PlayerView extends CharacterView implements PlayerBody {
         this.rig.dispose();
         this.aimLine.dispose();
         this.aimMaterial.dispose();
+        this.blockedAimMaterial.dispose();
         super.dispose();
     }
 }

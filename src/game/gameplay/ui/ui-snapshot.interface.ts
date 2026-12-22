@@ -58,6 +58,8 @@ export interface RunStats {
 }
 
 export interface RunSummary extends RunStats {
+    /** A victory faster than all those before it, or the first one. The best time itself is in the profile. */
+    readonly isNewRecord: boolean;
     /** Carried at the end of the run. */
     readonly items: readonly HudItem[];
 }

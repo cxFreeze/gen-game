@@ -1,5 +1,5 @@
 import { Character } from '../characters/character';
-import type { PlayerBody } from '../characters/character-body.interface';
+import type { PlayerBody, RifleAccessory } from '../characters/character-body.interface';
 import { getDirectionRotation } from '../characters/character-direction';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
 import type { ProjectileStyle } from '../projectiles/projectile-trajectory';
@@ -46,6 +46,10 @@ export class Player extends Character {
     isInvincible = false;
     /** While set, the player cannot walk nor roll out of it. */
     arena: Arena | null = null;
+    /** Shown on the rifle. */
+    rifleAccessories: readonly RifleAccessory[] = [];
+    /** Called at each hit taken, even when the shield absorbs it. */
+    onHit: (() => void) | null = null;
 
     constructor(
         private readonly playerBody: PlayerBody,
@@ -144,6 +148,7 @@ export class Player extends Character {
             isFiring: commands.isFiring,
             hasFired,
             hitProtection: this.hitProtection,
+            rifleAccessories: this.rifleAccessories,
         });
     }
 
@@ -227,6 +232,7 @@ export class Player extends Character {
             return;
         }
         this.hitProtection = playerConfig.hitProtection;
+        this.onHit?.();
         super.takeDamage(this.shield.absorb(damage));
     }
 

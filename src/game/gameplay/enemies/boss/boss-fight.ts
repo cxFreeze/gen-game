@@ -33,6 +33,8 @@ export class BossFight {
         private readonly enemies: EnemySystem,
         private readonly projectiles: ProjectileSystem,
         private readonly onDefeated: () => void,
+        /** The boss hits the ground at the end of a jump. */
+        private readonly onLanded: () => void,
         private readonly random: RandomSource = Random.createSource('boss'),
     ) {}
 
@@ -100,6 +102,7 @@ export class BossFight {
                 clearProjectiles: () => this.projectiles.clear(),
                 canSummon: () => this.enemies.servantCount < bossConfig.attacks.summon.maxAlive,
                 summon: () => this.summon(),
+                onLanded: this.onLanded,
             }, this.random);
             this.enemies.boss = this.boss;
         }

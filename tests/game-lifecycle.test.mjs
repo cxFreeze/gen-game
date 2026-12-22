@@ -83,8 +83,8 @@ function createRuntime(loadAssets) {
         getInstance: () => ({
             createLightning() {},
             createPlayer() {
- counts.players++; 
-},
+                counts.players++;
+            },
             generateWorld() {},
         }),
         dispose: () => cleanups.set(name, (cleanups.get(name) ?? 0) + 1),
@@ -96,31 +96,31 @@ function createRuntime(loadAssets) {
  engines.push(this); 
 }
         stopRenderLoop() {
- this.isRunning = false; 
-}
+            this.isRunning = false;
+        }
         runRenderLoop(render) {
  this.render = render;
  this.isRunning = true; 
 }
         getFps() {
- return 60; 
-}
+            return 60;
+        }
         getDeltaTime() {
             return 16;
         }
         dispose() {
- this.isDisposed = true; 
-}
+            this.isDisposed = true;
+        }
     }
     class Scene {
         meshes = [{}, {}, {}];
         onNewMeshAddedObservable = { add() {} };
         constructor() {
- scenes.push(this); 
-}
+            scenes.push(this);
+        }
         dispose() {
- this.isDisposed = true; 
-}
+            this.isDisposed = true;
+        }
         render() {
             counts.renders++;
             elapsedTime += 3;
@@ -190,8 +190,8 @@ function createRuntime(loadAssets) {
         }, getCommands() {
             return {};
         }, init() {
- counts.inputs++; 
-} } },
+            counts.inputs++;
+        } } },
         '../rendering/assets/assets': { AssetManager: { ...manager('assets'), loadAssets } },
         '../rendering/lighting/lighting': { LightingManager: manager('lighting') },
         '../rendering/camera/world-view': { WorldView: class {
@@ -435,7 +435,9 @@ function createSessionService(runtime, t) {
         '../../../game/runtime/game-runtime': { GameRuntime: runtime.GameRuntime },
         '../../../game/runtime/game-observables': runtime,
         '../../../game/runtime/menu-runtime': { MenuRuntime: class {} },
-        '../../../game/runtime/game-seed': { GameSeed: class { value = 'test'; } },
+        '../../../game/runtime/game-seed': { GameSeed: class {
+            value = 'test';
+        } },
     });
     const ui = {
         isLoading: true,
@@ -452,8 +454,8 @@ function createSessionService(runtime, t) {
             this.isLoading = false;
         },
         failLoading(error) {
- this.error = error; 
-},
+            this.error = error;
+        },
     };
     const injector = Injector.create({ providers: [] });
     t.after(() => injector.destroy());

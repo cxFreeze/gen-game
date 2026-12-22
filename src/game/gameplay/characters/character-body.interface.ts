@@ -14,6 +14,9 @@ export interface CharacterBody {
     dispose(): void;
 }
 
+/** Something that an item adds to the rifle. */
+export type RifleAccessory = 'second-barrel' | 'scope' | 'fire-canister' | 'poison-canister' | 'ice-canister';
+
 /** What the player looks like on this frame. Directions are world angles, in radians. */
 export interface PlayerPresentation {
     readonly hasMoved: boolean;
@@ -34,6 +37,7 @@ export interface PlayerPresentation {
     readonly hasFired: boolean;
     /** Milliseconds left of the protection that follows a hit; 0 when there is none. */
     readonly hitProtection: number;
+    readonly rifleAccessories: readonly RifleAccessory[];
 }
 
 export interface PlayerBody extends CharacterBody {

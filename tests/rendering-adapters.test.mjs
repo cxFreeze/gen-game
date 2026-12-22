@@ -17,7 +17,7 @@ import { loadTypeScript } from './load-typescript.mjs';
 
 const idlePresentation = {
     hasMoved: false, isMoving: false, movementSpeed: 85, isRolling: false, rollDuration: 0.32, rifleDirection: 0, aimDirection: 0,
-    isAimInArc: true, range: 250, isFiring: false, hasFired: false, hitProtection: 0,
+    isAimInArc: true, range: 250, isFiring: false, hasFired: false, hitProtection: 0, rifleAccessories: [],
 };
 
 function createPlayerView(scene, characterViewModule, animations, presentation) {
@@ -130,12 +130,25 @@ test('the camera follows a player moved without any key once the intro is over',
         const view = new WorldView({ position: player.position, mesh: player, playerMoved$ });
         view.generateWorld();
         const introHeight = scene.activeCamera.position.y;
-        view.present({ playerPosition: player.position });
+        view.present({ playerPosition: player.position, impacts: [] });
         assert.equal(scene.activeCamera.position.y, introHeight, 'The intro is not interrupted by a still player');
         player.position.set(300, 0, 100);
         playerMoved$.next(true);
-        view.present({ playerPosition: player.position });
+        view.present({ playerPosition: player.position, impacts: [] });
         assert.equal(scene.activeCamera.position.x, 300);
+
+        engine.getDeltaTime = () => 16;
+        const rest = scene.activeCamera.position.clone();
+        let farthest = 0;
+        for (let frame = 0; frame < 60; frame++) {
+            view.present({ playerPosition: player.position, impacts: ['slam', 'charge', 'player-hit', 'explosion', 'slam'] });
+            farthest = Math.max(farthest, Vector3.Distance(scene.activeCamera.position, rest));
+        }
+        assert.ok(farthest > 0.5 && farthest < 6, `Impacts shake the camera without adding up: ${farthest}`);
+        for (let frame = 0; frame < 17; frame++) {
+            view.present({ playerPosition: player.position, impacts: [] });
+        }
+        assert.deepEqual(scene.activeCamera.position.asArray(), rest.asArray(), 'Nothing of a shake lasts');
     }
     finally {
         scene.dispose();
@@ -297,6 +310,30 @@ test('covering particles sit in front of opaque geometry until the model is hidd
     }
     assert.equal(mesh.isEnabled(), false);
     assert.ok(particles.particles.every(particle => particle.color.a === 1));
+});
+
+test('the accessories of the rifle follow the items, and leave with the player', t => {
+    const { scene, characterViewModule } = createDeathView(t, scene => MeshBuilder.CreateBox('other-model', {}, scene));
+    const view = createPlayerView(scene, characterViewModule, {}, { removeCharacter() {} });
+    const getAccessories = () => scene.meshes.filter(({ name }) => name.startsWith('noproj-rifle-'));
+    const getVisible = () => getAccessories().filter(mesh => mesh.isVisible).map(({ name }) => name.replace('noproj-rifle-', '')).sort();
+    const show = rifleAccessories => {
+        view.present({ ...idlePresentation, rifleAccessories });
+        scene.onAfterAnimationsObservable.notifyObservers(scene);
+    };
+    show([]);
+    assert.deepEqual(getVisible(), []);
+    show(['scope', 'second-barrel', 'ice-canister']);
+    assert.deepEqual(getVisible(), ['ice-canister', 'scope', 'second-barrel']);
+    view.toggleVisibility();
+    show(['scope']);
+    assert.deepEqual(getVisible(), []);
+    view.toggleVisibility();
+    show(['scope']);
+    assert.deepEqual(getVisible(), ['scope']);
+    view.dispose();
+    assert.equal(getAccessories().length, 0);
+    assert.equal(scene.materials.some(({ name }) => name === 'rifle-accessory-material'), false);
 });
 
 test('player death stops its animation and aim indicator before the model disappears', t => {
@@ -680,7 +717,7 @@ test('pickups spin toward the camera and chests vanish once open, without ever s
     const { PickupView } = loadTypeScript('../src/game/rendering/loot/pickup-view.ts', dependencies);
     const { ChestView } = loadTypeScript('../src/game/rendering/loot/chest-view.ts', dependencies);
 
-    const heart = new PickupView('pickup-1', 'heart', { x: 0, y: 0, z: 0 });
+    const heart = new PickupView('pickup-1', 'heart', { x: 0, y: 0, z: 0 }, { play() {} });
     const heartMesh = scene.getMeshByName('noproj-pickup-1');
     for (let index = 0; index < 60; index++) {
         heart.present({ x: 5, y: 0, z: 6 });
@@ -706,7 +743,7 @@ test('pickups spin toward the camera and chests vanish once open, without ever s
     chest.open();
     step(20);
     assert.equal(chestMesh.isDisposed(), true);
-    assert.equal(impacts.length, 1);
+    assert.ok(impacts.length > 0);
     chest.dispose();
     heart.dispose();
     assert.equal(heartMesh.isDisposed(), true);

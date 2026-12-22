@@ -22,9 +22,9 @@ export const rarityWeights = {
 } satisfies Record<string, RarityWeights>;
 
 /** An iron chest always holds an item after this many iron chests without any, and when it is the first of the run. */
-export const maxIronChestsWithoutItem = 2;
+const maxIronChestsWithoutItem = 2;
 /** Items to choose from in a gold chest. */
-export const goldItemChoices = 3;
+const goldItemChoices = 3;
 
 type IronReward = 'item' | 'heart-container' | 'shield-shards' | 'hearts' | 'crystals';
 
@@ -35,7 +35,7 @@ export interface ChestLoot {
 }
 
 /** The fewest crystals for an amount. */
-export function getCrystals(amount: number): PickupKind[] {
+function getCrystals(amount: number): PickupKind[] {
     const crystals: PickupKind[] = [];
     for (const [kind, value] of [['crystal-20', 20], ['crystal-5', 5], ['crystal-1', 1]] as const) {
         for (; amount >= value; amount -= value) {

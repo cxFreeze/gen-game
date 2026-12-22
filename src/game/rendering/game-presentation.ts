@@ -78,7 +78,7 @@ export class GamePresentation implements GameView {
     }
 
     createPickup(id: string, kind: PickupKind, position: Position): PickupView {
-        return new PickupView(id, kind, position);
+        return new PickupView(id, kind, position, this.impacts);
     }
 
     createChest(id: string, kind: ChestKind, position: Position): ChestView {

@@ -39,11 +39,11 @@ One at a time, chosen by `GameRuntimeService.mode`. All of them but the dialogue
 
 ### End screen
 
-One component for a death or an abandonment (`The bell tolls`) and for a victory (`Level 1 complete`): day, duration, enemies defeated, places cleared, crystals earned, items carried. `Back to the village` starts the next day, `Main Menu` leaves. The title takes the focus, so that a key held at the end of the run presses nothing.
+One component for a death or an abandonment (`The bell tolls`) and for a victory (`Level 1 complete`): day, duration, enemies defeated, places cleared, crystals earned, items carried. A victory also shows the best time, with `New record` when this run has just set it. `Back to the village` starts the next day, `Main Menu` leaves. The title takes the focus, so that a key held at the end of the run presses nothing.
 
 ### Main menu
 
-`Play`, the language and `Reset progress`, which asks for a confirmation and is disabled without progress. With progress: the day, the crystals, and the number of victories over the King Blob.
+`Play`, the language and `Reset progress`, which asks for a confirmation and is disabled without progress. With progress: the day, the crystals, the number of victories over the King Blob, and the best time. Both screens write times with `formatDuration` (`src/app/shared/format-duration.ts`).
 
 ### Confirmation
 

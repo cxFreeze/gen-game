@@ -11,6 +11,21 @@
 - The rifle is therefore not a child of the player's mesh: the rig hides it with the player (blinking, death, debug) and disposes it.
 - `muzzlePosition` is the position of the `Muzzle` node of `rifle.glb`. Update it if the model changes.
 
+## Accessories
+
+`RifleAccessories` (`rendering/characters/rifle-accessories.ts`) shows what some items add to the rifle, listed by `PlayerPresentation.rifleAccessories`:
+
+| Accessory | Item |
+|---|---|
+| Second barrel, along the first one | `twin-barrel` |
+| Scope, above the sight | `long-barrel` |
+| Canister on the left side: orange, green or light blue | `ember-rounds`, `venom-rounds`, `frost-rounds`; only the last element obtained |
+
+- They are boxes and tubes with eight sides, built in code in the space of the rifle. Each accessory is one mesh with vertex colors, and all share one material.
+- They are created once with the rifle, then shown or hidden. As the visibility of a mesh does not pass to its children, the rig hides them with the rifle. It also disposes them.
+- They cast no shadow, and nothing else depends on them: the muzzle does not move.
+- A change of `rifle.glb` requires a check of their positions, at the top of the file.
+
 ## Torso and head
 
 The bones of a glTF skeleton copy linked `TransformNode`s, which the animations write. On each frame:
@@ -33,7 +48,7 @@ Rotations are around the model's vertical axis, converted to the space of each b
 
 ## Aim line
 
-`PlayerView` draws it from the muzzle while the trigger is held: red and as long as the range when the shot is possible; gray, short and stopped at the limit of the arc otherwise. It is hidden during a roll.
+`PlayerView` draws it from the muzzle while the trigger is held: bright red and as long as the range when the shot is possible; pale gray, shorter, thinner and stopped at the limit of the arc otherwise. Each look has its own unlit material (`aimLook`, `blockedAimLook`). It is hidden during a roll.
 
 ## Roll
 

@@ -13,10 +13,16 @@ export class RunState {
     private placesCleared = 0;
     private crystalsEarned = 0;
     private outcome: RunOutcome | null = null;
+    private hasBestTime = false;
     /** Milliseconds between the end of the run and its announcement. */
     private endDelay = 0;
 
     constructor(private readonly day: number) {}
+
+    /** The run is a victory, faster than all those before it. */
+    get isNewRecord() {
+        return this.hasBestTime;
+    }
 
     /** `playing` until the end is announced. */
     get status(): RunSnapshot['status'] {
@@ -50,7 +56,7 @@ export class RunState {
         }
     }
 
-    /** Counts after the end too: the crystals of the boss chest are still on their way. */
+    /** Counts after the end too: the player can still pick some up before its announcement. */
     recordCrystals(amount: number) {
         this.crystalsEarned += amount;
     }
@@ -63,6 +69,7 @@ export class RunState {
         this.outcome = outcome;
         this.endDelay = delay;
         const { duration, enemiesDefeated } = this.getStats();
+        this.hasBestTime = outcome === 'victory' && duration < (profile.bestVictoryTimeMs ?? Infinity);
         const nextProfile = {
             ...profile,
             day: profile.day + 1,
@@ -71,7 +78,7 @@ export class RunState {
         return outcome === 'victory' ? {
             ...nextProfile,
             victories: profile.victories + 1,
-            bestVictoryTimeMs: Math.min(duration, profile.bestVictoryTimeMs ?? duration),
+            bestVictoryTimeMs: this.hasBestTime ? duration : profile.bestVictoryTimeMs,
         } : nextProfile;
     }
 

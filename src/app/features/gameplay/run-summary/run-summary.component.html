@@ -5,6 +5,15 @@
     <dl>
         <dt>{{ i18n.t('run.duration') }}</dt>
         <dd>{{ duration() }}</dd>
+        @if (bestTime(); as time) {
+            <dt>{{ i18n.t('run.bestTime') }}</dt>
+            <dd>
+                @if (run.isNewRecord) {
+                    <span class="record">{{ i18n.t('run.newRecord') }}</span>
+                }
+                {{ time }}
+            </dd>
+        }
         <dt>{{ i18n.t('run.enemiesDefeated') }}</dt>
         <dd>{{ run.enemiesDefeated }}</dd>
         <dt>{{ i18n.t('run.placesCleared') }}</dt>

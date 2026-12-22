@@ -61,7 +61,7 @@ export const regionRules: Readonly<Record<Region, RegionRules>> = {
 };
 
 /** From 0 at the village to 1 at the lair, along the length of the world. */
-export function getProgress(x: number): number {
+function getProgress(x: number): number {
     const { hub, lair } = worldConfig;
     return Math.max(0, Math.min(1, (hub.x - x) / (hub.x - lair.x)));
 }

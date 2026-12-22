@@ -11,6 +11,8 @@ export type EnemyAttackPhase = 'windup' | 'strike' | 'recover' | 'stunned';
 export interface EnemyAttackOptions {
     readonly damage: number;
     readonly fire: (direction: number) => void;
+    /** A charge has just ended on the target or on an obstacle. */
+    readonly onChargeImpact?: () => void;
 }
 
 /** Sequence of one attack: windup, strike, recovery, then a cooldown. */
@@ -142,7 +144,7 @@ export class EnemyAttack {
     }
 
     private updateStrike(target: EnemyTarget, movementTime: number) {
-        const { dash } = this.behavior;
+        const { dash, attackKind } = this.behavior;
         if (!dash) {
             if (this.phaseProgress >= 1) {
                 this.enter('recover');
@@ -154,6 +156,9 @@ export class EnemyAttack {
         this.dashedDistance += step;
         if (result === 'contact') {
             target.takeDamage(this.options.damage);
+        }
+        if (result !== 'free' && attackKind === 'charge') {
+            this.options.onChargeImpact?.();
         }
         if (result !== 'free' || this.dashedDistance >= dash.distance) {
             // The rest after a dash counts from its end.

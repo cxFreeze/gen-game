@@ -14,7 +14,11 @@ export class ProjectileSystem {
     private projectiles: Projectile[] = [];
     private count = 0;
 
-    constructor(private readonly view: GameView, readonly getTime: () => number = () => Date.now()) {}
+    constructor(
+        private readonly view: GameView,
+        readonly getTime: () => number = () => Date.now(),
+        private readonly onExplosion?: () => void,
+    ) {}
 
     createProjectile(infos: ProjectileInfos, owner: string) {
         if (this.projectiles.length >= projectileConfig.maxCount) {
@@ -75,6 +79,7 @@ export class ProjectileSystem {
         const ratio = projectile.effects?.explosionDamage ?? 0;
         if (ratio > 0) {
             enemies.damageAround(projectile.position, projectileConfig.explosionRadius, projectile.damage * ratio, projectile.hitTargets);
+            this.onExplosion?.();
         }
     }
 

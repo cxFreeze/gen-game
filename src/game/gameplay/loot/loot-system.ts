@@ -138,8 +138,13 @@ export class LootSystem implements ChunkListener {
         const isAvailable = (item: ItemId) => this.inventory.canAdd(item);
         const { pickups, itemCount } = this.chestLoot.draw(chest.kind, itemIds.some(isAvailable));
         // With all its hearts, the player has no use for a container.
+        const isBossChest = chest.kind === 'boss';
+        if (isBossChest) {
+            // The run is about to end: nothing must be lost with the crystals still on their way.
+            this.addCrystals(pickups.filter(isCrystal).reduce((total, kind) => total + lootConfig.crystalValues[kind], 0));
+        }
         this.pickups.scatter(pickups.flatMap(kind => kind === 'heart-container' && this.hasAllHearts ? ['heart', 'heart'] : [kind]),
-            chest, lootConfig.chestScatter, chest.kind === 'boss');
+            chest, lootConfig.chestScatter, isBossChest);
         if (itemCount > 0) {
             const weights = chest.kind === 'gold' ? rarityWeights.gold : rarityWeights.iron;
             this.listener.offerItems(drawItems(weights, itemCount, isAvailable, this.random), lootConfig.chest.itemDelay);
@@ -164,10 +169,7 @@ export class LootSystem implements ChunkListener {
     /** Returns false to leave the pickup on the ground: hearts wait until they are useful. */
     private collect(kind: PickupKind): boolean {
         if (isCrystal(kind)) {
-            this.crystalFraction += lootConfig.crystalValues[kind] * this.player.stats.crystalGain;
-            const amount = Math.floor(this.crystalFraction);
-            this.crystalFraction -= amount;
-            this.listener.addCrystals(amount);
+            this.addCrystals(lootConfig.crystalValues[kind]);
             return true;
         }
         switch (kind) {
@@ -183,6 +185,14 @@ export class LootSystem implements ChunkListener {
             default:
                 return this.healWith(lootConfig.heartHealth[kind]);
         }
+    }
+
+    /** With the bonuses of the player. */
+    private addCrystals(value: number) {
+        this.crystalFraction += value * this.player.stats.crystalGain;
+        const amount = Math.floor(this.crystalFraction);
+        this.crystalFraction -= amount;
+        this.listener.addCrystals(amount);
     }
 
     private healWith(health: number): boolean {

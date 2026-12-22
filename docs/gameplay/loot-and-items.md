@@ -16,6 +16,8 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 - Everything is collected within 20. Crystals fly to the player from 60, and always catch up.
 - A pickup disappears when its chunk is unloaded.
 - `crystalGain` applies when a crystal is collected. The parts of a crystal add up until they make a whole one.
+- The crystals of the boss chest are the exception: the chest gives their value when it opens, with `crystalGain`. They fly from any distance and give nothing on arrival (`isCredited`).
+- `PickupBody.showCollection` is called for a collected pickup only, not for one that disappears with its chunk. Its sparks are described in [feedback-effects.md](../rendering/feedback-effects.md).
 
 ## Enemy loot
 
@@ -36,7 +38,7 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 | `wood` | Peaceful hamlet | 5 to 10 crystals, and a heart (60%), a shard (25%) or 15 crystals (15%) |
 | `iron` | Cleared camp or hamlet | 8 to 15 crystals, and an item (40%), a heart container (20%), two shards (15%), two hearts (15%) or 20 to 30 crystals (10%) |
 | `gold` | Cleared town | 25 to 40 crystals, one item to choose out of three, and a heart container (35%) |
-| `boss` | Lair, once the boss is dead | 150 crystals, which fly to the player from any distance. Wins the run |
+| `boss` | Lair, once the boss is dead | 150 crystals, given at the opening. Wins the run |
 
 - A chest stands on the reward position of its place, found while the chunk is filled.
 - It opens with the interaction key within 35, or by walking on it (12). It cannot open during its first 0.5 s.
@@ -69,6 +71,8 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 | `homing-feathers` | Epic | Projectiles turn 60° per second | 2 |
 | `aegis-core` | Epic | +10 shield capacity | 3 |
 | `overclock` | Epic | Fire rate ×1.5, damage ×0.85 | 2 |
+
+`getRifleAccessories` (`items/rifle-accessories.ts`) tells what the items add to the look of the rifle: a second barrel for `twin-barrel`, a scope for `long-barrel`, and a canister for the last element obtained. See [player-rig.md](../rendering/player-rig.md).
 
 What the projectiles do is in [player-combat.md](player-combat.md), burn, poison and cold in [enemies.md](enemies.md).
 

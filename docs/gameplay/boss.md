@@ -49,8 +49,8 @@ The rules live in `src/game/gameplay/enemies/boss/`, without any rendering. Ever
 ## The end
 
 1. The boss bursts, the wall falls, every projectile and servant disappears. The game sends `boss-defeated`, then `place-cleared` for the lair.
-2. The boss chest appears at the center of the lair. Its 150 crystals fly to the player from any distance.
-3. Opening it saves the victory (`victories`, `bestVictoryTimeMs`) and the next day at once. See [run-flow.md](run-flow.md). The run ends as a `victory` 2 s later, once the crystals are collected.
+2. The boss chest appears at the center of the lair. Opening it gives its 150 crystals at once, so that leaving at that moment loses nothing. The crystals that then fly to the player are only a picture.
+3. Opening it saves the victory (`victories`, `bestVictoryTimeMs`) and the next day at once. See [run-flow.md](run-flow.md). The run ends as a `victory` 2 s later, while the crystals fly.
 
 The time of a run leaves out loading and pauses.
 

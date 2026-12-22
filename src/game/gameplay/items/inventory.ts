@@ -1,5 +1,6 @@
 import type { StatModifier } from '../player/player-stats.interface';
 import { itemDefinitions, type ItemId } from './item-definitions';
+import { getRifleAccessories } from './rifle-accessories';
 
 const heartContainerHealth = 10;
 
@@ -38,6 +39,10 @@ export class Inventory {
 
     get items() {
         return [...this.counts].map(([id, count]) => ({ id, count, rarity: itemDefinitions[id].rarity }));
+    }
+
+    get rifleAccessories() {
+        return getRifleAccessories([...this.counts.keys()]);
     }
 
     get modifiers(): StatModifier[] {

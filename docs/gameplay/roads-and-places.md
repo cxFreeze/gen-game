@@ -9,7 +9,7 @@ The goal: the towns are far from the hub and the roads branch out, so the player
 - Two towns, each at the center of a chunk: one in the north half (y > 0), one in the south half (y < 0).
 - They stay out of the left third of the world, on the hub side (`towns.maxX`): their whole chunk is right of that line on screen.
 - They stay at least 1 750 from the lair (`towns.minX`), so between x = −5 500 and x = 2 000.
-- They keep the town zone: plaza, statue, houses, two towers and a large encounter.
+- They keep the town zone: plaza, statue, houses, one tower at most and a large encounter.
 
 ## Roads
 

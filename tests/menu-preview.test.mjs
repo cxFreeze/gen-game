@@ -207,61 +207,63 @@ function createMenuRuntime(load = () => Promise.resolve()) {
     const { MenuRuntime } = loadTypeScript('../src/game/runtime/menu-runtime.ts', {
         '@babylonjs/core/Engines/engine.js': { Engine: class {
             resize() {
- calls.resizes++; 
-}
+                calls.resizes++;
+            }
             runRenderLoop(callback) {
- calls.starts++; render = callback; 
-}
+                calls.starts++;
+                render = callback;
+            }
             stopRenderLoop() {
- calls.stops++; 
-}
+                calls.stops++;
+            }
             dispose() {
- calls.engineDisposals++; 
-}
+                calls.engineDisposals++;
+            }
         } },
         '@babylonjs/core/scene.js': { Scene: class {
             render() {
- calls.renders++; 
-}
+                calls.renders++;
+            }
             dispose() {
- calls.sceneDisposals++; 
-}
+                calls.sceneDisposals++;
+            }
         } },
         '../rendering/menu/menu-view': { MenuView: class {
             load(lifetimeSignal) {
- signal = lifetimeSignal; return load(); 
-}
+                signal = lifetimeSignal;
+                return load();
+            }
             setAnimation(animation) {
  calls.animations.push(animation);
 }
             resize() {
- calls.viewResizes++; 
-}
+                calls.viewResizes++;
+            }
             dispose() {
- calls.viewDisposals++; 
-}
+                calls.viewDisposals++;
+            }
         } },
         '../rendering/scene/babylon-configuration': { configureBabylon() {} },
     }, {
         ResizeObserver: class {
             constructor(callback) {
- resize = callback; 
-}
+                resize = callback;
+            }
             observe(canvas) {
- observedCanvas = canvas; 
-}
+                observedCanvas = canvas;
+            }
             disconnect() {
- calls.disconnects++; 
-}
+                calls.disconnects++;
+            }
         },
     });
     const canvas = {};
     const runtime = new MenuRuntime(canvas);
     return { runtime, calls, canvas, get observedCanvas() {
- return observedCanvas; 
-}, get signal() {
- return signal; 
-}, render: () => render(), resize: () => resize() };
+        return observedCanvas;
+    }, get signal() {
+        return signal;
+    }, render: () => render(), resize: () => resize() };
 }
 
 test('menu runtime renders and resizes its preview, then releases every resource once', async () => {
@@ -332,10 +334,18 @@ test('Angular keeps the same preview while changing animation and starting the g
             dispose() {},
         } },
         '../../../game/runtime/menu-runtime': { MenuRuntime: class {
-            constructor() { previews.push(this); }
-            async start() { calls.push('preview'); }
-            setAnimation(animation) { calls.push(animation); }
-            dispose() { calls.push('preview-disposed'); }
+            constructor() {
+                previews.push(this);
+            }
+            async start() {
+                calls.push('preview');
+            }
+            setAnimation(animation) {
+                calls.push(animation);
+            }
+            dispose() {
+                calls.push('preview-disposed');
+            }
         } },
         '../../../game/runtime/game-seed': { GameSeed: class {} },
     });
@@ -362,14 +372,14 @@ test('a late failure from an old menu preview cannot stop its replacement', asyn
         '../../../game/runtime/game-runtime': { GameRuntime: {} },
         '../../../game/runtime/menu-runtime': { MenuRuntime: class {
             constructor() {
- previews.push(this); 
-}
+                previews.push(this);
+            }
             start() {
- return previews.length === 1 ? pending.promise : Promise.resolve(); 
-}
+                return previews.length === 1 ? pending.promise : Promise.resolve();
+            }
             dispose() {
- this.isDisposed = true; 
-}
+                this.isDisposed = true;
+            }
         } },
         '../../../game/runtime/game-seed': { GameSeed: class {} },
     });

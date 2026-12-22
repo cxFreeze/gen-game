@@ -27,7 +27,7 @@ export interface BossPattern {
 const { attacks } = bossConfig;
 const turn = 2 * Math.PI;
 
-export const bossAttackKinds: readonly BossAttackKind[] = ['ring', 'fan', 'slam', 'spiral', 'summon', 'rain'];
+const bossAttackKinds: readonly BossAttackKind[] = ['ring', 'fan', 'slam', 'spiral', 'summon', 'rain'];
 
 const attacksByPhase: Readonly<Record<BossPhase, readonly BossAttackKind[]>> = {
     1: ['ring', 'fan', 'slam'],

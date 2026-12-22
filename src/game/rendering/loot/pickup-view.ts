@@ -1,3 +1,4 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Axis } from '@babylonjs/core/Maths/math.axis.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import type { PickupBody, PickupKind } from '../../gameplay/loot/loot.interface';
@@ -6,6 +7,7 @@ import type { Position } from '../../math/position';
 import { Random } from '../../math/random';
 import { GameRuntime } from '../../runtime/game-runtime';
 import { AssetManager } from '../assets/assets';
+import type { ImpactEffects } from '../effects/impact-effects';
 import { LightingManager } from '../lighting/lighting';
 
 interface PickupLook {
@@ -13,16 +15,24 @@ interface PickupLook {
     readonly scale: number;
     /** Leans a thin model back, so that the camera sees its face from above. */
     readonly isTilted: boolean;
+    /** Of the sparks when it is collected. */
+    readonly color: Color3;
 }
 
+const crystalColor = new Color3(0.72, 0.3, 1);
+const heartColor = new Color3(1, 0.15, 0.2);
+const shieldColor = new Color3(0.25, 0.6, 1);
+/** Smaller than those of a projectile. */
+const sparkReach = 9;
+
 const looks: Readonly<Record<PickupKind, PickupLook>> = {
-    'crystal-1': { asset: 'crystal', scale: 1, isTilted: false },
-    'crystal-5': { asset: 'crystal', scale: 1.4, isTilted: false },
-    'crystal-20': { asset: 'crystal', scale: 1.9, isTilted: false },
-    'half-heart': { asset: 'heart', scale: 0.65, isTilted: true },
-    heart: { asset: 'heart', scale: 1.1, isTilted: true },
-    'shield-shard': { asset: 'shield', scale: 1.1, isTilted: true },
-    'heart-container': { asset: 'heartContainer', scale: 1.3, isTilted: true },
+    'crystal-1': { asset: 'crystal', scale: 1, isTilted: false, color: crystalColor },
+    'crystal-5': { asset: 'crystal', scale: 1.4, isTilted: false, color: crystalColor },
+    'crystal-20': { asset: 'crystal', scale: 1.9, isTilted: false, color: crystalColor },
+    'half-heart': { asset: 'heart', scale: 0.65, isTilted: true, color: heartColor },
+    heart: { asset: 'heart', scale: 1.1, isTilted: true, color: heartColor },
+    'shield-shard': { asset: 'shield', scale: 1.1, isTilted: true, color: shieldColor },
+    'heart-container': { asset: 'heartContainer', scale: 1.3, isTilted: true, color: heartColor },
 };
 
 const tilt = Quaternion.RotationAxis(Axis.X, 35 * Math.PI / 180);
@@ -39,12 +49,14 @@ export class PickupView implements PickupBody {
     private readonly spin = new Quaternion();
     private readonly orientation = new Quaternion();
     private readonly isTilted: boolean;
+    private readonly color: Color3;
     private time: number;
 
-    constructor(id: string, kind: PickupKind, position: Position) {
+    constructor(id: string, kind: PickupKind, position: Position, private readonly impacts: ImpactEffects) {
         const look = looks[kind];
         const asset = AssetManager.getPickupAsset(look.asset);
         this.isTilted = look.isTilted;
+        this.color = look.color;
         // Pickups thrown together do not move as one.
         this.time = Random.randomRange(id, 0, 10);
         this.mesh = asset.mesh.createInstance(`noproj-${id}`);
@@ -69,6 +81,10 @@ export class PickupView implements PickupBody {
         else {
             this.orientation.copyFrom(this.spin);
         }
+    }
+
+    showCollection() {
+        this.impacts.play(this.mesh.position, this.color, sparkReach);
     }
 
     dispose() {

@@ -86,7 +86,9 @@ function createEngine(t) {
         '../../../game/runtime/game-runtime': { GameRuntime: runtime },
         '../../../game/runtime/game-observables': observables,
         '../../../game/runtime/menu-runtime': { MenuRuntime: class {} },
-        '../../../game/runtime/game-seed': { GameSeed: class { value = 'test-session'; } },
+        '../../../game/runtime/game-seed': { GameSeed: class {
+            value = 'test-session';
+        } },
     });
     const injector = Injector.create({ providers: [] });
     t.after(() => {

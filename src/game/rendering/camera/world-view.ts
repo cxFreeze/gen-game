@@ -9,11 +9,13 @@ import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess.js';
 import { takeUntil } from 'rxjs';
+import type { Impact } from '../../gameplay/combat/impact.interface';
 import type { Position } from '../../math/position';
 import { GameRuntime } from '../../runtime/game-runtime';
 import { Anim } from '../animation/anim';
 import type { PlayerView } from '../characters/player-view';
 import { LightingManager } from '../lighting/lighting';
+import { CameraShake } from './camera-shake';
 
 export class WorldView {
 
@@ -42,6 +44,8 @@ export class WorldView {
 
     /** The camera flies in when the game appears, until the player moves. */
     private isIntroPlaying = true;
+
+    private readonly shake = new CameraShake();
 
     private readonly lightingManager = LightingManager.getInstance();
     constructor(private readonly player: PlayerView) {
@@ -78,9 +82,13 @@ export class WorldView {
         });
     }
 
-    present(frame: { playerPosition: Position }) {
+    present({ playerPosition, impacts }: { readonly playerPosition: Position, readonly impacts: readonly Impact[] }) {
+        impacts.forEach(impact => this.shake.play(impact));
+        this.shake.update(GameRuntime.engine.getDeltaTime() / 1000);
         if (!this.isIntroPlaying) {
-            this.setCameraPosition(frame.playerPosition.x, frame.playerPosition.z);
+            // Set again on every frame, and turned to the player before the shake: nothing of it lasts.
+            this.setCameraPosition(playerPosition.x, playerPosition.z);
+            this.camera.position.addInPlace(this.shake.offset);
         }
     }
 

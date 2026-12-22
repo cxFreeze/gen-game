@@ -28,6 +28,7 @@ import { getUpgradeModifiers, getUpgradeState, isUpgradeId, purchaseUpgrade, set
 import type { DebugPlaceTarget, GameCommand } from './ui/ui-command.interface';
 import type { StatModifier } from './player/player-stats.interface';
 import type { DebugSnapshot, GameEvent, RunSnapshot, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
+import type { Impact } from './combat/impact.interface';
 import type { GameView } from './game-view.interface';
 
 // The runtime only knows this module, so it relays the data shared with the interface.
@@ -44,7 +45,7 @@ const rollChargeSteps = 20;
 /** The debug snapshot lists the pickups within this distance of the player. */
 const debugPickupDistance = 500;
 
-/** Time between the opening of the chest of the boss and the end of the run: its crystals reach the player meanwhile. */
+/** Time between the opening of the chest of the boss and the end of the run: its crystals fly to the player meanwhile. */
 const victoryDelay = 2000;
 /** Time between the death of the player and the end of the run: its cloud fades meanwhile. */
 const deathDelay = 1200;
@@ -65,16 +66,19 @@ export class Game {
     private debugModifiers: readonly StatModifier[] = [];
     private readonly spawn = new WorldState();
     private readonly events: GameEvent[] = [];
+    /** Since the last update. */
+    private readonly impacts: Impact[] = [];
     private gameTime = Date.now();
     private readonly run: RunState;
 
     constructor(view: GameView, private profile: PlayerProfile) {
         this.run = new RunState(profile.day);
         const layout = new WorldLayout();
-        this.projectiles = new ProjectileSystem(view, () => this.gameTime);
+        this.projectiles = new ProjectileSystem(view, () => this.gameTime, () => this.impacts.push('explosion'));
         const playerBody = view.createPlayer({ x: this.spawn.playerInitX, y: 0, z: this.spawn.playerInitY });
         this.player = new Player(playerBody, this.projectiles);
-        this.enemies = new EnemySystem(this.player, this.projectiles, view);
+        this.player.onHit = () => this.impacts.push('player-hit');
+        this.enemies = new EnemySystem(this.player, this.projectiles, view, () => this.impacts.push('charge'));
         this.encounters = new EncounterSystem(layout.places, this.enemies,
             place => {
                 this.run.recordPlaceCleared();
@@ -99,7 +103,7 @@ export class Game {
             this.run.recordEnemyDefeated();
             this.events.push({ type: 'boss-defeated' });
             this.encounters.clearLair();
-        });
+        }, () => this.impacts.push('slam'));
         this.enemies.onEnemyDeath(death => {
             this.run.recordEnemyDefeated();
             this.loot.onEnemyDeath(death);
@@ -148,7 +152,7 @@ export class Game {
             this.offers.clear();
             this.endRun('dead', deathDelay);
         }
-        return { playerPosition: this.player.position };
+        return { playerPosition: this.player.position, impacts: this.impacts.splice(0) };
     }
 
     send(command: GameCommand) {
@@ -292,7 +296,7 @@ export class Game {
 
     private getRunSnapshot(): RunSnapshot {
         const { status } = this.run;
-        return { status, summary: status === 'playing' ? null : { ...this.run.getStats(), items: this.inventory.items } };
+        return { status, summary: status === 'playing' ? null : { ...this.run.getStats(), isNewRecord: this.run.isNewRecord, items: this.inventory.items } };
     }
 
     private getPositionNearPlayer(distance: number, direction = 0): Point2D {
@@ -337,6 +341,7 @@ export class Game {
 
     private applyModifiers() {
         this.player.setStatModifiers([...getUpgradeModifiers(this.profile), ...this.inventory.modifiers, ...this.debugModifiers]);
+        this.player.rifleAccessories = this.inventory.rifleAccessories;
     }
 
     private getInteraction(): UiInteraction | null {

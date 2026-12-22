@@ -23,6 +23,8 @@ export interface EnemyOptions {
     readonly canMove?: (from: Position, to: Position, bodyRadius: number) => boolean;
     /** Called when the enemy enters combat. */
     readonly onCombatStarted?: () => void;
+    /** Called when its charge ends on the player or on an obstacle. */
+    readonly onChargeImpact?: () => void;
 }
 
 export function getEnemyScale(isElite: boolean) {
@@ -68,7 +70,11 @@ export class Enemy extends Character implements EnemyBrainBody {
         const behavior = enemyBehaviors[enemyType.behavior];
         this.steering = new EnemySteering(this, this.position, Random.randomBool(`${this.name}-avoidance`, 0.5),
             (from, to) => options.canMove?.(from, to, hitRadius) ?? true);
-        this.attack = new EnemyAttack(enemyType, behavior, this.steering, { damage: stats.damage, fire: direction => this.fire(direction) });
+        this.attack = new EnemyAttack(enemyType, behavior, this.steering, {
+            damage: stats.damage,
+            fire: direction => this.fire(direction),
+            onChargeImpact: options.onChargeImpact,
+        });
         this.brain = new EnemyBrain(this, enemyType, behavior, this.steering, this.attack);
     }
 

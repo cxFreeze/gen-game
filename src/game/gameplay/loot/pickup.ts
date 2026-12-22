@@ -20,7 +20,8 @@ export class Pickup {
         private readonly origin: Point2D,
         private readonly landing: Point2D,
         private readonly body: PickupBody,
-        private readonly isAttracted = false,
+        /** Its value is already given: it only flies to the player, from any distance. */
+        readonly isCredited = false,
     ) {
         this.position = origin;
     }
@@ -52,7 +53,7 @@ export class Pickup {
         if (player && progress >= 1) {
             const distance = Math.hypot(player.x - this.x, player.y - this.y);
             isInReach = distance <= collectDistance;
-            if (this.flightSpeed === null && isCrystal(this.kind) && (this.isAttracted || distance <= magnet.distance)) {
+            if (this.flightSpeed === null && isCrystal(this.kind) && (this.isCredited || distance <= magnet.distance)) {
                 this.flightSpeed = magnet.startSpeed;
             }
             if (this.flightSpeed !== null && !isInReach) {
@@ -64,6 +65,10 @@ export class Pickup {
         }
         this.body.present({ x: this.x, y: toss.height * 4 * progress * (1 - progress), z: this.y });
         return isInReach;
+    }
+
+    showCollection() {
+        this.body.showCollection();
     }
 
     dispose() {

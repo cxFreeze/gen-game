@@ -82,7 +82,7 @@ function createView() {
             return body;
         },
         createPickup(id, kind) {
-            const pickup = { kind, isDisposed: false, present: position => pickup.position = position, dispose: () => pickup.isDisposed = true };
+            const pickup = { kind, isDisposed: false, collections: 0, present: position => pickup.position = position, showCollection: () => pickup.collections++, dispose: () => pickup.isDisposed = true };
             view.pickups.push(pickup);
             return pickup;
         },
@@ -354,6 +354,20 @@ test('a ricochet goes to a close enemy, weaker, and looks for the obstacles of i
     assert.deepEqual(start(20), [10, 0, 0], 'A wall protects the second enemy');
 });
 
+test('a ricochet picks the closest enemy, within 120 only', () => {
+    const start = (...others) => {
+        const { spawn, shoot, fly } = createField(['ricochet']);
+        const enemies = [spawn(0, 100), ...others.map(([x, z]) => spawn(x, z))];
+        shoot();
+        fly(3000);
+        return enemies.map(lost);
+    };
+    assert.deepEqual(start([100, 100], [-60, 100]), [10, 0, 7]);
+    // The projectile bounces before the center of the first enemy, about 20 closer to the player.
+    assert.deepEqual(start([-105, 90]), [10, 7]);
+    assert.deepEqual(start([-130, 90]), [10, 0]);
+});
+
 test('an explosion hurts the enemies around the impact, but not twice the one that is hit', () => {
     const { spawn, shoot, fly } = createField(['explosive-tips']);
     const target = spawn(0, 100);
@@ -390,6 +404,29 @@ test('a homing projectile turns to a close enemy, no faster than its limit', () 
     assert.ok(turn <= 3.01 * Math.PI / 180, `${turn} in one turn of 50 ms`);
 });
 
+test('homing turns at 60 degrees per second, twice as fast with two copies', () => {
+    for (const copies of [1, 2]) {
+        const field = createField(Array(copies).fill('homing-feathers'));
+        // On the side: the turn does not catch up with its direction.
+        field.spawn(90, 110);
+        const [body] = field.shoot();
+        const duration = 15 * frame;
+        field.fly(duration);
+        const before = { ...body.position };
+        field.fly(frame);
+        const direction = Math.atan2(body.position.x - before.x, body.position.z - before.z);
+        const expected = copies * 60 * (duration + frame) / 1000;
+        almost(direction * 180 / Math.PI, expected, `${copies} copies`, copies * 3 + 0.5);
+    }
+});
+
+test('the rifle shows what the items add to it, with the newest element only', () => {
+    const getAccessories = (...items) => plain(createField(items).inventory.rifleAccessories);
+    assert.deepEqual(getAccessories('heavy-slugs'), []);
+    assert.deepEqual(getAccessories('ember-rounds', 'long-barrel', 'frost-rounds', 'twin-barrel'), ['second-barrel', 'scope', 'ice-canister']);
+    assert.deepEqual(getAccessories('venom-rounds', 'venom-rounds'), ['poison-canister']);
+});
+
 test('a crystal flies to the player and goes to the profile at once', () => {
     const { game, view, wait, goTo, ui, debug } = createGame({ ...createPlayerProfile(), crystals: 7 });
     goTo({ x: 3000, y: 3000 });
@@ -401,9 +438,9 @@ test('a crystal flies to the player and goes to the profile at once', () => {
     assert.equal(ui().profile.crystals, 12);
     assert.equal(ui().hud.crystals, 12);
     assert.deepEqual(plain(debug().pickups.map(({ kind }) => kind)), ['crystal-20']);
-    assert.equal(view.pickups[1].isDisposed, true);
+    assert.deepEqual([view.pickups[1].isDisposed, view.pickups[1].collections], [true, 1]);
     goTo({ x: -3000, y: -3000 });
-    assert.equal(view.pickups[0].isDisposed, true, 'A pickup disappears with its chunk');
+    assert.deepEqual([view.pickups[0].isDisposed, view.pickups[0].collections], [true, 0], 'A pickup disappears with its chunk');
 });
 
 test('a heart waits on the ground until it is useful, and a container adds a full heart', () => {

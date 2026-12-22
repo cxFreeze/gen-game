@@ -16,7 +16,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 | Stream | Content | Without a session |
 |---|---|---|
 | `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt, `isControlsHintVisible` | Zeros and empty values |
-| `runState$` | `status`: `playing`, `dead`, or `victory`; `summary`: `null` while playing, otherwise `day`, `duration` (ms), `enemiesDefeated`, `placesCleared`, `crystalsEarned`, `items` | `playing`, `null` |
+| `runState$` | `status`: `playing`, `dead`, or `victory`; `summary`: `null` while playing, otherwise `day`, `duration` (ms), `enemiesDefeated`, `placesCleared`, `crystalsEarned`, `items`, `isNewRecord` (a victory faster than all those before; the best time itself is in the profile) | `playing`, `null` |
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
 | `profile$` | Profile to save | `null` |
 | `worldAnchors$` | Labels of the NPCs on screen: `npc`, and `x`, `y` as fractions of the canvas from its top left corner. Not a signal: it can change on every frame | Empty |
@@ -84,7 +84,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'debugSetDay', day }` | Sets the day of the profile, an integer from 1. The current run keeps its own number in the summary. |
 | `{ type: 'debugStartBossFight' }` | Wakes the boss and closes the arena, wherever the player is. A player outside stays free until it walks in. |
 | `{ type: 'debugSetBossHealth', health?, ratio? }` | Sets the health of the boss, in points or from 0 to 1. At least 1 point is left. |
-| `{ type: 'debugForceBossAttack', attack }` | The next attack of the boss, whatever its phase: `ring`, `fan`, `slam`, `spiral`, `summon` or `rain`. |
+| `{ type: 'debugForceBossAttack', attack }` | The next attack of the boss, whatever its phase: `ring`, `fan`, `slam`, `spiral`, `summon` or `rain`. An attack in progress ends first. A forced attack cut short by a change of phase starts again after it. |
 | `{ type: 'debugKillBoss' }` | Kills the boss, asleep or not, with everything its death brings. |
 | `{ type: 'debugAdvanceBossFight', duration }` | Adds milliseconds to the time of the fight without playing them, for the rage. Only during the fight. |
 

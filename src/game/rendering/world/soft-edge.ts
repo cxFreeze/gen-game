@@ -21,7 +21,7 @@ export const groundMarkAlphaIndex = 100000;
 export const arenaWallAlphaIndex = groundMarkAlphaIndex + 1;
 
 /** Small random bumps on top of the wobble, as a ratio of the wobble amplitude. */
-export const edgeRoughness = 0.25;
+const edgeRoughness = 0.25;
 
 /**
  * A smooth value in about [−1, 1] that wanders along an edge, the same for a given seed.

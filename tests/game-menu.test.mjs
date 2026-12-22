@@ -124,7 +124,9 @@ function createOverlay() {
                     position,
                     options,
                     isClosed: false,
-                    close() { this.isClosed = true; },
+                    close() {
+                        this.isClosed = true;
+                    },
                     outputs: { resume: output(), abandon: output(), backToVillage: output(), mainMenu: output() },
                 };
                 openedDialogs.push(dialog);

@@ -59,6 +59,7 @@ export class EnemySystem {
         private readonly player: EnemyTarget,
         private readonly projectiles: ProjectileSystem,
         private readonly view: GameView,
+        private readonly onChargeImpact?: () => void,
     ) {}
 
     /** Calls the listener once per enemy killed, at the update that follows. Returns the function that stops it. */
@@ -83,6 +84,7 @@ export class EnemySystem {
             projectileSpeedMultiplier: spawn.projectileSpeedMultiplier,
             canMove: (from, to, bodyRadius) => this.arena?.isMoveAllowed({ x: from.x, y: from.z }, { x: to.x, y: to.z }, bodyRadius) ?? true,
             onCombatStarted: () => this.callGroup(enemy, groupId),
+            onChargeImpact: this.onChargeImpact,
         });
         if (!this.view.isEnemySpaceAvailable(name, enemy.position)) {
             enemy.dispose();

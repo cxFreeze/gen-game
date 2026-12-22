@@ -22,7 +22,7 @@ function createRun(profile = {}) {
             translate: (x, z) => body.position = { x: body.position.x + x, y: 0, z: body.position.z + z },
             setPosition: next => body.position = { ...next },
             hasLineOfSight: () => false, isOverlappingEnemy: () => false, setPassingThroughEnemies() {}, present() {},
-            showDamage() {}, showRecovery() {}, showDeath() {}, showImpact() {}, setAirborne() {}, showSplash() {}, open() {}, dispose() {},
+            showDamage() {}, showRecovery() {}, showDeath() {}, showImpact() {}, setAirborne() {}, showSplash() {}, showCollection() {}, open() {}, dispose() {},
         };
         return body;
     };
@@ -114,11 +114,12 @@ test('a victory is saved once, with the best time', () => {
         play(200);
         return ui();
     };
-    for (const [best, expected] of [[null, 4000], [9000, 4000], [1000, 1000]]) {
+    for (const [best, expected] of [[null, 4000], [9000, 4000], [4000, 4000], [1000, 1000]]) {
         const { runState, profile } = win(best);
         assert.equal(runState.status, 'victory');
         assert.equal(runState.summary.duration, 4000, 'The time stops with the victory');
         assert.deepEqual([profile.victories, profile.day, profile.bestVictoryTimeMs], [2, 3, expected]);
+        assert.equal(runState.summary.isNewRecord, best === null || best > 4000, `best time before: ${best}`);
     }
 });
 
@@ -153,7 +154,7 @@ test('the summary counts the time played, the enemies, the places and the crysta
     send({ type: 'abandonRun' });
     const { runState: { summary }, profile } = ui();
     assert.deepEqual(summary, {
-        day: 1, duration: duration + 1000, enemiesDefeated: count, placesCleared: 1, crystalsEarned: crystals - 100, items: [],
+        day: 1, duration: duration + 1000, enemiesDefeated: count, placesCleared: 1, crystalsEarned: crystals - 100, isNewRecord: false, items: [],
     });
     assert.equal(profile.totalEnemiesDefeated, 10 + count);
 });

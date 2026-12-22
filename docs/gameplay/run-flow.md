@@ -16,7 +16,7 @@ The profile changes at the end itself, not at its announcement, so closing the p
 
 - `day` + 1, whatever the end;
 - `totalEnemiesDefeated` + the enemies of the run;
-- after a victory, `victories` + 1, and `bestVictoryTimeMs` when the time is better.
+- after a victory, `victories` + 1, and `bestVictoryTimeMs` when the time is better. The summary then has `isNewRecord`, which is also true for the first victory.
 
 Crystals and upgrades are kept. Items, heart containers and shield are never saved, so they disappear with the session. Closing the page during a run is not an end: the day stays the same, and the enemies of that run are not added to the total.
 
@@ -31,6 +31,6 @@ Crystals and upgrades are kept. Items, heart containers and shield are never sav
 | `duration` | Time played since the end of the loading, without pauses and item panels. One frame counts for 1 s at most, so a hidden tab does not count | At the end |
 | `enemiesDefeated` | Every enemy that dies, servants and boss included | At the end |
 | `placesCleared` | Camps, hamlets, towns, and the lair | At the end |
-| `crystalsEarned` | Crystals picked up. What is spent is not subtracted, and debug crystals are left out | Never: those of the boss chest arrive after the victory |
+| `crystalsEarned` | Crystals picked up. What is spent is not subtracted, and debug crystals are left out | Never: some can still be picked up before the announcement |
 
 They are published in `runState$` with the items carried, once the end is announced. `ggDebug.snapshot().run` gives them at any time.

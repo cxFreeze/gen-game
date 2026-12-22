@@ -46,7 +46,7 @@ function createLair({ seed = 'boss', profile = {} } = {}) {
             view.projectiles.push(body);
             return body;
         },
-        createPickup: () => ({ present() {}, dispose() {} }),
+        createPickup: () => ({ present() {}, showCollection() {}, dispose() {} }),
         createNpc: () => ({ rotation: 0, dispose() {} }),
         createChest: () => ({ open() {}, dispose() {} }),
         isEnemySpaceAvailable: () => true,
@@ -63,8 +63,7 @@ function createLair({ seed = 'boss', profile = {} } = {}) {
         lairPlace: () => debug().places.find(({ kind }) => kind === 'lair'),
         play(duration, onFrame = () => {}, commands = {}) {
             for (let elapsed = 0; elapsed < duration; elapsed += frame) {
-                game.update({ aimDirection: 0, ...commands }, frame);
-                onFrame();
+                onFrame(game.update({ aimDirection: 0, ...commands }, frame));
             }
         },
         /** Position relative to the center of the lair. */
@@ -163,6 +162,54 @@ test('an attack never comes twice in a row, and each phase has its own', () => {
         attacks.forEach((attack, index) => assert.notEqual(attack, attacks[index + 1], `phase ${phase}`));
         assert.deepEqual([...new Set(attacks)].sort(), expected[phase]);
     }
+});
+
+test('a forced attack is the next one, whatever the phase, the attack in progress and a change of phase', () => {
+    for (const ratio of [1, 0.5, 0.2]) {
+        const { startFight, play, boss, send, recordAttacks } = createLair();
+        startFight();
+        send({ type: 'debugSetBossHealth', ratio });
+        play(1500);
+        const waitFor = attack => {
+            for (let elapsed = 0; elapsed < 30000 && boss().attack?.kind !== attack; elapsed += frame) {
+                play(frame);
+            }
+            assert.equal(boss().attack?.kind, attack);
+        };
+        send({ type: 'debugForceBossAttack', attack: 'fan' });
+        waitFor('fan');
+        play(300);
+        send({ type: 'debugForceBossAttack', attack: 'spiral' });
+        assert.equal(recordAttacks(7000, () => {})[1], 'spiral', `from ${ratio} of the health`);
+    }
+
+    const { startFight, play, boss, send, recordAttacks } = createLair();
+    startFight();
+    send({ type: 'debugForceBossAttack', attack: 'spiral' });
+    while (boss().attack?.kind !== 'spiral') {
+        play(frame);
+    }
+    send({ type: 'debugSetBossHealth', ratio: 0.5 });
+    play(frame);
+    assert.deepEqual([boss().phase, boss().attack], [2, null]);
+    assert.equal(recordAttacks(3000, () => {})[0], 'spiral', 'Cut by the change of phase, it starts again');
+});
+
+test('a landing of the boss and the hits of the player are reported for the camera, once each', () => {
+    const { startFight, play, send, boss } = createLair();
+    startFight();
+    send({ type: 'debugForceBossAttack', attack: 'slam' });
+    const impacts = [];
+    play(3000, frame => impacts.push(...frame.impacts));
+    assert.deepEqual(impacts, ['slam']);
+    assert.equal(boss().state, 'fighting');
+    send({ type: 'debugSetInvincible', isInvincible: false });
+    send({ type: 'debugAddShield', points: 40 });
+    send({ type: 'debugDamagePlayer', damage: 5 });
+    send({ type: 'debugDamagePlayer', damage: 5 });
+    impacts.length = 0;
+    play(frame, ({ impacts: latest }) => impacts.push(...latest));
+    assert.deepEqual(impacts, ['player-hit'], 'The shield does not hide a hit, the protection that follows prevents the second one');
 });
 
 test('every attack is announced before anything is fired', () => {
@@ -329,7 +376,14 @@ test('the death of the boss opens the arena and leaves a chest, whose opening wi
     assert.deepEqual([boss().state, boss().health, boss().servantCount], ['dead', 0, 0]);
     assert.equal(debug().player.projectiles.enemy, 0);
     assert.deepEqual([lairPlace().status, lairPlace().remainingEnemies], ['cleared', 0]);
-    assert.deepEqual([...game.takeEvents()].map(({ type }) => type).sort(), ['boss-defeated', 'place-cleared']);
+    const events = game.takeEvents();
+    assert.deepEqual([...events].map(({ type }) => type).sort(), ['boss-defeated', 'place-cleared']);
+    const { place } = events.find(({ type }) => type === 'place-cleared');
+    assert.equal(place, 'lair');
+    for (const language of ['en', 'fr']) {
+        const dictionary = loadTypeScript(`../src/app/core/i18n/translations/${language}.ts`)[language];
+        assert.ok(dictionary[`hud.placeCleared.${place}`], `The announcement exists in ${language}`);
+    }
     assert.equal(view.walls[0].isUp, false);
     assert.equal(game.getUiSnapshot().hud.boss, null);
     assert.equal(debug().chests.filter(({ kind }) => kind === 'boss').length, 1);
@@ -348,4 +402,23 @@ test('the death of the boss opens the arena and leaves a chest, whose opening wi
     assert.equal(game.getUiSnapshot().runState.status, 'victory');
     assert.equal(game.getUiSnapshot().profile.crystals, crystals + 150);
     assert.equal(game.getUiSnapshot().profile.victories, 3);
+});
+
+test('the crystals of the boss chest are given at its opening, so that leaving at once loses nothing', () => {
+    const { game, startFight, play, send, goTo } = createLair({ profile: { crystals: 10 } });
+    startFight();
+    send({ type: 'debugKillBoss' });
+    play(1000);
+    const isOpen = () => game.getDebugSnapshot().chests.some(chest => chest.kind === 'boss' && chest.isOpen);
+    goTo(0, 0);
+    for (let index = 0; index < 100 && !isOpen(); index++) {
+        play(frame);
+    }
+    assert.ok(isOpen());
+    assert.equal(game.getUiSnapshot().profile.crystals, 160);
+    assert.equal(game.getDebugSnapshot().run.crystalsEarned, 150);
+    send({ type: 'abandonRun' });
+    assert.equal(game.getUiSnapshot().profile.crystals, 160);
+    play(3000);
+    assert.equal(game.getUiSnapshot().profile.crystals, 160, 'The crystals that fly to the player are not counted twice');
 });
