@@ -1,9 +1,14 @@
 import type { EnemyAsset } from '../world/asset-types.interface';
 
+/** A kind of place to teleport to. */
+export type DebugPlaceTarget = 'camp' | 'occupiedHamlet' | 'peacefulHamlet' | 'town' | 'lair';
+
 export type DebugCommand =
     | { readonly type: 'debugSetInvincible', readonly isInvincible: boolean }
     /** World coordinates on the ground, kept inside the world. */
     | { readonly type: 'debugTeleport', readonly x: number, readonly y: number }
+    /** Goes to the edge of the closest place of this kind, a cleared one only when no other is left. */
+    | { readonly type: 'debugTeleportToPlace', readonly place: DebugPlaceTarget }
     | { readonly type: 'debugReturnToVillage' }
     /** Follows the rules of a hit: the shield absorbs first, and an invulnerable player takes nothing. */
     | { readonly type: 'debugDamagePlayer', readonly damage: number }

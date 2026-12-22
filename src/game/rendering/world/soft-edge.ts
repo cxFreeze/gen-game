@@ -15,6 +15,8 @@ export const groundAlphaIndex = 0;
 export function roadAlphaIndex(layer: number): number {
     return 1 + layer;
 }
+/** Marks on the ground: over every road, under everything else. */
+export const groundMarkAlphaIndex = 100000;
 
 /** Small random bumps on top of the wobble, as a ratio of the wobble amplitude. */
 export const edgeRoughness = 0.25;

@@ -4,6 +4,9 @@ import { GameRuntimeService } from '../../core/game-runtime/game-runtime.service
 /** The enemies that can be spawned, in the order of the buttons. */
 const enemyTypes = ['blob', 'hopper', 'spitter', 'spiker', 'lancer', 'brute'] as const;
 type EnemyType = typeof enemyTypes[number];
+/** The places to teleport to, in the order of the buttons. */
+const placeTargets = ['camp', 'occupiedHamlet', 'peacefulHamlet', 'town', 'lair'] as const;
+type PlaceTarget = typeof placeTargets[number];
 const spawnDistance = 150;
 const killRadius = 400;
 
@@ -16,6 +19,7 @@ export class DebugPanelService {
     private readonly spawnsElites = signal(false);
 
     readonly enemyTypes = enemyTypes;
+    readonly placeTargets = placeTargets;
     readonly isSpawningElites = this.spawnsElites.asReadonly();
     readonly isVisible = this.panelDisplayed.asReadonly();
     readonly showFps = this.fpsDisplayed.asReadonly();
@@ -58,6 +62,10 @@ export class DebugPanelService {
 
     teleport(x: number, y: number) {
         this.gameRuntime.send({ type: 'debugTeleport', x, y });
+    }
+
+    teleportToPlace(place: PlaceTarget) {
+        this.gameRuntime.send({ type: 'debugTeleportToPlace', place });
     }
 
     returnToVillage() {

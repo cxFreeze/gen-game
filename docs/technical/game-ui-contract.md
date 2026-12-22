@@ -19,13 +19,13 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 | `runState$` | `status`: `playing`, `dead`, or `victory` | `playing` |
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null` | `null` |
 | `profile$` | Profile to save | `null` |
-| `gameEvent$` | One-time events | — |
+| `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies (`place`: `town`, `hamlet` or `camp`; the position is its center) | — |
 
 - The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
 - `rollCharge` is 0 during a roll, then rises in steps of 0.05 and reaches 1 when the next roll is ready.
 - Nothing gives shield points yet, except the debug commands.
-- For now `items`, `boss`, `prompt`, `interaction$`, and `gameEvent$` stay empty, and `victory` never happens.
+- For now `items`, `boss`, `prompt`, and `interaction$` stay empty, `gameEvent$` only announces cleared places, and `victory` never happens.
 
 The game starts with `GameRuntime.start(canvas, { profile })`.
 
@@ -38,6 +38,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'setInputSuspended', isSuspended }` | Cuts the player's commands while the world keeps running. Held keys must be pressed again afterwards. |
 | `{ type: 'debugSetInvincible', isInvincible }` | The player takes no damage. Lasts until the end of the session. |
 | `{ type: 'debugTeleport', x, y }` | Moves the player to a world position, kept inside the world. Obstacles are ignored, so the player can land inside one. |
+| `{ type: 'debugTeleportToPlace', place }` | Moves the player to a free spot just outside the closest place of a kind, on the village side if possible. `place` is `camp`, `occupiedHamlet`, `peacefulHamlet`, `town` or `lair`. A cleared place is chosen only when no other is left. |
 | `{ type: 'debugReturnToVillage' }` | Moves the player to the starting position. |
 | `{ type: 'debugDamagePlayer', damage }` | Hits the player with the usual rules: no effect while invulnerable or invincible, and the shield absorbs first. |
 | `{ type: 'debugHealPlayer', health }` | Heals the player, up to the maximum health. |
@@ -78,12 +79,17 @@ ggDebug.snapshot();
 //     roll: { isRolling: false, cooldownRemaining: 0 },
 //     shield: { points: 0, capacity: 0 },
 //     projectiles: { player: 1, enemy: 0 },
+//     region: 1,
 //   },
 //   enemyCount: 1,
 //   enemies: [{
 //     id: 'char-blob3', type: 'blob', isElite: false, state: 'engage', attackPhase: 'windup',
 //     health: 20, maxHealth: 30, x: 5010, y: 320, spawnX: 4980, spawnY: 300,
 //   }],
+//   places: [
+//     { kind: 'village', x: 7500, y: 0, region: 1, status: 'peaceful', remainingEnemies: 0 },
+//     { kind: 'camp', x: 3500, y: 1000, region: 1, status: 'occupied', remainingEnemies: 5 },
+//   ],
 // }
 ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 ```
@@ -97,4 +103,6 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 - `isInvulnerable` covers a roll and the moment after a hit; `isInvincible` is the debug protection. `cooldownRemaining` is in milliseconds.
 - `projectiles` counts the projectiles in flight by side.
 - `enemies` lists the living enemies of the loaded chunks. `state` is `idle`, `wander`, `alert`, `engage` or `return`; `attackPhase` is `windup`, `strike`, `recover`, `stunned` or `null` (see `docs/gameplay/enemies.md`).
+- `player.region` and the `region` of a place are 1, 2 or 3.
+- `places` lists every place of the world: `kind` is `village`, `town`, `hamlet`, `camp` or `lair`; `status` is `peaceful`, `occupied` or `cleared`. `remainingEnemies` is known before the place loads. The lair is `occupied` with `null`: its boss does not exist yet.
 - `enemy` in the spawn commands is `blob`, `hopper`, `spitter`, `spiker`, `lancer` or `brute`.

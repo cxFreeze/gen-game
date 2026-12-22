@@ -31,6 +31,11 @@
         <button gg-button type="button" (click)="debugPanelService.removeEnemies()">{{ i18n.t('debug.removeEnemies') }}</button>
     </div>
     <div>
+        @for (place of debugPanelService.placeTargets; track place) {
+        <button gg-button type="button" (click)="debugPanelService.teleportToPlace(place)">{{ i18n.t(`debug.goTo.${place}`) }}</button>
+        }
+    </div>
+    <div>
         <input #teleportX type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportX')">
         <input #teleportY type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportY')">
         <button gg-button type="button" (click)="debugPanelService.teleport(teleportX.valueAsNumber, teleportY.valueAsNumber)">

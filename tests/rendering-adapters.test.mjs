@@ -5,6 +5,8 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import '@babylonjs/core/Meshes/instancedMesh.js';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera.js';
 import '@babylonjs/core/Collisions/collisionCoordinator.js';
@@ -417,26 +419,41 @@ test('projectiles are drawn over the soft grounds and roads, and roads stay opaq
     }
 });
 
+/** Enemy views of a scene, with a long box as the model of every type. */
+function createEnemyFactory(scene) {
+    const source = MeshBuilder.CreateBox('model', { width: 1, height: 2, depth: 4 }, scene);
+    source.material = new StandardMaterial('model', scene);
+    const crown = MeshBuilder.CreateBox('crown', {}, scene);
+    const characterView = loadTypeScript('../src/game/rendering/characters/character-view.ts', { '../../runtime/game-runtime': { GameRuntime: { scene } } });
+    const { EnemyView } = loadTypeScript('../src/game/rendering/characters/enemy-view.ts', {
+        '../../runtime/game-runtime': { GameRuntime: { scene } },
+        '../assets/assets': {
+            AssetManager: { getEnemyAsset: () => ({ mesh: source, scale: 10 }), getWorldAsset: () => ({ mesh: crown }) },
+            projectileColors: { brute: new Color3(0.8, 0.1, 0.1) },
+        },
+        '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
+        './character-view': characterView,
+    });
+    return (name, z = 0, appearance = {}) => new EnemyView(name, { type: 'brute', isElite: false, scale: 1, radius: 18, ...appearance }, { x: 0, y: 0, z }, { removeCharacter() {} });
+}
+
+const restingEnemy = { motion: 'idle', motionProgress: 0, movementSpeed: 0, attack: null };
+const createAttack = (kind, phase, progress = 0.5) => ({
+    ...restingEnemy,
+    attack: { kind, phase, progress, direction: Math.PI / 2, isDirectionLocked: phase !== 'windup' || progress > 0.7, length: 280 },
+});
+
 test('an enemy is hit and blocked through its collider, whatever the shape of its model', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     try {
         scene.useRightHandedSystem = true;
         scene.collisionsEnabled = true;
-        // A long horn makes the model much deeper than the body.
-        const source = MeshBuilder.CreateBox('model', { width: 1, height: 2, depth: 4 }, scene);
-        source.material = new StandardMaterial('model', scene);
-        const characterView = loadTypeScript('../src/game/rendering/characters/character-view.ts', { '../../runtime/game-runtime': { GameRuntime: { scene } } });
-        const { EnemyView } = loadTypeScript('../src/game/rendering/characters/enemy-view.ts', {
-            '../../runtime/game-runtime': { GameRuntime: { scene } },
-            '../assets/assets': { AssetManager: { getEnemyAsset: () => ({ mesh: source, scale: 10 }) } },
-            '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
-            './character-view': characterView,
-        });
+        // The model is much deeper than the body.
+        const create = createEnemyFactory(scene);
         const player = MeshBuilder.CreateBox('player', { size: 10 }, scene);
         player.position.set(0, 0, 100);
         player.computeWorldMatrix(true);
-        const create = (name, z) => new EnemyView(name, { type: 'brute', isElite: false, scale: 1, radius: 18 }, { x: 0, y: 0, z }, { removeCharacter() {} });
         const enemy = create('char-1', 0);
         const visual = scene.getMeshByName('noproj-char-1');
         assert.deepEqual([visual.isPickable, visual.checkCollisions, visual.scaling.x], [false, false, 10]);
@@ -464,4 +481,119 @@ test('an enemy is hit and blocked through its collider, whatever the shape of it
         scene.dispose();
         engine.dispose();
     }
+});
+
+test('the animations of an enemy never move nor resize its collider', t => {
+    const engine = new NullEngine();
+    engine.getDeltaTime = () => 16;
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const enemy = createEnemyFactory(scene)('char-1', 0, { isElite: true });
+    const visual = scene.getMeshByName('noproj-char-1');
+    const { x, y, z } = enemy.mesh.getBoundingInfo().boundingBox.extendSize;
+    const states = [
+        restingEnemy,
+        { ...restingEnemy, motion: 'moving', movementSpeed: 30 },
+        { ...restingEnemy, motion: 'alert', motionProgress: 0.3 },
+        { ...restingEnemy, motion: 'stunned', motionProgress: 0.5 },
+        ...['shot', 'leap', 'fan', 'ring', 'snipe', 'charge'].flatMap(kind => ['windup', 'strike', 'recover'].map(phase => createAttack(kind, phase))),
+    ];
+    for (const state of states) {
+        const shapes = new Set();
+        for (let frame = 0; frame < 30; frame++) {
+            enemy.present(state);
+            shapes.add([...visual.scaling.asArray(), ...visual.position.asArray(), ...visual.rotation.asArray()].join());
+            assert.ok(visual.position.y >= 0 && visual.scaling.asArray().every(scale => scale > 5 && scale < 15), 'The model keeps a credible shape');
+        }
+        assert.ok(shapes.size > 1, `${JSON.stringify(state)} is not animated`);
+        assert.deepEqual(enemy.mesh.position.asArray(), [0, 0, 0]);
+        assert.deepEqual(enemy.mesh.scaling.asArray(), [1, 1, 1]);
+        enemy.mesh.computeWorldMatrix(true);
+        const size = enemy.mesh.getBoundingInfo().boundingBox.extendSizeWorld;
+        assert.deepEqual([size.x, size.y, size.z], [x, y, z]);
+    }
+});
+
+test('an attack is announced on the ground during its windup only, and never blocks shots nor sight', t => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const create = createEnemyFactory(scene);
+    const getMark = () => scene.getMeshByName('noproj-telegraph-char-1');
+    for (const kind of ['snipe', 'charge', 'leap', 'ring']) {
+        for (const end of ['showDeath', 'dispose']) {
+            const enemy = create('char-1', 40);
+            enemy.present(restingEnemy);
+            assert.equal(getMark(), null);
+            enemy.present(createAttack(kind, 'windup', 0.2));
+            const mark = getMark();
+            assert.equal(mark.isVisible, true);
+            assert.equal(mark.isPickable, false);
+            const { visibility } = mark;
+            enemy.present(createAttack(kind, 'windup', 0.9));
+            assert.ok(mark.visibility > visibility, `${kind} gets more visible as it gets closer`);
+            enemy.present(createAttack(kind, 'strike'));
+            assert.equal(mark.isVisible, false);
+            enemy.present(createAttack(kind, 'windup'));
+            assert.equal(getMark(), mark, 'The mark is reused');
+            assert.equal(mark.isVisible, true);
+            // An attack given up halfway.
+            enemy.present(restingEnemy);
+            assert.equal(mark.isVisible, false);
+            enemy.present(createAttack(kind, 'windup'));
+            enemy[end]();
+            assert.equal(getMark(), null, `The mark of ${kind} stays after ${end}`);
+            enemy.dispose();
+        }
+    }
+    const enemy = create('char-1', 40);
+    enemy.present(createAttack('charge', 'windup', 0.9));
+    getMark().computeWorldMatrix(true);
+    const { minimumWorld, maximumWorld } = getMark().getBoundingInfo().boundingBox;
+    assert.deepEqual([minimumWorld.x, maximumWorld.x, minimumWorld.z, maximumWorld.z].map(value => Math.round(value) + 0), [0, 298, 22, 58], 'The lane covers the charge');
+    enemy.dispose();
+});
+
+test('the health bar of an enemy that has recovered at home disappears', t => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const enemy = createEnemyFactory(scene)('char-1');
+    enemy.showDamage(100, 60, 100);
+    assert.ok(scene.getMeshByName('char-1-health-bar'));
+    enemy.showRecovery();
+    assert.equal(scene.getMeshByName('char-1-health-bar'), null);
+    enemy.showDamage(100, 80, 100);
+    assert.ok(scene.getMeshByName('char-1-health-bar'), 'A new wound shows it again');
+});
+
+test('impacts reuse their particle systems and leave the shared texture alone', t => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const texture = new RawTexture(null, 1, 1, 5, scene);
+    const { ImpactEffects } = loadTypeScript('../src/game/rendering/effects/impact-effects.ts', {
+        '../../runtime/game-runtime': { GameRuntime: { scene } },
+        '../assets/assets': { AssetManager: { flareSprite: texture } },
+    });
+    const impacts = new ImpactEffects();
+    const play = count => {
+        for (let index = 0; index < count; index++) {
+            impacts.play(new Vector3(index, 0, 0), new Color3(1, 0, 0));
+        }
+    };
+    play(10);
+    assert.equal(scene.particleSystems.length, 10);
+    for (let frame = 0; frame < 90; frame++) {
+        scene.particleSystems.forEach(particles => particles.animate(true));
+    }
+    assert.ok(scene.particleSystems.every(particles => !particles.isStarted()), 'An impact ends by itself');
+    play(10);
+    assert.equal(scene.particleSystems.length, 10);
+    play(200);
+    assert.ok(scene.particleSystems.length <= 20);
+    assert.equal(scene.textures.length, 1);
+    impacts.dispose();
+    assert.equal(scene.particleSystems.length, 0);
+    assert.equal(scene.textures.includes(texture), true);
 });

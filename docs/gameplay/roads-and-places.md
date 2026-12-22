@@ -8,7 +8,8 @@ The goal: the towns are far from the hub and the roads branch out, so the player
 
 - Two towns, each at the center of a chunk: one in the north half (y > 0), one in the south half (y < 0).
 - They stay out of the left third of the world, on the hub side (`towns.maxX`): their whole chunk is right of that line on screen.
-- They keep the town zone: plaza, statue, houses, two towers and many monsters.
+- They stay at least 1 750 from the lair (`towns.minX`), so between x = −5 500 and x = 2 000.
+- They keep the town zone: plaza, statue, houses, two towers and a large encounter.
 
 ## Roads
 
@@ -24,6 +25,14 @@ One road from the hub to each town.
 4. A smooth curve goes through all the points (centripetal Catmull-Rom, `math/spline.ts`), sampled every 20 units. It passes exactly through the hamlet centers.
 5. The roads are drawn again while they come closer than 300 units to each other away from the hub, or while one passes closer than 300 units to the other's hamlets.
 6. They are cut at the edge of the hub and town plazas (radius 60).
+
+### Lair roads
+
+One road from each town to the lair (`kind: 'lair'`), so that a main road followed to its end leads to the boss.
+
+- It leaves the town plaza, sways like a main road within its half of the world, then goes through the opening of the rock circle and stops 60 inside the clearing. The two roads merge in front of the entrance.
+- It keeps 300 from the other main and lair roads and from the hamlets on the main roads, except near its own town (600) and near the lair (800). It is drawn again, up to 60 times, while it does not.
+- The lair roads are drawn before the links and the side roads, which keep away from them. Side roads can start from them.
 
 ### Links
 
@@ -45,7 +54,8 @@ About one side road in five (`roads.wideForkChance`) leaves at **a right angle**
 Spacing:
 
 - Near a fork, over 600 units, the new road may run close to the road it leaves or joins. Elsewhere, it keeps 150 units from every other road.
-- Roads never fork closer than 800 units to the hub, 600 to a town, or 400 to a place or another fork, so that fork bends never overlap nor move a hamlet off its road.
+- Nothing forks where the road being left or joined turns by more than 4° between two of its points (20 units).
+- Roads never fork closer than 800 units to the hub or the lair, 600 to a town, or 400 to a place or another fork, so that fork bends never overlap nor move a hamlet off its road.
 
 ## Hamlets and camps
 
@@ -53,14 +63,25 @@ Spacing:
 
 - A side road starts at a random point of an earlier road: a main road, a link or another side road. So side roads fork into more side roads.
 - It runs 700 to 1 200 units (`sites.branchLength`): 40% of the way in its leaving direction, then turning further (20° to 70° after a Y fork, up to 30° either way after a right-angle fork). Its end snaps to a chunk center: the place.
-- A place keeps at least 650 units from the other places, 900 from the towns, 1 100 from the hub, and 300 from every road but its own.
-- 40% of the places at the end of side roads are hamlets, the others camps.
-- If towns close to the hub leave too little room for all the places and links, the whole network is drawn again, up to 8 times, and the draw missing the fewest is kept.
+- A place keeps at least 650 units from the other places, 900 from the towns, 1 100 from the hub and from the lair, and 300 from every road but its own.
+- 30% (`sites.hamletChance`) of the places at the end of side roads are hamlets, the others camps: about 6 hamlets and 9 camps in all.
+- If the towns leave too little room for all the places, links and lair roads, the whole network is drawn again, up to 8 times, and the draw missing the fewest is kept.
 
 | Place | Clearing | Items | Monsters |
 |-------|----------|-------|----------|
-| Hamlet | town ground, radius 140 | 4 to 6 houses on a ring, doors facing the center | none |
-| Camp | trampled earth, radius 90 | 6 to 9 rocks on a ring | many blobs (spawn rate 3) |
+| Hamlet | town ground, radius 140 | 4 to 6 houses on a ring, doors facing the center | none when peaceful, an encounter when occupied |
+| Camp | trampled earth, radius 90 | 6 to 9 rocks on a ring | an encounter |
+
+Encounters are described in [regions-and-encounters.md](regions-and-encounters.md).
+
+### Peaceful and occupied hamlets
+
+Each hamlet is occupied (`Site.isOccupied`) with a chance of 50% (`sites.occupiedHamletChance`), drawn from the seed. An occupied hamlet looks like the others from afar. Two rules:
+
+- the first hamlet along each main road is always peaceful;
+- with two hamlets or more, at least one is peaceful and at least one is occupied. If the draw gives no occupied one, a hamlet is picked among those that are not first on a main road; if there is none, a camp becomes an occupied hamlet.
+
+These rules leave more peaceful hamlets than occupied ones: about 4 and 2 per world.
 
 ## Effect on the chunks
 

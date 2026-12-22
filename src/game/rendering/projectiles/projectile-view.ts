@@ -1,8 +1,6 @@
 import { Ray } from '@babylonjs/core/Culling/ray.js';
-import { Color4 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
-import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem.js';
 import type { Position } from '../../math/position';
 import type { ProjectileBody } from '../../gameplay/projectiles/projectile-body.interface';
 import type { ProjectileInfos } from '../../gameplay/projectiles/projectile-trajectory';
@@ -60,29 +58,7 @@ export class ProjectileView implements ProjectileBody {
     }
 
     showImpact() {
-        const particles = new ParticleSystem('particles', 100, GameRuntime.scene);
-        const texture = AssetManager.flareSprite.clone();
-        particles.particleTexture = texture;
-        particles.emitter = this.mesh.position.clone();
-        particles.color1 = this.color.toColor4();
-        particles.color2 = this.color.scale(0.7).toColor4();
-        particles.colorDead = new Color4(0, 0, 0, 0);
-        particles.minSize = 2;
-        particles.maxSize = 5;
-        particles.minLifeTime = 0.1;
-        particles.maxLifeTime = 0.3;
-        particles.emitRate = 500;
-        particles.direction1 = new Vector3(-1, 1, -1);
-        particles.direction2 = new Vector3(1, 1, 1);
-        particles.minEmitPower = 20;
-        particles.maxEmitPower = 40;
-        particles.gravity = new Vector3(0, -25, 0);
-        particles.start();
-        GameRuntime.schedule(() => particles.stop(), 200);
-        GameRuntime.schedule(() => {
-            particles.dispose();
-            texture.dispose();
-        }, 500);
+        this.presentation.impacts.play(this.mesh.position, this.color);
     }
 
     dispose() {

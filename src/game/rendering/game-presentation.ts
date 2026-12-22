@@ -7,6 +7,7 @@ import type { Position } from '../math/position';
 import type { CharacterView } from './characters/character-view';
 import { EnemyView } from './characters/enemy-view';
 import { PlayerView } from './characters/player-view';
+import { ImpactEffects } from './effects/impact-effects';
 import { ProjectileView } from './projectiles/projectile-view';
 import { AssetShapes } from './world/asset-shapes';
 import { WorldRenderer } from './world/world-renderer';
@@ -15,6 +16,7 @@ import { WorldRenderer } from './world/world-renderer';
 export class GamePresentation implements GameView {
     private readonly characters = new Map<string, CharacterView>();
     private readonly projectiles = new Map<string, ProjectileView>();
+    readonly impacts = new ImpactEffects();
     readonly worldAssetShapes = new AssetShapes();
 
     get playerView(): PlayerView {
@@ -90,5 +92,6 @@ export class GamePresentation implements GameView {
         for (const view of this.characters.values()) {
             view.dispose();
         }
+        this.impacts.dispose();
     }
 }

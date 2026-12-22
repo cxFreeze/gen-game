@@ -1,4 +1,5 @@
 import { Ray } from '@babylonjs/core/Culling/ray.js';
+import type { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { CharacterBody } from '../../gameplay/characters/character-body.interface';
@@ -20,6 +21,9 @@ export class CharacterView implements CharacterBody {
     protected isDisposed = false;
     private deathEffect: CharacterDeathEffect | undefined;
     private healthBar: CharacterHealthBar | undefined;
+    /** Fixed height of the health bar, for a model that keeps changing shape; by default, it follows the model. */
+    protected readonly healthBarHeight: number | undefined;
+    protected readonly deathColor: Color3 | undefined;
     private readonly damageEffect;
     private readonly displacement = Vector3.Zero();
     private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Zero());
@@ -80,20 +84,24 @@ export class CharacterView implements CharacterBody {
     }
 
     protected showHealthBar(previousHealth: number, currentHealth: number, maxHealth: number) {
-        this.healthBar ??= new CharacterHealthBar(this.mesh, () => this.healthBar = undefined);
+        this.healthBar ??= new CharacterHealthBar(this.mesh, () => this.healthBar = undefined, this.healthBarHeight);
         this.healthBar.show(previousHealth, currentHealth, maxHealth);
+    }
+
+    protected hideHealthBar() {
+        this.healthBar?.dispose();
     }
 
     showDeath() {
         if (this.isDisposed || this.deathEffect) {
             return;
         }
-        this.healthBar?.dispose();
+        this.hideHealthBar();
         for (const mesh of [this.mesh, ...this.mesh.getChildMeshes()]) {
             mesh.checkCollisions = false;
             mesh.isPickable = false;
         }
-        this.deathEffect = new CharacterDeathEffect(this.mesh, () => this.dispose());
+        this.deathEffect = new CharacterDeathEffect(this.mesh, () => this.dispose(), this.deathColor);
     }
 
     dispose() {
@@ -102,7 +110,7 @@ export class CharacterView implements CharacterBody {
         }
         this.isDisposed = true;
         this.damageEffect.dispose();
-        this.healthBar?.dispose();
+        this.hideHealthBar();
         this.deathEffect?.dispose();
         this.deathEffect = undefined;
         this.mesh.dispose();

@@ -7,8 +7,8 @@ import { worldConfig } from './world-config';
 import { ZoneType } from './world-types';
 
 export interface Road {
-    /** Main roads lead from the hub to a town, links join the two main roads, branches lead to a hamlet or a camp. */
-    readonly kind: 'main' | 'link' | 'branch';
+    /** Main roads lead from the hub to a town, lair roads from a town to the lair, links join the two main roads, branches lead to a hamlet or a camp. */
+    readonly kind: 'main' | 'lair' | 'link' | 'branch';
     /** Center line, densely sampled from the road start to its end. */
     readonly points: readonly Point2D[];
     readonly width: number;
@@ -19,6 +19,8 @@ export interface Site extends Point2D {
     readonly zone: ZoneType;
     /** A hamlet that a main road crosses, rather than one at the end of a branch. */
     readonly isOnMainRoad?: boolean;
+    /** A hamlet held by monsters. */
+    readonly isOccupied?: boolean;
 }
 
 interface RoadSegment {
@@ -27,11 +29,14 @@ interface RoadSegment {
     readonly halfWidth: number;
 }
 
-const { chunkSize, safeDrawWorldSize, hub, towns, roads, sites } = worldConfig;
+const { chunkSize, safeDrawWorldSize, hub, lair, towns, roads, sites } = worldConfig;
 
 /** Roads are indexed in every chunk they come this close to, beyond their edge. */
 const chunkIndexMargin = 20;
 const mainRoadAttempts = 30;
+const lairRoadAttempts = 60;
+/** Order in which the roads are drawn: the two main roads, then these. */
+const lairRoadIndexes = { north: 2, south: 3 };
 const linkAttempts = 300;
 const siteAttempts = 1000;
 /** Whole networks drawn at most, while one misses places or links. */
@@ -41,9 +46,17 @@ const mainRoadSpacing = 300;
 const hubSurroundings = 600;
 /** Where a main road leaves the hub ground. */
 const hubExitDistance = hub.radius + 120;
+/** The lair roads aim at a point this far before the entrance of the lair, each from its side, and end this far inside. */
+const lairApproach = { distance: 250, across: 60, inside: 60 };
+/** Around the lair, the two roads coming in may meet. */
+const lairSurroundings = 800;
+/** Around its town, a lair road may run close to the main road coming in. */
+const townSurroundings = 600;
 /** Roads fork away from the hub, the towns, the places and the other forks, so that fork bends never overlap or move a place. */
-const forkMinDistance = { hub: 800, town: 600, other: roads.forkBendLength + 100 };
-const siteMinDistance = { hub: 1100, town: 900, road: 300 };
+const forkMinDistance = { hub: 800, lair: lair.forkMinDistance, town: 600, other: roads.forkBendLength + 100 };
+const siteMinDistance = { hub: 1100, lair: lair.siteMinDistance, town: 900, road: 300 };
+/** Turn of a road between two of its points, in degrees, above which nothing forks from it. */
+const maxForkTurn = 4;
 /** Side and linking roads keep this far from every other road, and away from the places. */
 const roadSpacing = 150;
 const roadPlaceMargin = 100;
@@ -51,14 +64,14 @@ const roadPlaceMargin = 100;
 const forkLength = 600;
 
 /**
- * The towns, the roads between them and the hub, and the hamlets and monster camps at the end of road branches.
+ * The towns, the roads from the hub to them and on to the lair, and the hamlets and monster camps at the end of road branches.
  * Everything is drawn from the world seed: the same seed always gives the same network.
  */
 export class RoadNetwork {
     readonly towns: readonly Site[];
     /** Hamlets and monster camps. */
     readonly sites: readonly Site[];
-    /** The two main roads first, then the links, then the branches. */
+    /** The two main roads first, then the two lair roads, the links and the branches. */
     readonly roads: readonly Road[];
     private readonly segmentsByChunk = new Map<string, RoadSegment[]>();
 
@@ -106,10 +119,15 @@ export class RoadNetwork {
 /** One draw of the whole network; `draw` varies every random value. */
 class NetworkDraw {
     readonly towns: readonly Site[];
-    readonly sites: Site[] = [];
+    readonly sites: readonly Site[];
     readonly roads: Road[];
     private linkCount = 0;
+    private lairRoadCount = 0;
     private readonly hubCenter: Point2D = { x: hub.x, y: hub.y };
+    private readonly lairCenter: Point2D = { x: lair.x, y: lair.y };
+    private readonly drawnSites: Site[] = [];
+    /** The hamlet that each main road reaches first. */
+    private readonly firstHamlets: Site[] = [];
     /** Untrimmed center lines, and their kinds. */
     private readonly curves: Point2D[][] = [];
     private readonly kinds: Array<Road['kind']> = [];
@@ -120,20 +138,22 @@ class NetworkDraw {
     constructor(private readonly draw: number) {
         this.towns = [this.pickTown(1), this.pickTown(-1)];
         this.traceMainRoads();
+        this.traceLairRoads();
         this.addLinks();
         this.addBranches();
+        this.sites = this.occupyHamlets();
         // Roads are checked on their plain course; the fork bends only move them by a few units.
         this.bends.forEach(bend => this.curves[bend.road] = bendAtFork(this.curves[bend.road], bend));
         this.roads = this.curves.map((curve, index) => ({
             kind: this.kinds[index],
-            points: this.kinds[index] === 'main' ? this.trimMainRoad(curve, this.towns[index]) : curve,
+            points: this.trimRoad(curve, this.kinds[index]),
             width: roads.width,
         }));
     }
 
-    /** Places and links this draw could not fit. */
+    /** Places, links and lair roads this draw could not fit. */
     get missingCount(): number {
-        return sites.count - this.sites.length + roads.linkCount - this.linkCount;
+        return sites.count - this.sites.length + roads.linkCount - this.linkCount + this.towns.length - this.lairRoadCount;
     }
 
     private addRoad(kind: Road['kind'], curve: Point2D[]) {
@@ -144,9 +164,9 @@ class NetworkDraw {
 
     // TOWNS
 
-    /** A chunk of the north (side 1) or south (side −1) half, out of the left third of the world. */
+    /** A chunk of the north (side 1) or south (side −1) half, out of the left third of the world and away from the lair. */
     private pickTown(side: 1 | -1): Site {
-        const columns = chunkCenters(-safeDrawWorldSize.length / 2, towns.maxX);
+        const columns = chunkCenters(towns.minX, towns.maxX);
         return {
             x: columns[Random.pickIndex(`town${this.draw}/${side}x`, columns.length)],
             y: side * townRows[Random.pickIndex(`town${this.draw}/${side}y`, townRows.length)],
@@ -171,7 +191,9 @@ class NetworkDraw {
         }
         traces.forEach(trace => {
             this.addRoad('main', trace.curve);
-            this.sites.push(...trace.hamlets.map(hamlet => ({ ...hamlet, zone: ZoneType.hamlet, isOnMainRoad: true })));
+            const hamlets = trace.hamlets.map(hamlet => ({ ...hamlet, zone: ZoneType.hamlet, isOnMainRoad: true }));
+            this.drawnSites.push(...hamlets);
+            this.firstHamlets.push(...hamlets.slice(0, 1));
         });
     }
 
@@ -183,18 +205,10 @@ class NetworkDraw {
         const exitDirection = directionFromAngle(exitAngle);
         const exit = { x: hub.x + exitDirection.x * hubExitDistance, y: hub.y + exitDirection.y * hubExitDistance };
         const controls: Point2D[] = [this.hubCenter, exit];
-        const count = Math.max(1, Math.round(distance2D(exit, town) / roads.controlPointSpacing));
-        const farthestFromMiddle = safeDrawWorldSize.height / 2 - roads.width - 150;
         const seed = `road${this.draw}/${side}/${attempt}`;
-        for (let index = 1; index < count; index++) {
-            const ratio = index / count;
-            const x = exit.x + (town.x - exit.x) * ratio + Random.randomRange(`${seed}/${index}along`, -1, 1) * roads.swayAlong;
-            const y = exit.y + (town.y - exit.y) * ratio + Random.randomRange(`${seed}/${index}across`, -1, 1) * roads.swayAcross;
-            controls.push({ x, y: side * Math.min(Math.max(side * y, roads.middleLineMargin), farthestFromMiddle) });
-        }
-        controls.push(town);
+        controls.push(...this.getSwayingPoints(exit, town, side, seed), town);
 
-        const hamlets: Point2D[] = [];
+        const hamlets = new Map<number, Point2D>();
         const { min, max } = sites.hamletsPerMainRoad;
         const hamletCount = min + Random.pickIndex(`${seed}hamlets`, max - min + 1);
         const candidates = shuffle(controls.slice(2, -1).map((_, index) => index + 2), `${seed}order`);
@@ -204,19 +218,35 @@ class NetworkDraw {
                 x: Math.round(control.x / chunkSize) * chunkSize,
                 y: side * nearest(townRows, side * control.y),
             };
-            if (hamlets.length < hamletCount && this.isHamletSpotFree(hamlet, hamlets)) {
+            if (hamlets.size < hamletCount && this.isHamletSpotFree(hamlet, [...hamlets.values()])) {
                 controls[index] = hamlet;
-                hamlets.push(hamlet);
+                hamlets.set(index, hamlet);
             }
         }
-        return { curve: sampleCurve(controls, roads.sampleStep), hamlets };
+        const alongRoad = [...hamlets].sort(([first], [second]) => first - second).map(([, hamlet]) => hamlet);
+        return { curve: sampleCurve(controls, roads.sampleStep), hamlets: alongRoad };
+    }
+
+    /** Control points between two ends, swaying at random within one half of the world. */
+    private getSwayingPoints(from: Point2D, to: Point2D, side: 1 | -1, seed: string): Point2D[] {
+        const count = Math.max(1, Math.round(distance2D(from, to) / roads.controlPointSpacing));
+        const farthestFromMiddle = safeDrawWorldSize.height / 2 - roads.width - 150;
+        const points: Point2D[] = [];
+        for (let index = 1; index < count; index++) {
+            const ratio = index / count;
+            const x = from.x + (to.x - from.x) * ratio + Random.randomRange(`${seed}/${index}along`, -1, 1) * roads.swayAlong;
+            const y = from.y + (to.y - from.y) * ratio + Random.randomRange(`${seed}/${index}across`, -1, 1) * roads.swayAcross;
+            points.push({ x, y: side * Math.min(Math.max(side * y, roads.middleLineMargin), farthestFromMiddle) });
+        }
+        return points;
     }
 
     private isHamletSpotFree(spot: Point2D, hamlets: readonly Point2D[]): boolean {
         return isChunkInside(spot)
             && distance2D(spot, this.hubCenter) >= siteMinDistance.hub
+            && distance2D(spot, this.lairCenter) >= siteMinDistance.lair
             && this.towns.every(town => distance2D(spot, town) >= siteMinDistance.town)
-            && [...this.sites, ...hamlets].every(other => distance2D(spot, other) >= sites.minSpacing);
+            && hamlets.every(other => distance2D(spot, other) >= sites.minSpacing);
     }
 
     /** The roads, and the hamlets on them, keep apart outside the hub surroundings. */
@@ -231,9 +261,57 @@ class NetworkDraw {
             && second.hamlets.every(hamlet => !firstPoints.hasPointWithin(hamlet, siteMinDistance.road));
     }
 
-    /** Main roads stop at the edge of the hub and town plazas. */
-    private trimMainRoad(curve: readonly Point2D[], town: Site): Point2D[] {
-        return curve.filter(point => distance2D(point, this.hubCenter) >= towns.plazaRadius && distance2D(point, town) >= towns.plazaRadius);
+    /** Main and lair roads stop at the edge of the hub and town plazas. */
+    private trimRoad(curve: readonly Point2D[], kind: Road['kind']): readonly Point2D[] {
+        return kind === 'main' || kind === 'lair'
+            ? curve.filter(point => [this.hubCenter, ...this.towns].every(plaza => distance2D(point, plaza) >= towns.plazaRadius))
+            : curve;
+    }
+
+    // LAIR ROADS
+
+    /** One curved road from each town to the entrance of the lair; another draw is tried while it comes too close to another road. */
+    private traceLairRoads() {
+        this.towns.forEach((town, index) => {
+            const side = index === 0 ? 1 : -1;
+            for (let attempt = 0; attempt < lairRoadAttempts; attempt++) {
+                const curve = this.traceLairRoad(town, side, attempt);
+                const isLastAttempt = attempt === lairRoadAttempts - 1;
+                const isFree = this.isLairRoadFree(curve, town, index);
+                if (isFree || isLastAttempt) {
+                    this.addRoad('lair', curve);
+                    this.lairRoadCount += isFree ? 1 : 0;
+                    return;
+                }
+            }
+        });
+    }
+
+    /** Sways within its half of the world, then meets the other lair road at the entrance, on the hub side of the lair. */
+    private traceLairRoad(town: Site, side: 1 | -1, attempt: number): Point2D[] {
+        const entrance = { x: lair.x + lair.radius, y: lair.y };
+        const approach = { x: entrance.x + lairApproach.distance, y: entrance.y + side * lairApproach.across };
+        const controls: Point2D[] = [
+            town,
+            ...this.getSwayingPoints(town, approach, side, `lair${this.draw}/${side}/${attempt}`),
+            approach,
+            entrance,
+            { x: entrance.x - lairApproach.inside, y: entrance.y },
+        ];
+        return sampleCurve(controls, roads.sampleStep);
+    }
+
+    private isLairRoadFree(curve: readonly Point2D[], town: Site, townIndex: number): boolean {
+        return curve.every(point => {
+            // Only the main road of the same town, and the other lair road, may come close: around the town and around the lair.
+            const ignored = [
+                ...distance2D(point, town) < townSurroundings ? [townIndex] : [],
+                ...distance2D(point, this.lairCenter) < lairSurroundings ? [lairRoadIndexes.north, lairRoadIndexes.south] : [],
+            ];
+            return isInRoadBounds(point)
+                && !this.roadPoints.hasPointWithin(point, mainRoadSpacing, ignored)
+                && this.drawnSites.every(site => distance2D(point, site) >= siteMinDistance.road);
+        });
     }
 
     // LINKS
@@ -251,7 +329,7 @@ class NetworkDraw {
             const targetX = start.x - Random.randomRange(`${seed}ahead`, roads.linkAhead.min, roads.linkAhead.max);
             const endIndex = to.reduce((best, point, index) => Math.abs(point.x - targetX) < Math.abs(to[best].x - targetX) ? index : best, 0);
             const end = to[endIndex];
-            if (!this.isForkFree(start) || !this.isForkFree(end)) {
+            if (!this.isForkFree(from, startIndex) || !this.isForkFree(to, endIndex)) {
                 continue;
             }
             const length = distance2D(start, end);
@@ -286,13 +364,13 @@ class NetworkDraw {
      * Some leave at about a right angle. A branch can grow from any earlier road, a link or another branch included.
      */
     private addBranches() {
-        for (let attempt = 0; attempt < siteAttempts && this.sites.length < sites.count; attempt++) {
+        for (let attempt = 0; attempt < siteAttempts && this.drawnSites.length < sites.count; attempt++) {
             const seed = `site${this.draw}/${attempt}`;
             const roadIndex = Random.pickIndex(`${seed}road`, this.curves.length);
             const road = this.curves[roadIndex];
             const startIndex = Random.pickIndex(`${seed}along`, road.length);
             const start = road[startIndex];
-            if (!this.isForkFree(start)) {
+            if (!this.isForkFree(road, startIndex)) {
                 continue;
             }
             const side: 1 | -1 = Random.randomBool(`${seed}side`, 0.5) ? 1 : -1;
@@ -316,7 +394,7 @@ class NetworkDraw {
             if (!isWide) {
                 this.bends.push({ road: roadIndex, index: startIndex, away: opposite(side), halfAngle, direction: 1 });
             }
-            this.sites.push({ ...site, zone: Random.randomBool(`${seed}kind`, sites.hamletChance) ? ZoneType.hamlet : ZoneType.camp });
+            this.drawnSites.push({ ...site, zone: Random.randomBool(`${seed}kind`, sites.hamletChance) ? ZoneType.hamlet : ZoneType.camp });
         }
     }
 
@@ -324,9 +402,32 @@ class NetworkDraw {
         return isChunkInside(site)
             && distance2D(site, start) >= sites.branchLength.min / 2
             && distance2D(site, this.hubCenter) >= siteMinDistance.hub
+            && distance2D(site, this.lairCenter) >= siteMinDistance.lair
             && this.towns.every(town => distance2D(site, town) >= siteMinDistance.town)
-            && this.sites.every(other => distance2D(site, other) >= sites.minSpacing)
+            && this.drawnSites.every(other => distance2D(site, other) >= sites.minSpacing)
             && !this.roadPoints.hasPointWithin(site, siteMinDistance.road);
+    }
+
+    // HAMLETS
+
+    /**
+     * Draws which hamlets are held by monsters. The first one along each main road never is;
+     * with two hamlets or more, at least one is.
+     */
+    private occupyHamlets(): Site[] {
+        const isHamlet = (site: Site) => site.zone === ZoneType.hamlet;
+        const candidates = this.drawnSites.filter(site => isHamlet(site) && !this.firstHamlets.includes(site));
+        const occupied = new Set(candidates.filter(site => Random.randomBool(`occupied${this.draw}/${site.x}/${site.y}`, sites.occupiedHamletChance)));
+        if (occupied.size === 0 && this.drawnSites.filter(isHamlet).length >= 2) {
+            // When every hamlet is the first of its road, a camp becomes a hamlet.
+            const choices = candidates.length > 0 ? candidates : this.drawnSites.filter(site => !isHamlet(site));
+            choices.slice(Random.pickIndex(`occupied${this.draw}`, choices.length)).slice(0, 1).forEach(site => occupied.add(site));
+        }
+        // Without a hamlet first on a main road, one of the others stays peaceful.
+        if (this.firstHamlets.length === 0 && occupied.size >= 2 && occupied.size === candidates.length) {
+            occupied.delete(candidates[0]);
+        }
+        return this.drawnSites.map(site => occupied.has(site) ? { ...site, zone: ZoneType.hamlet, isOccupied: true } : site);
     }
 
     // CHECKS
@@ -335,10 +436,14 @@ class NetworkDraw {
         return Random.randomRange(seed, roads.forkAngle.min, roads.forkAngle.max);
     }
 
-    private isForkFree(point: Point2D): boolean {
-        return distance2D(point, this.hubCenter) >= forkMinDistance.hub
+    /** Away from the places and the other forks, where the road runs straight enough for the angles of the fork to show. */
+    private isForkFree(road: readonly Point2D[], index: number): boolean {
+        const point = road[index];
+        return turnAt(road, index) <= maxForkTurn
+            && distance2D(point, this.hubCenter) >= forkMinDistance.hub
+            && distance2D(point, this.lairCenter) >= forkMinDistance.lair
             && this.towns.every(town => distance2D(point, town) >= forkMinDistance.town)
-            && [...this.sites, ...this.forks].every(other => distance2D(point, other) >= forkMinDistance.other);
+            && [...this.drawnSites, ...this.forks].every(other => distance2D(point, other) >= forkMinDistance.other);
     }
 
     /**
@@ -347,9 +452,10 @@ class NetworkDraw {
      */
     private isRoadFree(curve: readonly Point2D[], leftRoad: number, joinedRoad?: number): boolean {
         const places = [
-            ...this.sites.map(site => ({ center: site, radius: placeRadius })),
+            ...this.drawnSites.map(site => ({ center: site, radius: placeRadius })),
             ...this.towns.map(town => ({ center: town, radius: chunkSize / 2 })),
             { center: this.hubCenter, radius: hub.radius },
+            { center: this.lairCenter, radius: lair.radius },
         ];
         const travelled = arcLengths(curve);
         const total = travelled[travelled.length - 1];
@@ -402,7 +508,7 @@ function bendAtFork(curve: readonly Point2D[], bend: ForkBend): Point2D[] {
 
 interface MainRoadTrace {
     readonly curve: Point2D[];
-    /** Chunk centers the road crosses, where hamlets stand. */
+    /** Chunk centers the road crosses, where hamlets stand, in road order. */
     readonly hamlets: Point2D[];
 }
 
@@ -477,6 +583,16 @@ function forwardAt(curve: readonly Point2D[], index: number): Point2D {
     const after = curve[Math.min(curve.length - 1, index + 1)];
     const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
     return { x: (after.x - before.x) / length, y: (after.y - before.y) / length };
+}
+
+/** Angle in degrees between the two segments of the curve around a point; 0 at its ends. */
+function turnAt(curve: readonly Point2D[], index: number): number {
+    if (index === 0 || index === curve.length - 1) {
+        return 0;
+    }
+    const [before, point, after] = [curve[index - 1], curve[index], curve[index + 1]];
+    const turn = Math.atan2(after.y - point.y, after.x - point.x) - Math.atan2(point.y - before.y, point.x - before.x);
+    return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * 180 / Math.PI;
 }
 
 /** Turns a direction by an angle in degrees, counterclockwise in gameplay coordinates. */

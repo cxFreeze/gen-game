@@ -3,6 +3,7 @@ import test from 'node:test';
 import { getChunkKey, getNeighborChunks } from '../src/game/gameplay/world/chunk-coordinates.ts';
 import { Random } from '../src/game/math/random.ts';
 import { loadTypeScript } from './load-typescript.mjs';
+import { createModelShapes } from './model-shapes.mjs';
 
 const { RenderQueue } = loadTypeScript('../src/game/rendering/world/render-queue.ts');
 const { WorldPlacement } = loadTypeScript('../src/game/gameplay/world/world-placement.ts', {
@@ -83,6 +84,7 @@ function loadWorld(seed) {
     return {
         ...load('../src/game/gameplay/world/world-layout.ts'),
         ...load('../src/game/gameplay/world/chunk-populator.ts'),
+        ...load('../src/game/gameplay/world/chunk-space.ts'),
         ...load('../src/game/gameplay/world/world-types.ts'),
         ...load('../src/game/gameplay/world/world-config.ts'),
         ...load('../src/game/math/geometry.ts'),
@@ -121,6 +123,7 @@ test('two towns, north and south, out of the hub third, each reached from the hu
         assert.ok(towns[0].y > 0 && towns[1].y < 0, 'one town in each half');
         for (const town of towns) {
             assert.ok(town.x + chunkSize / 2 <= worldConfig.towns.maxX, `${seed}: town in the hub third`);
+            assert.ok(distance2D(town, worldConfig.lair) >= 1750, `${seed}: town close to the lair`);
             assert.equal(layout.getZoneForChunk(layout.getChunk(town.x, town.y)), ZoneType.town);
         }
         const mainRoads = roads.filter(road => road.kind === 'main');
@@ -217,6 +220,78 @@ test('about fifteen hamlets and camps: some crossed by a main road, the others a
     assert.ok(forks.wide > 0 && forks.shallow > 2 * forks.wide, `${forks.shallow} Y forks, ${forks.wide} right-angle forks`);
 });
 
+test('the lair mirrors the village, and a road leads there from each town', () => {
+    for (const seed of seeds) {
+        const { WorldLayout, ZoneType, worldConfig, distance2D } = loadWorld(seed);
+        const layout = new WorldLayout();
+        const { hub, lair } = worldConfig;
+        assert.ok(lair.x === -hub.x && lair.y === hub.y);
+        assert.equal(layout.getZoneForChunk(layout.getChunk(lair.x, lair.y)), ZoneType.lair);
+        const { towns, sites, roads } = layout.roadNetwork;
+        const lairRoads = roads.filter(road => road.kind === 'lair');
+        assert.equal(lairRoads.length, 2);
+        lairRoads.forEach((road, index) => {
+            assert.ok(distance2D(road.points[0], towns[index]) < worldConfig.towns.plazaRadius + 2 * worldConfig.roads.sampleStep, `${seed}: a lair road misses its town`);
+            const end = road.points[road.points.length - 1];
+            assert.ok(distance2D(end, lair) < lair.radius && end.x > lair.x, `${seed}: a lair road misses the entrance`);
+            // The road crosses the edge of the clearing on the village side.
+            const crossing = road.points.find(point => distance2D(point, lair) <= lair.radius);
+            assert.ok(Math.abs(crossing.y - lair.y) < 40 && crossing.x > lair.x);
+        });
+        assert.ok(sites.every(site => distance2D(site, lair) >= lair.siteMinDistance), `${seed}: a place is close to the lair`);
+        const forks = roads.filter(road => road.kind === 'branch').map(road => road.points[0]);
+        assert.ok(forks.every(fork => distance2D(fork, lair) >= lair.forkMinDistance), `${seed}: a road forks close to the lair`);
+    }
+});
+
+test('hamlets are peaceful or occupied, and the first one along each main road is peaceful', () => {
+    let occupiedCount = 0;
+    let peacefulCount = 0;
+    for (const seed of [...seeds, 'a', 'b', 'c', 'd', 'e', 'f']) {
+        const { WorldLayout, ZoneType, distance2D, worldConfig } = loadWorld(seed);
+        const { sites, roads } = new WorldLayout().roadNetwork;
+        const hamlets = sites.filter(site => site.zone === ZoneType.hamlet);
+        const occupied = hamlets.filter(site => site.isOccupied);
+        assert.ok(hamlets.length >= 2 && occupied.length > 0 && occupied.length < hamlets.length, seed);
+        occupiedCount += occupied.length;
+        peacefulCount += hamlets.length - occupied.length;
+        for (const road of roads.filter(({ kind }) => kind === 'main')) {
+            const first = road.points.map(point => hamlets.find(hamlet => hamlet.isOnMainRoad && distance2D(point, hamlet) < 1)).find(Boolean);
+            assert.ok(first && distance2D(first, worldConfig.hub) > 1000);
+            assert.ok(!first.isOccupied, `${seed}: the first hamlet of a main road is occupied`);
+        }
+    }
+    assert.ok(occupiedCount > 11 && peacefulCount > 22);
+});
+
+test('no building of the village touches a road or another building', () => {
+    const modelShapes = createModelShapes();
+    for (const seed of seeds) {
+        const { WorldLayout, ChunkPopulator, worldConfig, distance2D, distanceToSegment, getFootprint, ChunkSpace } = loadWorld(seed);
+        const layout = new WorldLayout();
+        const { hub } = worldConfig;
+        const buildings = new ChunkPopulator(layout, modelShapes).populate(hub.x, hub.y).items
+            .filter(item => item.asset.kind === 'zone' && modelShapes.getShape(item.asset, item.variant).isSolid)
+            .map(item => {
+                const footprint = getFootprint(modelShapes.getShape(item.asset, item.variant), item);
+                return { item, footprint, corners: footprint.corners };
+            });
+        const count = asset => buildings.filter(({ item }) => item.asset.asset === asset).length;
+        assert.deepEqual(['house', 'tower', 'bell', 'cauldron', 'anvil', 'telescope', 'center'].map(count), [6, 1, 1, 1, 1, 1, 0]);
+        const roadPoints = layout.roadNetwork.roads.flatMap(road => road.points.filter(point => distance2D(point, hub) < 400).map(point => ({ point, reach: road.width / 2 })));
+        assert.ok(roadPoints.length > 0);
+        const gap = (point, corners) => Math.min(...corners.map((corner, index) => distanceToSegment(point, corner, corners[(index + 1) % 4])));
+        for (const { item, footprint, corners } of buildings) {
+            const name = `${seed}: ${item.asset.asset}`;
+            assert.ok(corners.every(corner => distance2D(corner, hub) <= hub.radius + 5), `${name} leaves the village ground`);
+            assert.ok(roadPoints.every(({ point, reach }) => gap(point, corners) > reach), `${name} touches a road`);
+            const others = new ChunkSpace(hub.x, hub.y);
+            buildings.filter(other => other.item !== item).forEach(other => others.addSolid(other.footprint));
+            assert.ok(others.isFreeForItem(footprint), `${name} touches another building`);
+        }
+    }
+});
+
 test('links join the two main roads, leaving one and merging into the other as Y forks', () => {
     for (const seed of seeds) {
         const { WorldLayout, worldConfig, distanceToPoints } = loadWorld(seed);
@@ -238,14 +313,18 @@ test('chunk population is reproducible, keeps solid items apart and off the road
     const { WorldLayout, ChunkPopulator, ZoneType, worldConfig } = loadWorld('refactor');
     const layout = new WorldLayout();
     const populator = new ChunkPopulator(layout, shapes);
+    const populate = ({ x, y }) => populator.populate(x, y).items;
     const { chunkSize } = worldConfig;
     const { towns, sites, roads } = layout.roadNetwork;
     const fixedAssets = ['ground', 'plazaGround', 'center'];
+    const lairItems = populate(worldConfig.lair).filter(item => item.asset.asset === 'spikeRock');
+    assert.ok(lairItems.length > 15, 'the lair is ringed with rocks');
+    assert.ok(lairItems.every(item => Math.abs(Math.atan2(item.y, item.x - worldConfig.lair.x)) > 0.3), 'the ring is open on the village side');
 
     const chunkOf = point => ({ x: Math.round(point.x / chunkSize) * chunkSize, y: Math.round(point.y / chunkSize) * chunkSize });
     // Every place, and a few chunks crossed by each main road.
     const roadChunks = roads.filter(road => road.kind === 'main').flatMap(road => [0.3, 0.6].map(ratio => chunkOf(road.points[Math.floor(road.points.length * ratio)])));
-    const chunks = [...towns, ...sites.slice(0, 5), ...roadChunks];
+    const chunks = [...towns, ...sites.slice(0, 5), ...roadChunks, worldConfig.lair];
     let forestChunk;
     for (let x = -14; x <= 14 && !forestChunk; x++) {
         const chunk = { x: x * chunkSize, y: chunkSize };
@@ -256,8 +335,8 @@ test('chunk population is reproducible, keeps solid items apart and off the road
     chunks.push(forestChunk);
 
     for (const chunk of chunks) {
-        const items = populator.populate(chunk.x, chunk.y);
-        assert.deepEqual(populator.populate(chunk.x, chunk.y), items);
+        const items = populate(chunk);
+        assert.deepEqual(populate(chunk), items);
         for (const item of items) {
             assert.ok(Math.abs(item.x - chunk.x) <= 250 && Math.abs(item.y - chunk.y) <= 250);
             // Grass may grow onto the road border, never in its middle; other items stay off the road.
@@ -277,14 +356,14 @@ test('chunk population is reproducible, keeps solid items apart and off the road
         }
     }
 
-    const roadGrass = chunks.flatMap(chunk => populator.populate(chunk.x, chunk.y)).filter(item => item.asset.asset === 'grass' && layout.isNearRoad(item, 0));
+    const roadGrass = chunks.flatMap(populate).filter(item => item.asset.asset === 'grass' && layout.isNearRoad(item, 0));
     assert.ok(roadGrass.length > 0, 'grass blurs the road borders');
 
-    const assetsIn = chunk => populator.populate(chunk.x, chunk.y).map(item => item.asset.asset);
+    const assetsIn = chunk => populate(chunk).map(item => item.asset.asset);
     const forestItems = assetsIn(forestChunk);
     assert.ok(forestItems.includes('grass') && forestItems.includes('tree'));
     const town = towns[0];
-    const townItems = populator.populate(town.x, town.y);
+    const townItems = populate(town);
     assert.ok(!townItems.some(item => item.asset.asset === 'grass'));
     assert.ok(townItems.some(item => item.asset.asset === 'center' && item.x === town.x && item.y === town.y));
     assert.ok(townItems.some(item => item.asset.asset === 'house'));
@@ -295,7 +374,7 @@ test('chunk population is reproducible, keeps solid items apart and off the road
     const camp = sites.find(site => site.zone === ZoneType.camp);
     assert.ok(assetsIn(camp).includes('rock'));
     for (const site of [hamlet, camp]) {
-        const clearing = populator.populate(site.x, site.y).filter(item => item.asset.kind === 'biome' && Math.hypot(item.x - site.x, item.y - site.y) < 80);
+        const clearing = populate(site).filter(item => item.asset.kind === 'biome' && Math.hypot(item.x - site.x, item.y - site.y) < 80);
         assert.equal(clearing.length, 0, `forest inside the clearing at ${site.x}/${site.y}`);
     }
 });

@@ -1,14 +1,14 @@
 import { distance2D, type Point2D } from '../../math/geometry';
 import { worldConfig } from './world-config';
 
-const { hub } = worldConfig;
+const { hub, lair } = worldConfig;
 
 /** No enemy comes closer than this to the hub center. Inside, the player is safe and enemies give up. */
 const enemyLimitRadius = hub.radius + hub.enemyMargin;
 
-/** Whether an enemy may appear at this ground position. */
+/** Whether a forest enemy may appear at this ground position: away from the village and from the lair. */
 export function isEnemySpawnAllowed(point: Point2D): boolean {
-    return distance2D(point, hub) >= hub.safeRadius;
+    return distance2D(point, hub) >= hub.safeRadius && distance2D(point, lair) > lair.safeRadius;
 }
 
 /** Inside the area that enemies never enter. */

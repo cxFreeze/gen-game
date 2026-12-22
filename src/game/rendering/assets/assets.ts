@@ -50,6 +50,9 @@ interface LoadedModel {
     asset: GG3DAsset;
 }
 
+/** Glow around the projectiles: its size, as a ratio of the projectile, and its opacity. */
+const projectileHalo = { size: 1.5, opacity: 0.3 };
+
 /** Colors of the projectiles; those of the enemies are the colors of their shooters. */
 export const projectileColors: Readonly<Record<ProjectileStyle, Color3>> = {
     player: new Color3(1, 0.95, 0.75),
@@ -66,9 +69,10 @@ const groundTileSize = worldConfig.chunkSize / 2;
 export const townGroundTextureSize = 50;
 /** Width of the band where a round ground fades into the grass. */
 const groundFringe = 30;
-/** Roads are a lighter earth than the town grounds they cross, camps a darker, trampled one. */
+/** Roads are a lighter earth than the town grounds they cross, camps a darker, trampled one, and the lair a burnt one. */
 const roadTint = new Color3(1.2, 1.1, 0.95);
 const campTint = new Color3(0.8, 0.75, 0.7);
+const lairTint = new Color3(0.42, 0.36, 0.42);
 
 export class AssetManager {
     private static library: AssetLibrary | undefined;
@@ -230,6 +234,7 @@ export class AssetManager {
                 [ZoneType.hub]: this.createZoneCollection(),
                 [ZoneType.hamlet]: this.createZoneCollection(),
                 [ZoneType.camp]: this.createZoneCollection(),
+                [ZoneType.lair]: this.createZoneCollection(),
             },
             projectiles: {
                 player: this.createProjectile(scene, 'player'),
@@ -305,10 +310,17 @@ export class AssetManager {
         const campGroundMaterial = this.createEarthMaterial(scene, 'campGround', campTint, { zOffset: 10 });
         const campGround = this.createDiscGround(scene, 'campGround', { radius: worldConfig.sites.campRadius, textureSize: townGroundTextureSize, fringe: groundFringe }, campGroundMaterial, 'ground');
         library.zoneAssets[ZoneType.camp] = { ...this.createZoneCollection(), ground: [campGround], rock: library.biomeAssets[BiomeType.forest].rock };
+
+        const lairGroundMaterial = this.createEarthMaterial(scene, 'lairGround', lairTint, { zOffset: 10 });
+        const lairGround = this.createDiscGround(scene, 'lairGround', { radius: worldConfig.lair.radius, textureSize: townGroundTextureSize, fringe: groundFringe }, lairGroundMaterial, 'ground');
+        library.zoneAssets[ZoneType.lair].ground.push(lairGround);
     }
 
     private static createZoneCollection(): ZoneAssetCollection {
-        return { ground: [], plazaGround: [], house: [], center: [], tower: [], rock: [] };
+        return {
+            ground: [], plazaGround: [], house: [], center: [], tower: [], rock: [],
+            bell: [], cauldron: [], anvil: [], telescope: [], spikeRock: [],
+        };
     }
 
     /** A flat disc, placed at the center of its chunk. */
@@ -337,7 +349,15 @@ export class AssetManager {
 
     /** One source mesh per style: its instances share its material. */
     private static createProjectile(scene: Scene, style: ProjectileStyle): Mesh {
-        const projectile = MeshBuilder.CreateSphere(`projectile-${style}`, { diameter: 1, segments: 8 }, scene);
+        // The halo and the core are one mesh, for a single draw call. The core comes last, so it is drawn over the halo.
+        const halo = this.createProjectileSphere(scene, projectileHalo.size, projectileHalo.opacity);
+        const core = this.createProjectileSphere(scene, 1, 1);
+        const projectile = Mesh.MergeMeshes([halo, core], true);
+        if (!projectile) {
+            throw new Error(`Unable to create the projectile: ${style}`);
+        }
+        projectile.name = `projectile-${style}`;
+        projectile.hasVertexAlpha = true;
         projectile.isVisible = false;
         projectile.isPickable = false;
 
@@ -348,5 +368,12 @@ export class AssetManager {
         material.alpha = 0.95;
         projectile.material = material;
         return projectile;
+    }
+
+    private static createProjectileSphere(scene: Scene, diameter: number, opacity: number): Mesh {
+        const sphere = MeshBuilder.CreateSphere('projectile-part', { diameter, segments: 8 }, scene);
+        const colors = Array.from({ length: sphere.getTotalVertices() }, () => [1, 1, 1, opacity]).flat();
+        sphere.setVerticesData(VertexBuffer.ColorKind, colors);
+        return sphere;
     }
 }

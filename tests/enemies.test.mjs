@@ -12,9 +12,13 @@ const { enemyConfig } = load('gameplay/enemies/enemy-config');
 const { ProjectileSystem } = load('gameplay/projectiles/projectile-system');
 const { World } = load('gameplay/world/world');
 const { WorldLayout } = load('gameplay/world/world-layout');
+const { EncounterSystem } = load('gameplay/world/encounter-system');
 const { worldConfig } = load('gameplay/world/world-config');
 const { playerConfig } = load('gameplay/player/player-config');
 Random.setSeed('enemies');
+// Grass takes no space, and most of the time to fill a chunk.
+const forest = load('gameplay/world/biomes').Biomes.biomes[load('gameplay/world/world-types').BiomeType.forest];
+forest.items = forest.items.filter(({ isGroundCover }) => !isGroundCover);
 
 const frame = 16;
 const { hub } = worldConfig;
@@ -54,6 +58,7 @@ function createField({ playerPosition = far, isWall = () => false } = {}) {
                 hasLineOfSight: () => view.hasSight,
                 present: state => body.presentations.push(state),
                 showDamage() {},
+                showRecovery() {},
                 showDeath: () => body.isDead = true,
                 dispose() {},
             };
@@ -236,11 +241,11 @@ test('no enemy of the world appears in the safe zone', () => {
         initializeWorld() {}, loadChunk() {},
         unloadChunk: (chunk, onUnloaded) => onUnloaded(),
     };
-    const system = { deleteEnemyChunk() {}, spawnEnemy: ({ position }) => {
+    const system = { deleteEnemyChunk() {}, onEnemyDeath: () => () => {}, spawnEnemy: ({ position }) => {
         spawned.push(position);
         return true;
     } };
-    const world = new World(layout, view, system);
+    const world = new World(layout, view, system, new EncounterSystem(layout.places, system, () => {}));
     for (let x = hub.x; x > hub.x - 3500; x -= 500) {
         for (const y of [-1000, 0, 1000]) {
             world.update({ x, y: 0, z: y }, 0);

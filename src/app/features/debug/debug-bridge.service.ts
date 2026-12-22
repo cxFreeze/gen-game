@@ -10,6 +10,7 @@ export interface DebugBridgeSnapshot {
     readonly player: DebugSnapshot['player'] | null;
     readonly enemyCount: number;
     readonly enemies: DebugSnapshot['enemies'];
+    readonly places: DebugSnapshot['places'];
 }
 
 export interface DebugBridge {
@@ -48,6 +49,7 @@ export class DebugBridgeService {
             player: game?.player ?? null,
             enemyCount: game?.enemies.length ?? 0,
             enemies: game?.enemies ?? [],
+            places: game?.places ?? [],
         };
     }
 }

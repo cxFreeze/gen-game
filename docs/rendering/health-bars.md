@@ -3,7 +3,8 @@
 Implemented in `src/game/rendering/characters/character-health-bar.ts`.
 
 - Created only when a character loses health; removed 10 s after the last hit, or when the character dies or is disposed.
-- Floats above the model's visible bounds, faces the camera (`BILLBOARDMODE_ALL`), and is rescaled every frame so it keeps a constant size of 70 × 8 px on screen.
+- An enemy that is back home with all its health loses its bar at once (`EnemyBody.showRecovery`).
+- Floats above the model's visible bounds (for an enemy, at a fixed height measured on its model at rest, so that the bar does not follow its hops), faces the camera (`BILLBOARDMODE_ALL`), and is rescaled every frame so it keeps a constant size of 70 × 8 px on screen.
 - Health shrinks quickly (0.16 s); a light damage trail shows the previous value and follows after a short delay.
 
 ## Why one mesh with side-by-side quads

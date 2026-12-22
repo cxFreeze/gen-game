@@ -3,6 +3,8 @@ import type { EnemyAttackPhase } from '../enemies/enemy-attack';
 import type { EnemyState } from '../enemies/enemy-brain';
 import type { PlayerProfile } from '../progression/player-profile.interface';
 import type { EnemyAsset } from '../world/asset-types.interface';
+import type { PlaceKind, PlaceStatus } from '../world/place.interface';
+import type { Region } from '../world/regions';
 
 /** An item carried during the run. */
 export interface HudItem {
@@ -41,9 +43,10 @@ export interface UiInteraction {
 }
 
 /** Something that happened once, as opposed to a lasting state. */
-export interface GameEvent {
-    readonly type: 'item-obtained' | 'place-cleared' | 'chest-opened' | 'boss-defeated';
-}
+export type GameEvent =
+    | { readonly type: 'item-obtained' | 'chest-opened' | 'boss-defeated' }
+    /** The last enemy of a place has died. The position is the center of the place. */
+    | { readonly type: 'place-cleared', readonly place: PlaceKind, readonly x: number, readonly y: number };
 
 /** Everything the interface shows, as plain data. */
 export interface UiSnapshot {
@@ -51,6 +54,16 @@ export interface UiSnapshot {
     readonly runState: RunState;
     readonly interaction: UiInteraction | null;
     readonly profile: PlayerProfile;
+}
+
+export interface DebugPlace {
+    readonly kind: PlaceKind;
+    readonly x: number;
+    readonly y: number;
+    readonly region: Region;
+    readonly status: PlaceStatus;
+    /** Null when unknown: the lair has no boss yet. */
+    readonly remainingEnemies: number | null;
 }
 
 export interface DebugEnemy {
@@ -91,8 +104,10 @@ export interface DebugPlayer {
 /** State of the session for development tools, in world coordinates on the ground. */
 export interface DebugSnapshot {
     readonly player: DebugPlayer & {
+        readonly region: Region;
         /** Projectiles in flight, by side. */
         readonly projectiles: Readonly<Record<Faction, number>>;
     };
     readonly enemies: readonly DebugEnemy[];
+    readonly places: readonly DebugPlace[];
 }

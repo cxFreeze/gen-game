@@ -39,8 +39,8 @@ function createRoadMesh(scene: Scene, road: Road, name: string, layer: number): 
     const total = sections[sections.length - 1].travelled;
     const halfWidth = road.width / 2;
     // An end on another road stays opaque, so that no grass shows at a crossing, even at a right angle:
-    // branches start on a road, links start and end on the main roads.
-    const fadesAt = { start: road.kind === 'main', end: road.kind !== 'link' };
+    // branches start on a road, links start and end on the main roads. Main and lair roads start in a place.
+    const fadesAt = { start: road.kind === 'main' || road.kind === 'lair', end: road.kind !== 'link' };
     const leftWobble = createWobble(`${name}left`, wobbleWaves);
     const rightWobble = createWobble(`${name}right`, wobbleWaves);
 

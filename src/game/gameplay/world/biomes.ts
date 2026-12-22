@@ -43,10 +43,6 @@ export class Biomes {
                     placement: { safeZone: 25, displacementRatio: 0.2, sizeRatio: 0.3 },
                 },
             ],
-            enemySpawns: [{
-                enemy: 'blob',
-                spawnRate: 0.2,
-            }],
         },
     };
 
@@ -77,10 +73,6 @@ export class Biomes {
                     placement: { safeZone: 80, displacementRatio: 0.3, sizeRatio: 0.2 },
                 },
             ],
-            enemySpawns: [{
-                enemy: 'blob',
-                spawnRate: 4,
-            }],
         },
         // The starting town: a small fixed ring of houses around the plaza, open to the south (the player spawn) and to the east (the world).
         [ZoneType.hub]: {
@@ -95,16 +87,18 @@ export class Biomes {
                     asset: 'plazaGround',
                     chunkPlacement: { x: 0, y: 0, z: 0 },
                 },
-                {
-                    asset: 'center',
-                    chunkPlacement: { x: 0, y: 0, z: 0, variant: 0 },
-                },
-                { asset: 'house', chunkPlacement: aroundPlaza(0, 115, hubHouse.large) },
-                { asset: 'house', chunkPlacement: aroundPlaza(-65, 125, hubHouse.small) },
-                { asset: 'house', chunkPlacement: aroundPlaza(60, 120, hubHouse.narrow) },
-                { asset: 'house', chunkPlacement: aroundPlaza(-110, 120, hubHouse.narrow) },
-                { asset: 'house', chunkPlacement: aroundPlaza(140, 125, hubHouse.small) },
-                { asset: 'tower', chunkPlacement: aroundPlaza(-150, 125) },
+                // Its front to the south, where the player starts.
+                { asset: 'bell', chunkPlacement: { x: 0, y: 0, z: 0, rotation: Math.PI } },
+                { asset: 'house', chunkPlacement: aroundPlaza(0, 165, hubHouse.large) },
+                { asset: 'house', chunkPlacement: aroundPlaza(40, 165, hubHouse.narrow) },
+                { asset: 'house', chunkPlacement: aroundPlaza(68, 165, hubHouse.small) },
+                { asset: 'house', chunkPlacement: aroundPlaza(138, 165, hubHouse.small) },
+                { asset: 'house', chunkPlacement: aroundPlaza(-45, 165, hubHouse.small) },
+                { asset: 'house', chunkPlacement: aroundPlaza(-90, 165, hubHouse.narrow) },
+                { asset: 'tower', chunkPlacement: aroundPlaza(-135, 170) },
+                { asset: 'cauldron', chunkPlacement: aroundPlaza(-75, 95) },
+                { asset: 'anvil', chunkPlacement: aroundPlaza(70, 105) },
+                { asset: 'telescope', chunkPlacement: aroundPlaza(-130, 120) },
             ],
         },
         // A few houses around a small clearing, on a main road or at the end of a branch; houses that would block a road are left out.
@@ -122,6 +116,21 @@ export class Biomes {
                 },
             ],
         },
+        // The clearing of the boss: dark earth in a circle of spiky rocks, open to the west, where the roads come in.
+        [ZoneType.lair]: {
+            ground: 'ground',
+            clearingRadius: worldConfig.lair.radius,
+            items: [
+                {
+                    asset: 'ground',
+                    chunkPlacement: { x: 0, y: 0, z: 0 },
+                },
+                {
+                    asset: 'spikeRock',
+                    ringPlacement: { radius: 200, count: { min: 32, max: 36 }, sizeRatio: 0.3, hasRandomRotation: true, opening: { angle: -90, width: 40 } },
+                },
+            ],
+        },
         // A bare dirt clearing ringed with rocks, crowded with monsters.
         [ZoneType.camp]: {
             ground: 'ground',
@@ -136,10 +145,6 @@ export class Biomes {
                     ringPlacement: { radius: 65, count: { min: 6, max: 9 }, sizeRatio: 0.4 },
                 },
             ],
-            enemySpawns: [{
-                enemy: 'blob',
-                spawnRate: 3,
-            }],
         },
     };
 

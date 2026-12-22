@@ -25,6 +25,7 @@ export interface ModelDefinition {
 }
 
 const forest = (asset: Biome3DAssetType): ModelSlot => ({ kind: 'biome', biome: BiomeType.forest, asset });
+const lair = (asset: ZoneAssetType): ModelSlot => ({ kind: 'zone', zone: ZoneType.lair, asset });
 const town = (asset: ZoneAssetType): ModelSlot => ({ kind: 'zone', zone: ZoneType.town, asset });
 
 const tree: Asset3DSettings = { isStatic: true, scale: 75 };
@@ -46,6 +47,8 @@ export const modelDefinitions: readonly ModelDefinition[] = [
     { name: 'spiker', file: 'enemies/spiker.glb', slot: { kind: 'enemy', asset: 'spiker' }, settings: { scale: 10 } },
     { name: 'lancer', file: 'enemies/lancer.glb', slot: { kind: 'enemy', asset: 'lancer' }, settings: { scale: 10 } },
     { name: 'brute', file: 'enemies/brute.glb', slot: { kind: 'enemy', asset: 'brute' }, settings: { scale: 10 } },
+    // In the units of the enemy models: it takes the scale of the elite that wears it.
+    { name: 'elite-crown', file: 'enemies/elite-crown.glb', slot: { kind: 'world', asset: 'eliteCrown' }, settings: { ignoreCollisions: true, isPickable: false } },
 
     { name: 'tree1', file: 'forest/tree1.glb', slot: forest('tree'), settings: tree },
     { name: 'tree2', file: 'forest/tree2.glb', slot: forest('tree'), settings: tree },
@@ -61,4 +64,10 @@ export const modelDefinitions: readonly ModelDefinition[] = [
     { name: 'tower', file: 'town/tower.glb', slot: town('tower'), settings: { isStatic: true, scale: 100, colliderSize: 0.8 } },
     { name: 'center1', file: 'town/statue1.glb', slot: town('center'), settings: { ...townCenter, scale: 12 } },
     { name: 'center2', file: 'town/statue2.glb', slot: town('center'), settings: { ...townCenter, scale: 20 } },
+    { name: 'bell', file: 'town/bell.glb', slot: town('bell'), settings: { isStatic: true, scale: 10 } },
+    { name: 'cauldron', file: 'town/cauldron.glb', slot: town('cauldron'), settings: { isStatic: true, scale: 10 } },
+    { name: 'anvil', file: 'town/anvil.glb', slot: town('anvil'), settings: { isStatic: true, scale: 10 } },
+    { name: 'telescope', file: 'town/telescope.glb', slot: town('telescope'), settings: { isStatic: true, scale: 10 } },
+
+    { name: 'spikeRock', file: 'lair/spike-rock.glb', slot: lair('spikeRock'), settings: { isStatic: true, scale: 10 } },
 ];

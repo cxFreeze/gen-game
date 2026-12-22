@@ -43,4 +43,6 @@ export interface EnemyPresentation {
 export interface EnemyBody extends CharacterBody {
     /** Called once per frame while the enemy lives; `showDeath` and `dispose` end every announcement. */
     present(state: EnemyPresentation): void;
+    /** The enemy is back home with all its health: nothing is left to show of its wounds. */
+    showRecovery(): void;
 }

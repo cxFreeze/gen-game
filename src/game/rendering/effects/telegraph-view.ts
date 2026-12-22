@@ -1,0 +1,183 @@
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import type { EnemyAttackKind, EnemyAttackPresentation } from '../../gameplay/enemies/enemy-presentation.interface';
+import type { Position } from '../../math/position';
+import { groundMarkAlphaIndex } from '../world/soft-edge';
+
+const markColor = new Color3(1, 0.08, 0.05);
+/** Above the highest road. */
+const markHeight = 1.2;
+
+// Opacities go from 0 to 1, sizes are world units.
+const snipeLine = { width: 2.2, lockedWidth: 4, opacity: 0.4, lockedOpacity: 0.95 };
+const chargeLane = { opacity: 0.3, lockedOpacity: 0.55 };
+/** Opacity of the part of the lane that is not filled yet, as a ratio of the filled part. */
+const emptyLaneRatio = 0.35;
+const leapDisc = { startOpacity: 0.15, endOpacity: 0.45 };
+/** Radii are ratios of the radius of the enemy. */
+const burstRing = { startRadius: 1.2, endRadius: 2.6, startOpacity: 0.35, endOpacity: 0.85, thickness: 0.09 };
+
+const circleSegments = 40;
+
+type MarkedAttack = Exclude<EnemyAttackKind, 'shot' | 'fan'>;
+
+function isMarked(kind: EnemyAttackKind): kind is MarkedAttack {
+    return kind !== 'shot' && kind !== 'fan';
+}
+
+/**
+ * The mark on the ground that announces the attack of one enemy, during its windup only.
+ * Its mesh is created by the first marked attack, then hidden and shown again.
+ */
+export class TelegraphView {
+    private static readonly materialByScene = new WeakMap<Scene, StandardMaterial>();
+    private mesh: Mesh | undefined;
+    private meshKind: MarkedAttack | undefined;
+    /** Ends of the two parts of a lane, in lengths of the lane. */
+    private readonly lanePositions = new Float32Array(8 * 3);
+
+    constructor(private readonly name: string, private readonly scene: Scene) {}
+
+    present(attack: EnemyAttackPresentation | null, position: Position, radius: number) {
+        if (attack?.phase !== 'windup' || !isMarked(attack.kind)) {
+            this.hide();
+            return;
+        }
+        const mesh = this.getMesh(attack.kind);
+        mesh.isVisible = true;
+        mesh.position.set(position.x, markHeight, position.z);
+        const { progress, direction, isDirectionLocked, length } = attack;
+        switch (attack.kind) {
+            case 'snipe':
+                mesh.rotation.y = direction;
+                mesh.scaling.set(isDirectionLocked ? snipeLine.lockedWidth : snipeLine.width, 1, length);
+                mesh.visibility = isDirectionLocked ? snipeLine.lockedOpacity : snipeLine.opacity;
+                break;
+            case 'charge':
+                mesh.rotation.y = direction;
+                // The front of the body goes further than its center.
+                mesh.scaling.set(radius * 2, 1, length + radius);
+                mesh.visibility = isDirectionLocked ? chargeLane.lockedOpacity : chargeLane.opacity;
+                this.fillLane(mesh, progress);
+                break;
+            case 'leap':
+                mesh.position.x += Math.sin(direction) * length;
+                mesh.position.z += Math.cos(direction) * length;
+                mesh.scaling.set(radius, 1, radius);
+                mesh.visibility = leapDisc.startOpacity + (leapDisc.endOpacity - leapDisc.startOpacity) * progress;
+                break;
+            case 'ring': {
+                const size = radius * (burstRing.startRadius + (burstRing.endRadius - burstRing.startRadius) * progress);
+                mesh.scaling.set(size, 1, size);
+                mesh.visibility = burstRing.startOpacity + (burstRing.endOpacity - burstRing.startOpacity) * progress;
+                break;
+            }
+        }
+    }
+
+    hide() {
+        if (this.mesh) {
+            this.mesh.isVisible = false;
+        }
+    }
+
+    dispose() {
+        this.mesh?.dispose();
+        this.mesh = undefined;
+    }
+
+    private getMesh(kind: MarkedAttack): Mesh {
+        if (this.mesh && this.meshKind === kind) {
+            return this.mesh;
+        }
+        this.mesh?.dispose();
+        // Rays of shots and sight ignore this prefix.
+        const mesh = new Mesh(`noproj-telegraph-${this.name}`, this.scene);
+        this.createShape(kind).applyToMesh(mesh, kind === 'charge');
+        mesh.hasVertexAlpha = kind === 'charge';
+        mesh.material = this.getMaterial();
+        mesh.alphaIndex = groundMarkAlphaIndex;
+        mesh.isPickable = false;
+        this.mesh = mesh;
+        this.meshKind = kind;
+        return mesh;
+    }
+
+    private getMaterial() {
+        const existingMaterial = TelegraphView.materialByScene.get(this.scene);
+        if (existingMaterial) {
+            return existingMaterial;
+        }
+        // The scene owns this material. The opacity of a mark is the visibility of its mesh.
+        const material = new StandardMaterial('telegraph-material', this.scene);
+        material.disableLighting = true;
+        material.emissiveColor = markColor;
+        material.backFaceCulling = false;
+        TelegraphView.materialByScene.set(this.scene, material);
+        return material;
+    }
+
+    private createShape(kind: MarkedAttack): VertexData {
+        switch (kind) {
+            case 'snipe':
+                return this.createFlatShape([-0.5, 0, 0, 0.5, 0, 0, 0.5, 0, 1, -0.5, 0, 1], [0, 1, 2, 0, 2, 3]);
+            case 'charge': {
+                this.setLaneFill(0);
+                const lane = this.createFlatShape(this.lanePositions, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+                lane.colors = [1, emptyLaneRatio].flatMap(opacity => Array.from({ length: 4 }, () => [1, 1, 1, opacity]).flat());
+                return lane;
+            }
+            case 'leap':
+                return this.createCircle(0);
+            case 'ring':
+                return this.createCircle(1 - burstRing.thickness);
+        }
+    }
+
+    /** A flat circle of radius 1, open up to its inner radius. */
+    private createCircle(innerRadius: number): VertexData {
+        const positions: number[] = [];
+        const indices: number[] = [];
+        for (let segment = 0; segment < circleSegments; segment++) {
+            const angle = 2 * Math.PI * segment / circleSegments;
+            const [x, z] = [Math.sin(angle), Math.cos(angle)];
+            positions.push(x * innerRadius, 0, z * innerRadius, x, 0, z);
+            const inner = segment * 2;
+            const nextInner = (segment + 1) % circleSegments * 2;
+            indices.push(inner, inner + 1, nextInner + 1, inner, nextInner + 1, nextInner);
+        }
+        return this.createFlatShape(positions, indices);
+    }
+
+    private createFlatShape(positions: number[] | Float32Array, indices: number[]): VertexData {
+        const shape = new VertexData();
+        shape.positions = positions;
+        shape.indices = indices;
+        shape.normals = Array.from({ length: positions.length / 3 }, () => [0, 1, 0]).flat();
+        return shape;
+    }
+
+    /** Fills the lane from the enemy to its end as the attack gets ready. */
+    private fillLane(mesh: Mesh, ratio: number) {
+        this.setLaneFill(ratio);
+        mesh.updateVerticesData(VertexBuffer.PositionKind, this.lanePositions);
+    }
+
+    private setLaneFill(ratio: number) {
+        this.setLanePart(0, 0, ratio);
+        this.setLanePart(1, ratio, 1);
+    }
+
+    private setLanePart(part: number, start: number, end: number) {
+        const { lanePositions } = this;
+        for (let corner = 0; corner < 4; corner++) {
+            const offset = (part * 4 + corner) * 3;
+            lanePositions[offset] = corner === 0 || corner === 3 ? -0.5 : 0.5;
+            lanePositions[offset + 2] = corner < 2 ? start : end;
+        }
+    }
+}

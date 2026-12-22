@@ -51,7 +51,8 @@ export class CharacterHealthBar {
     private isVisible = false;
     private isDisposed = false;
 
-    constructor(private readonly characterMesh: AbstractMesh, private readonly onFinished: () => void) {
+    /** Without a height above the origin of the character, the bar follows the visible bounds of its model. */
+    constructor(private readonly characterMesh: AbstractMesh, private readonly onFinished: () => void, private readonly height?: number) {
         this.scene = characterMesh.getScene();
         this.bar = this.createBar();
         this.bar.setEnabled(false);
@@ -168,8 +169,14 @@ export class CharacterHealthBar {
         if (!camera) {
             return;
         }
-        const bounds = this.characterMesh.getHierarchyBoundingVectors(true, mesh => mesh.isVisible && mesh.isEnabled());
-        this.bar.position.set((bounds.min.x + bounds.max.x) / 2, bounds.max.y * 1.2, (bounds.min.z + bounds.max.z) / 2);
+        if (this.height === undefined) {
+            const bounds = this.characterMesh.getHierarchyBoundingVectors(true, mesh => mesh.isVisible && mesh.isEnabled());
+            this.bar.position.set((bounds.min.x + bounds.max.x) / 2, bounds.max.y * 1.2, (bounds.min.z + bounds.max.z) / 2);
+        }
+        else {
+            const { x, y, z } = this.characterMesh.position;
+            this.bar.position.set(x, y + this.height, z);
+        }
         const engine = this.scene.getEngine();
         const viewportHeight = engine.getRenderHeight() * engine.getHardwareScalingLevel() * camera.viewport.height;
         let depth = 1;

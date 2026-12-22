@@ -173,9 +173,12 @@ export class EnemySystem {
     /** Debug removal. The enemies of the world come back when their chunk loads again. */
     removeEnemies() {
         for (const enemy of this.activeEnemies.keys()) {
-            enemy.dispose();
+            // A death that has not been announced yet still counts.
+            if (!enemy.isDead) {
+                this.activeEnemies.delete(enemy);
+                enemy.dispose();
+            }
         }
-        this.activeEnemies.clear();
     }
 
     getDebugEnemies(): DebugEnemy[] {

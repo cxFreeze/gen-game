@@ -24,12 +24,14 @@ export class ProjectileTrajectory {
     private readonly direction: number;
     private currentPosition: Position;
     private remainingDistance: number;
+    private readonly isStoppedByObstacle: boolean;
 
     constructor(infos: Pick<ProjectileInfos, 'speed' | 'direction' | 'range'>, origin: Position, obstacleDistance: number) {
         this.speed = infos.speed * 30;
         this.direction = infos.direction;
         this.currentPosition = { x: origin.x, y: origin.y, z: origin.z };
         this.remainingDistance = Math.max(0, Math.min(infos.range, obstacleDistance));
+        this.isStoppedByObstacle = obstacleDistance <= infos.range;
     }
 
     get position() {
@@ -38,6 +40,11 @@ export class ProjectileTrajectory {
 
     get hasReachedLimit() {
         return this.remainingDistance <= 0;
+    }
+
+    /** The way ends against an obstacle, not in the air at the end of the range. */
+    get hasHitObstacle() {
+        return this.isStoppedByObstacle && this.hasReachedLimit;
     }
 
     advance(deltaTime: number) {

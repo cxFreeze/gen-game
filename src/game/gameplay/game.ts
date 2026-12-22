@@ -4,9 +4,13 @@ import { ProjectileSystem } from './projectiles/projectile-system';
 import { WorldState } from './world/world-state';
 import { WorldLayout } from './world/world-layout';
 import { World } from './world/world';
+import { EncounterSystem } from './world/encounter-system';
+import type { PlaceState } from './world/place.interface';
+import { getRegion } from './world/regions';
+import { distance2D } from '../math/geometry';
 import { createPlayerProfile } from './progression/player-profile';
 import type { PlayerProfile } from './progression/player-profile.interface';
-import type { GameCommand } from './ui/ui-command.interface';
+import type { DebugPlaceTarget, GameCommand } from './ui/ui-command.interface';
 import type { DebugSnapshot, GameEvent, UiSnapshot } from './ui/ui-snapshot.interface';
 import type { GameView } from './game-view.interface';
 
@@ -23,6 +27,7 @@ export class Game {
     readonly player;
     private readonly enemies;
     private readonly projectiles;
+    private readonly encounters;
     private readonly world;
     private readonly spawn = new WorldState();
     private readonly events: GameEvent[] = [];
@@ -34,7 +39,9 @@ export class Game {
         const playerBody = view.createPlayer({ x: this.spawn.playerInitX, y: 0, z: this.spawn.playerInitY });
         this.player = new Player(playerBody, this.projectiles);
         this.enemies = new EnemySystem(this.player, this.projectiles, view);
-        this.world = new World(layout, view, this.enemies);
+        this.encounters = new EncounterSystem(layout.places, this.enemies,
+            ({ kind, x, y }) => this.events.push({ type: 'place-cleared', place: kind, x, y }));
+        this.world = new World(layout, view, this.enemies, this.encounters);
         this.world.update(this.player.position, 0);
     }
 
@@ -54,6 +61,9 @@ export class Game {
                 break;
             case 'debugTeleport':
                 this.player.teleport(command.x, command.y);
+                break;
+            case 'debugTeleportToPlace':
+                this.teleportToPlace(command.place);
                 break;
             case 'debugReturnToVillage':
                 this.player.teleport(this.spawn.playerInitX, this.spawn.playerInitY);
@@ -92,6 +102,28 @@ export class Game {
         }
     }
 
+    /** To the edge of the closest place of a kind; places already cleared come last. */
+    private teleportToPlace(target: DebugPlaceTarget) {
+        const { x, z } = this.player.position;
+        const isTarget = ({ kind, isPeaceful }: PlaceState) => {
+            switch (target) {
+                case 'occupiedHamlet':
+                    return kind === 'hamlet' && !isPeaceful;
+                case 'peacefulHamlet':
+                    return kind === 'hamlet' && isPeaceful;
+                default:
+                    return kind === target;
+            }
+        };
+        const [closest] = this.encounters.getPlaces().filter(isTarget).sort((first, second) =>
+            Number(first.status === 'cleared') - Number(second.status === 'cleared')
+            || distance2D(first, { x, y: z }) - distance2D(second, { x, y: z }));
+        if (closest) {
+            const edge = this.world.findPlaceEdge(closest);
+            this.player.teleport(edge.x, edge.y);
+        }
+    }
+
     getUiSnapshot(): UiSnapshot {
         return {
             hud: {
@@ -119,14 +151,17 @@ export class Game {
         return {
             player: {
                 ...this.player.getDebugState(),
+                region: getRegion(this.player.position.x),
                 projectiles: { player: this.projectiles.countByFaction('player'), enemy: this.projectiles.countByFaction('enemy') },
             },
             enemies: this.enemies.getDebugEnemies(),
+            places: this.encounters.getPlaces().map(({ kind, x, y, region, status, remainingEnemies }) => ({ kind, x, y, region, status, remainingEnemies })),
         };
     }
 
     dispose() {
         this.world.dispose();
+        this.encounters.dispose();
         this.projectiles.dispose();
         this.enemies.dispose();
         this.player.dispose();

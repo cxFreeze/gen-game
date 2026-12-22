@@ -33,7 +33,7 @@ Speeds are in world units per second. The cooldown starts with the strike, or at
 - **`wander`**: walks, at 60% of its speed, to a point within the wander radius of its spawn point. It never leaves that radius.
 - **`alert`**: turns to the player for 0.4 s.
 - **`engage`**: the behavior of the type.
-- **`return`**: walks home without attacking and ignores everything, then recovers all its health. An enemy that cannot get home in three times the expected duration settles where it is.
+- **`return`**: walks home without attacking and ignores everything, then recovers all its health, which hides its health bar. An enemy that cannot get home in three times the expected duration settles where it is.
 
 **Enters combat** when the player is seen within the detection range, is within 60% of it even unseen, hurts the enemy, or when a member of its group enters combat within 150.
 
@@ -75,7 +75,7 @@ Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 
 ## Spawning and deaths
 
-`EnemySystem.spawnEnemy({ type, position, chunk, slot, isElite?, groupId?, healthMultiplier?, projectileSpeedMultiplier? })` returns `false` when there is no room. A slot of a chunk stays empty after a death. For now, the enemies of a town or camp form one group and forest enemies have none.
+`EnemySystem.spawnEnemy({ type, position, chunk, slot, isElite?, groupId?, healthMultiplier?, projectileSpeedMultiplier? })` returns `false` when there is no room. A slot of a chunk stays empty after a death. The enemies of a place form one group; in the forest, only those that appear together do.
 
 `EnemySystem.onEnemyDeath(listener)` reports each death once: type, position, elite status, group, chunk and slot. It returns the function that unsubscribes.
 
@@ -84,6 +84,7 @@ Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 Gameplay describes, rendering draws (`enemy-presentation.interface.ts`).
 
 - `EnemyAppearance`, given once to `GameView.createEnemy`: `type`, `isElite`, `scale` (1 or 1.4), `radius` (`scale` included).
+- `EnemyBody.showRecovery`, called when an enemy that returned home gets all its health back: its health bar disappears.
 - `EnemyPresentation`, given to `EnemyBody.present` on every frame of a living enemy: `motion`, `motionProgress`, `movementSpeed`, and `attack` (`kind`, `phase`, `progress`, `direction`, `isDirectionLocked`, `length`). The meaning of each field is documented in the file.
 
-`EnemyView` (`rendering/characters/enemy-view.ts`) is an invisible cylinder with the model as its child. The cylinder moves, collides, blocks the view and gives the hit radius; the model is only decoration. Against the scenery, it uses 70% of its radius, so that big enemies can walk between trees. `present` draws nothing yet: neither animations, nor ground announcements, nor the elite crown.
+`EnemyView` (`rendering/characters/enemy-view.ts`) is an invisible cylinder with the model as its child. The cylinder moves, collides, blocks the view and gives the hit radius; the model is only decoration. Against the scenery, it uses 70% of its radius, so that big enemies can walk between trees. The animations, the ground announcements and the elite crown are described in [enemy-animation.md](../rendering/enemy-animation.md).

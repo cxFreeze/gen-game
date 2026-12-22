@@ -36,6 +36,10 @@ export class Projectile {
         return this.trajectory.hasReachedLimit || !isInWorldBounds(this.position.x, this.position.z, worldConfig.safeDrawWorldSize);
     }
 
+    get hasHitObstacle() {
+        return this.trajectory.hasHitObstacle;
+    }
+
     get isDestroyed() {
         return this.hasDestroyed;
     }
@@ -52,6 +56,7 @@ export class Projectile {
         this.body.setPosition(this.position);
     }
 
+    /** Ends on a character or an obstacle, with an impact. */
     destroy() {
         if (!this.hasDestroyed) {
             this.hasDestroyed = true;
@@ -60,6 +65,7 @@ export class Projectile {
         }
     }
 
+    /** Vanishes without an impact. */
     dispose() {
         if (!this.hasDestroyed) {
             this.hasDestroyed = true;

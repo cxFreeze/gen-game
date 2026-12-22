@@ -12,6 +12,8 @@ The rules live in `src/game/gameplay/`, without any rendering. The values are in
 
 ## Projectiles
 
+A projectile shows an impact when it hits a character or an obstacle. At the end of its range, or at the edge of the world, it simply vanishes.
+
 `ProjectileTrajectory` moves a projectile step by step (position += speed × elapsed time), so its direction may change on the way later. At most 300 projectiles are in flight: a new one replaces the oldest, without an impact effect.
 
 ## Player statistics

@@ -85,6 +85,7 @@ export class Enemy extends Character implements EnemyBrainBody {
 
     recover() {
         this.heal(this.maxHealth);
+        this.enemyBody.showRecovery();
     }
 
     onCombatStarted() {

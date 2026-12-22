@@ -1,18 +1,16 @@
-import type { Biome3DAssetType, BiomeAssetType, EnemyAsset, ZoneAssetType } from './asset-types.interface';
+import type { Biome3DAssetType, BiomeAssetType, ZoneAssetType } from './asset-types.interface';
 
 export enum BiomeType { forest = 1 }
-export enum ZoneType { town = 1, hub = 2, hamlet = 3, camp = 4 }
+export enum ZoneType { town = 1, hub = 2, hamlet = 3, camp = 4, lair = 5 }
 
 export interface Biome {
     ground: Biome3DAssetType;
     items: BiomeItem[];
-    enemySpawns?: EnemySpawn[];
 }
 
 export interface Zone {
     ground: ZoneAssetType;
     items: ZoneItem[];
-    enemySpawns?: EnemySpawn[];
     /**
      * Radius around the chunk center where no biome item grows; ground cover still grows outside it.
      * Without it, biome items fill the gaps of the whole chunk, except ground cover.
@@ -63,6 +61,10 @@ export interface RingPlacement {
     count: { min: number; max: number };
     /** Random size variation; 0 by default. */
     sizeRatio?: number;
+    /** Turns each item at random instead of facing it to the center. */
+    hasRandomRotation?: boolean;
+    /** Part of the ring left empty, in degrees; the angle is the one of `directionFromAngle`. */
+    opening?: { angle: number; width: number };
 }
 
 export interface FixedPlacement {
@@ -73,9 +75,4 @@ export interface FixedPlacement {
     rotation?: number;
     /** Visual variant, in catalog order; picked at random by default. */
     variant?: number;
-}
-
-export interface EnemySpawn {
-    enemy: EnemyAsset;
-    spawnRate: number;
 }

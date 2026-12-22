@@ -3,6 +3,8 @@ const chunkSize = 500;
 const worldSize = { length: 16 * 2 * chunkSize, height: 16 * 2 * chunkSize / 5 };
 const drawMargin = chunkSize + 30;
 const safeDrawWorldSize = { length: worldSize.length - drawMargin, height: worldSize.height - drawMargin };
+/** Center of the leftmost chunk on screen (the +x end). The boss lair mirrors it at the other end. */
+const hubX = Math.round((safeDrawWorldSize.length / 2 - chunkSize / 2) / chunkSize) * chunkSize;
 
 export const worldConfig = {
     chunkSize,
@@ -11,9 +13,9 @@ export const worldConfig = {
     safeDrawWorldSize,
     /** The starting town, at the center of the leftmost chunk on screen (the +x end), halfway up. */
     hub: {
-        x: Math.round((safeDrawWorldSize.length / 2 - chunkSize / 2) / chunkSize) * chunkSize,
+        x: hubX,
         y: 0,
-        radius: 180,
+        radius: 220,
         /** No enemy appears within this distance of the hub center. */
         safeRadius: 900,
         /** Enemies stay at least this far from the edge of the village. */
@@ -25,8 +27,21 @@ export const worldConfig = {
         /** Where the two main roads leave the hub, through gaps of its house ring: degrees clockwise on screen from north. */
         roadExitAngles: { north: 100, south: 175 },
     },
+    /** The clearing of the boss, at the opposite end of the world, open to the west: the hub side. */
+    lair: {
+        x: -hubX,
+        y: 0,
+        radius: 220,
+        /** No forest enemy appears within this distance of the lair center. */
+        safeRadius: 600,
+        /** Hamlets and camps, then road forks, keep at least this far from the lair center. */
+        siteMinDistance: 1100,
+        forkMinDistance: 800,
+    },
     /** The two main towns, one in the north half and one in the south half. */
     towns: {
+        /** Towns stay at least 1 750 away from the lair. */
+        minX: -hubX + 1750,
         /** Towns stay out of the left third of the world, on the hub side. */
         maxX: safeDrawWorldSize.length / 2 - safeDrawWorldSize.length / 3,
         plazaRadius: 60,
@@ -61,7 +76,9 @@ export const worldConfig = {
         count: 15,
         hamletsPerMainRoad: { min: 1, max: 2 },
         /** Share of hamlets among the places at the end of side roads; the others are camps. */
-        hamletChance: 0.4,
+        hamletChance: 0.3,
+        /** Share of the hamlets held by monsters; the first one along each main road is always peaceful. */
+        occupiedHamletChance: 0.5,
         minSpacing: 650,
         branchLength: { min: 700, max: 1200 },
         hamletRadius: 140,

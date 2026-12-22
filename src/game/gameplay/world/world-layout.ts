@@ -4,6 +4,8 @@ import { worldConfig } from './world-config';
 import { isInWorldBounds } from './world-bounds';
 import { BiomeType, ZoneType, type BiomeItem, type ZoneItem } from './world-types';
 import { Biomes } from './biomes';
+import type { Place, PlaceKind } from './place.interface';
+import { getRegion } from './regions';
 import { RoadNetwork } from './road-network';
 
 export type ItemLoadRequest = {
@@ -17,18 +19,37 @@ export type ItemLoadRequest = {
     zone: ZoneType;
 };
 
+const placeKinds: Readonly<Record<ZoneType, PlaceKind>> = {
+    [ZoneType.hub]: 'village',
+    [ZoneType.town]: 'town',
+    [ZoneType.hamlet]: 'hamlet',
+    [ZoneType.camp]: 'camp',
+    [ZoneType.lair]: 'lair',
+};
+
 export class WorldLayout extends WorldPlacement {
     readonly biome = BiomeType.forest;
     readonly ground = Biomes.biomes[BiomeType.forest].ground;
     readonly roadNetwork = new RoadNetwork();
+    /** The village, the towns, the hamlets and camps, then the lair. */
+    readonly places: readonly Place[];
     private readonly zones = new Map<string, ZoneType>();
 
     constructor() {
         super();
-        for (const site of [...this.roadNetwork.towns, ...this.roadNetwork.sites]) {
-            this.zones.set(this.getChunk(site.x, site.y), site.zone);
-        }
-        this.zones.set(this.getChunk(worldConfig.hub.x, worldConfig.hub.y), ZoneType.hub);
+        const { hub, lair } = worldConfig;
+        this.places = [
+            this.addPlace(hub, ZoneType.hub, true),
+            ...this.roadNetwork.towns.map(town => this.addPlace(town, town.zone, false)),
+            ...this.roadNetwork.sites.map(site => this.addPlace(site, site.zone, site.zone === ZoneType.hamlet && !site.isOccupied)),
+            this.addPlace(lair, ZoneType.lair, false),
+        ];
+    }
+
+    private addPlace({ x, y }: Point2D, zone: ZoneType, isPeaceful: boolean): Place {
+        const chunk = this.getChunk(x, y);
+        this.zones.set(chunk, zone);
+        return { kind: placeKinds[zone], x, y, chunk, region: getRegion(x), isPeaceful };
     }
 
     getItemsForChunk(x: number, y: number): ItemLoadRequest[] {
@@ -61,7 +82,7 @@ export class WorldLayout extends WorldPlacement {
         return isInWorldBounds(x, y, worldConfig.safeDrawWorldSize);
     }
 
-    /** Inside the clearing of the hub, a hamlet or a camp, where no biome item grows. */
+    /** Inside the clearing of the hub, a hamlet, a camp or the lair, where no biome item grows. */
     isInClearing(x: number, y: number) {
         const zone = this.zones.get(this.getChunk(x, y));
         const radius = zone ? Biomes.zones[zone].clearingRadius : undefined;

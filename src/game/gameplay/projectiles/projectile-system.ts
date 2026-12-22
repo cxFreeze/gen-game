@@ -32,8 +32,11 @@ export class ProjectileSystem {
                 continue;
             }
             const targets = projectile.faction === 'player' ? enemies : player;
-            if (targets.checkDamageCollisions(projectile) || projectile.hasReachedLimit) {
+            if (targets.checkDamageCollisions(projectile) || projectile.hasHitObstacle) {
                 projectile.destroy();
+            }
+            else if (projectile.hasReachedLimit) {
+                projectile.dispose();
             }
         }
         this.projectiles = this.projectiles.filter(projectile => !projectile.isDestroyed);

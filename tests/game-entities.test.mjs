@@ -7,6 +7,7 @@ const { Player } = loadTypeScript('../src/game/gameplay/player/player.ts', {}, {
 const { EnemySystem } = loadTypeScript('../src/game/gameplay/enemies/enemy-system.ts', {}, { Date });
 const { ProjectileSystem } = loadTypeScript('../src/game/gameplay/projectiles/projectile-system.ts', {}, { Date });
 const { World } = loadTypeScript('../src/game/gameplay/world/world.ts');
+const { EncounterSystem } = loadTypeScript('../src/game/gameplay/world/encounter-system.ts');
 const { Game } = loadTypeScript('../src/game/gameplay/game.ts', {}, { Date });
 const { createPlayerProfile } = loadTypeScript('../src/game/gameplay/progression/player-profile.ts');
 const { worldConfig } = loadTypeScript('../src/game/gameplay/world/world-config.ts');
@@ -40,6 +41,7 @@ function createBody(name = 'player') {
         showDamage(previousHealth, currentHealth, maxHealth) {
             body.damagePresentations.push({ previousHealth, currentHealth, maxHealth });
         },
+        showRecovery() {},
         showDeath() {
             body.deathCount++;
         },
@@ -287,9 +289,28 @@ test('projectile system updates adjacent expired projectiles and never skips one
     manager.update(noHit, noHit, 100);
     assert.equal(first.isDestroyed, true);
     assert.equal(second.isDestroyed, true);
-    assert.equal(view.projectileBodies.reduce((total, body) => total + body.impacts, 0), 2);
+    assert.equal(view.projectileBodies.reduce((total, body) => total + body.impacts, 0), 0, 'A projectile vanishes at the end of its range');
     manager.dispose();
     assert.equal(view.projectileBodies.reduce((total, body) => total + body.disposals, 0), 2);
+});
+
+test('a projectile shows an impact against an obstacle and on a character', () => {
+    const infos = { faction: 'enemy', shooterPosition: { x: 0, y: 0, z: 0 }, speed: 1, direction: 0, damage: 1, radius: 1, range: 50 };
+    const cases = [
+        { obstacleDistance: 2, hasHit: false, impacts: 1 },
+        { obstacleDistance: Infinity, hasHit: true, impacts: 1 },
+        { obstacleDistance: 60, hasHit: false, impacts: 0 },
+    ];
+    for (const { obstacleDistance, hasHit, impacts } of cases) {
+        const view = new TestGameView();
+        const createProjectile = view.createProjectile.bind(view);
+        view.createProjectile = () => Object.assign(createProjectile(), { obstacleDistance });
+        const manager = new ProjectileSystem(view);
+        manager.createProjectile(infos, 'enemy');
+        manager.update({ checkDamageCollisions: () => hasHit }, { checkDamageCollisions: () => false }, 5000);
+        const [body] = view.projectileBodies;
+        assert.deepEqual([body.impacts, body.disposals], [impacts, 1]);
+    }
 });
 
 function trackedEnemy(isFighting = false) {
@@ -337,20 +358,23 @@ function createWorldContext() {
     const layout = {
         getChunk: x => `${x}/0`, getChunksToLoad: chunk => [chunk], isInWorldBounds: () => true,
         getZoneForChunk: () => null, getItemsForChunk: () => [], getSpawnNumber: () => 1,
-        getRandomPositionInChunk: () => ({ x: 100, y: 100 }),
+        getRandomPositionInChunk: x => ({ x: x + 100, y: 100 }),
     };
     const view = new TestGameView();
     view.unloadChunk = (chunk, complete, shouldUnload) => unloads.push({ chunk, complete, shouldUnload });
     const enemies = new EnemySystem({ position: { x: 0, y: 0, z: 0 }, isDead: false }, new RecordedProjectiles(), view);
-    return { layout, view, enemies, unloads, created: view.enemyBodies };
+    const encounters = new EncounterSystem([], enemies, () => {});
+    return { layout, view, enemies, encounters, unloads, created: view.enemyBodies };
 }
 
 test('world cancels an obsolete chunk unload and discards pending spawning after disposal', () => {
     const fake = createWorldContext();
-    const world = new World(fake.layout, fake.view, fake.enemies);
+    const world = new World(fake.layout, fake.view, fake.enemies, fake.encounters);
     world.update({ x: 0, y: 0, z: 0 }, 0);
-    assert.equal(fake.created.length, 1);
+    const firstCount = fake.created.length;
+    assert.ok(firstCount > 0);
     world.update({ x: 500, y: 0, z: 0 }, 100);
+    const secondCount = fake.created.length;
     assert.equal(fake.unloads.length, 1);
     world.update({ x: 0, y: 0, z: 0 }, 0);
     assert.equal(fake.unloads[0].shouldUnload(), false);
@@ -358,7 +382,8 @@ test('world cancels an obsolete chunk unload and discards pending spawning after
     world.update({ x: 1000, y: 0, z: 0 }, 0);
     world.dispose();
     world.update({ x: 1000, y: 0, z: 0 }, 1000);
-    assert.equal(fake.created.length, 2);
+    assert.ok(secondCount > firstCount);
+    assert.equal(fake.created.length, secondCount, 'nothing appears after disposal');
     assert.equal(fake.unloads[0].shouldUnload(), false);
     fake.enemies.dispose();
 });
@@ -366,9 +391,10 @@ test('world cancels an obsolete chunk unload and discards pending spawning after
 test('world stops searching when a chunk has no valid enemy spawn position', () => {
     const fake = createWorldContext();
     fake.view.hasSpace = false;
-    const world = new World(fake.layout, fake.view, fake.enemies);
+    const world = new World(fake.layout, fake.view, fake.enemies, fake.encounters);
     world.update({ x: 0, y: 0, z: 0 }, 0);
-    assert.equal(fake.created.length, 200);
+    assert.ok(fake.created.length > 0 && fake.created.length <= 300, `${fake.created.length} attempts`);
+    assert.equal(fake.enemies.getDebugEnemies().length, 0);
     assert.ok(fake.created.every(body => body.disposeCount === 1));
     world.dispose();
     fake.enemies.dispose();
@@ -419,13 +445,14 @@ test('game creates and disposes enemies as its world loads and unloads chunks', 
             playerInitY = 0;
         } },
         './world/world-layout': { WorldLayout: class {
+            places = [];
             getChunk(x) { return `${x}/0`; }
             getChunksToLoad(chunk) { return [chunk]; }
             isInWorldBounds() { return true; }
             getZoneForChunk() { return null; }
             getItemsForChunk() { return []; }
             getSpawnNumber() { return 1; }
-            getRandomPositionInChunk(x) { return { x: x + 1000, y: 1000 }; }
+            getRandomPositionInChunk(x) { return { x: x + 230, y: 230 }; }
         } },
     });
     const playerBody = createBody();
@@ -433,18 +460,19 @@ test('game creates and disposes enemies as its world loads and unloads chunks', 
     const { enemyBodies } = view;
     const game = new ScheduledGame(view, createPlayerProfile());
     try {
-        assert.equal(enemyBodies.length, 1);
-        assert.equal(enemyBodies[0].disposeCount, 0);
+        const firstBodies = [...enemyBodies];
+        assert.ok(firstBodies.length > 0);
+        assert.ok(firstBodies.every(({ disposeCount }) => disposeCount === 0));
         playerBody.setPosition({ x: 500, y: 0, z: 0 });
         game.update({ forwardPressed: false, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: 0, isFiring: false }, 100);
-        assert.equal(enemyBodies.length, 2);
-        assert.equal(enemyBodies[0].disposeCount, 1);
-        assert.equal(enemyBodies[1].disposeCount, 0);
+        assert.ok(enemyBodies.length > firstBodies.length);
+        assert.ok(firstBodies.every(({ disposeCount }) => disposeCount === 1));
+        assert.ok(enemyBodies.slice(firstBodies.length).every(({ disposeCount }) => disposeCount === 0));
     }
     finally {
         game.dispose();
     }
-    assert.equal(enemyBodies[1].disposeCount, 1);
+    assert.ok(enemyBodies.every(({ disposeCount }) => disposeCount === 1));
 });
 
 const idleCommands = {
