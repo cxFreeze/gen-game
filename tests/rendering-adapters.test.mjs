@@ -416,3 +416,52 @@ test('projectiles are drawn over the soft grounds and roads, and roads stay opaq
         engine.dispose();
     }
 });
+
+test('an enemy is hit and blocked through its collider, whatever the shape of its model', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    try {
+        scene.useRightHandedSystem = true;
+        scene.collisionsEnabled = true;
+        // A long horn makes the model much deeper than the body.
+        const source = MeshBuilder.CreateBox('model', { width: 1, height: 2, depth: 4 }, scene);
+        source.material = new StandardMaterial('model', scene);
+        const characterView = loadTypeScript('../src/game/rendering/characters/character-view.ts', { '../../runtime/game-runtime': { GameRuntime: { scene } } });
+        const { EnemyView } = loadTypeScript('../src/game/rendering/characters/enemy-view.ts', {
+            '../../runtime/game-runtime': { GameRuntime: { scene } },
+            '../assets/assets': { AssetManager: { getEnemyAsset: () => ({ mesh: source, scale: 10 }) } },
+            '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
+            './character-view': characterView,
+        });
+        const player = MeshBuilder.CreateBox('player', { size: 10 }, scene);
+        player.position.set(0, 0, 100);
+        player.computeWorldMatrix(true);
+        const create = (name, z) => new EnemyView(name, { type: 'brute', isElite: false, scale: 1, radius: 18 }, { x: 0, y: 0, z }, { removeCharacter() {} });
+        const enemy = create('char-1', 0);
+        const visual = scene.getMeshByName('noproj-char-1');
+        assert.deepEqual([visual.isPickable, visual.checkCollisions, visual.scaling.x], [false, false, 10]);
+        assert.equal(enemy.hasLineOfSight(player.position, 300), true);
+        const ally = create('char-2', 50);
+        assert.equal(enemy.hasLineOfSight(player.position, 300), false, 'An ally cuts the line');
+        ally.dispose();
+
+        const wall = MeshBuilder.CreateBox('wall', { width: 200, height: 50, depth: 10 }, scene);
+        wall.position.z = -100;
+        wall.checkCollisions = true;
+        wall.computeWorldMatrix(true);
+        for (let step = 0; step < 60; step++) {
+            enemy.translate(0, -3);
+        }
+        assert.ok(enemy.position.z < -70 && enemy.position.z > -95 + 10, `stopped at ${enemy.position.z}`);
+        assert.equal(enemy.position.y, 0);
+
+        enemy.showDamage(10, 5, 10);
+        assert.equal(visual.instancedBuffers.hitFlash, 1, 'The model flashes');
+        enemy.dispose();
+        assert.equal(visual.isDisposed(), true);
+    }
+    finally {
+        scene.dispose();
+        engine.dispose();
+    }
+});

@@ -17,6 +17,22 @@ export function distanceToSegment(point: Point2D, a: Point2D, b: Point2D): numbe
     return Math.hypot(point.x - (a.x + ratio * dx), point.y - (a.y + ratio * dy));
 }
 
+/** How far a point can travel along a unit direction before entering a circle. Already inside, it can only move away. */
+export function distanceBeforeCircle(start: Point2D, direction: Point2D, distance: number, center: Point2D, radius: number): number {
+    const dx = center.x - start.x;
+    const dy = center.y - start.y;
+    const approach = dx * direction.x + dy * direction.y;
+    if (approach <= 0) {
+        return distance;
+    }
+    const centerDistanceSquared = dx * dx + dy * dy;
+    if (centerDistanceSquared <= radius * radius) {
+        return 0;
+    }
+    const halfChordSquared = radius * radius - (centerDistanceSquared - approach * approach);
+    return halfChordSquared <= 0 ? distance : Math.min(distance, approach - Math.sqrt(halfChordSquared));
+}
+
 /** Smallest distance from a point to the points of a densely sampled line. */
 export function distanceToPoints(point: Point2D, points: readonly Point2D[]): number {
     let smallest = Infinity;

@@ -32,6 +32,10 @@ Items are placed in the order of the biome and zone lists, zone items first. A m
 - its footprint sticks out of its chunk;
 - its footprint overlaps a solid item placed before it.
 
+## Enemies
+
+`World` fills a chunk with enemies when it loads. The forest and each kind of place give an average count per chunk (`enemySpawns` in `biomes.ts`); the number and the positions come from the seed. A position within `hub.safeRadius` (900) of the hub center is left empty. The rules of the enemies themselves are in [enemies.md](enemies.md).
+
 ## Shapes
 
 Gameplay knows the models only through the `WorldAssetShapes` interface (`world-items.interface.ts`), implemented in rendering by `AssetShapes`:
@@ -44,4 +48,4 @@ Footprints are rotated rectangles, tested with the separating axis theorem. The 
 ## Still in rendering
 
 - **Ground tiles and border fences**: they are purely visual, so `WorldRenderer` draws them.
-- **Enemy spawn check**: an enemy model is tested against the items already drawn in its chunk (`isEnemySpaceAvailable`), through Babylon meshes.
+- **Enemy spawn check**: an enemy collider is tested against the items already drawn in its chunk (`isEnemySpaceAvailable`), through Babylon meshes.

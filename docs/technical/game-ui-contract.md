@@ -43,6 +43,10 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'debugHealPlayer', health }` | Heals the player, up to the maximum health. |
 | `{ type: 'debugAddShield', points }` | Adds temporary shield points, up to 40. |
 | `{ type: 'debugSetShieldCapacity', points }` | Sets the shield points that come back by themselves. 0 removes them. |
+| `{ type: 'debugSpawnEnemy', enemy, isElite?, x, y }` | Adds an enemy at a world position, or at a free place within 75 units. Nothing happens when there is none, or outside the world. |
+| `{ type: 'debugSpawnEnemyNearPlayer', enemy, isElite?, distance, direction? }` | Same, from the player. The direction is a world angle in radians, 0 (top of the screen) by default. |
+| `{ type: 'debugKillEnemies', radius }` | Kills the enemies within this distance of the player. |
+| `{ type: 'debugRemoveEnemies' }` | Removes every enemy without killing it. Those of the world come back when their chunk loads again. |
 | `{ type: 'debugClearSave' }` | Replaces the profile with a new one, which is then saved. |
 
 `setInputSuspended` is carried out by the runtime, which owns `PlayerInputs`. The others go to `Game.send`.
@@ -76,7 +80,10 @@ ggDebug.snapshot();
 //     projectiles: { player: 1, enemy: 0 },
 //   },
 //   enemyCount: 1,
-//   enemies: [{ type: 'blob', x: 7010, y: 320, health: 50 }],
+//   enemies: [{
+//     id: 'char-blob3', type: 'blob', isElite: false, state: 'engage', attackPhase: 'windup',
+//     health: 20, maxHealth: 30, x: 5010, y: 320, spawnX: 4980, spawnY: 300,
+//   }],
 // }
 ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 ```
@@ -89,4 +96,5 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 - `canFire` is `true` when the aim is inside the firing arc and the player is not rolling. It ignores the time between two shots.
 - `isInvulnerable` covers a roll and the moment after a hit; `isInvincible` is the debug protection. `cooldownRemaining` is in milliseconds.
 - `projectiles` counts the projectiles in flight by side.
-- `enemies` lists the living enemies of the loaded chunks.
+- `enemies` lists the living enemies of the loaded chunks. `state` is `idle`, `wander`, `alert`, `engage` or `return`; `attackPhase` is `windup`, `strike`, `recover`, `stunned` or `null` (see `docs/gameplay/enemies.md`).
+- `enemy` in the spawn commands is `blob`, `hopper`, `spitter`, `spiker`, `lancer` or `brute`.

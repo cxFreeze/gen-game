@@ -10,7 +10,7 @@ import { GameRuntime } from '../../runtime/game-runtime';
 import { AssetManager } from '../assets/assets';
 import type { GamePresentation } from '../game-presentation';
 import { LightingManager } from '../lighting/lighting';
-import { CharacterView, enemyCollisionGroup } from './character-view';
+import { CharacterView, enemyCollisionGroup, playerCollisionGroup } from './character-view';
 import { HitFlashPlugin } from './hit-flash-plugin';
 import { PlayerRig } from './player-rig';
 
@@ -47,6 +47,7 @@ export class PlayerView extends CharacterView implements PlayerBody {
         mesh.scaling = new Vector3(scale, scale, scale);
         mesh.receiveShadows = true;
         mesh.checkCollisions = true;
+        mesh.collisionGroup = playerCollisionGroup;
         mesh.ellipsoid = new Vector3(3, 10, 3);
         mesh.ellipsoidOffset = new Vector3(0, 5, 0);
         HitFlashPlugin.enable(mesh);

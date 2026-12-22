@@ -1,12 +1,22 @@
 import { computed, inject, Service, signal } from '@angular/core';
 import { GameRuntimeService } from '../../core/game-runtime/game-runtime.service';
 
+/** The enemies that can be spawned, in the order of the buttons. */
+const enemyTypes = ['blob', 'hopper', 'spitter', 'spiker', 'lancer', 'brute'] as const;
+type EnemyType = typeof enemyTypes[number];
+const spawnDistance = 150;
+const killRadius = 400;
+
 @Service()
 export class DebugPanelService {
     private readonly gameRuntime = inject(GameRuntimeService);
     private readonly panelDisplayed = signal(false);
     private readonly fpsDisplayed = signal(true);
 
+    private readonly spawnsElites = signal(false);
+
+    readonly enemyTypes = enemyTypes;
+    readonly isSpawningElites = this.spawnsElites.asReadonly();
     readonly isVisible = this.panelDisplayed.asReadonly();
     readonly showFps = this.fpsDisplayed.asReadonly();
     readonly seed = this.gameRuntime.seed;
@@ -52,6 +62,22 @@ export class DebugPanelService {
 
     returnToVillage() {
         this.gameRuntime.send({ type: 'debugReturnToVillage' });
+    }
+
+    toggleElites() {
+        this.spawnsElites.update(isSpawningElites => !isSpawningElites);
+    }
+
+    spawnEnemy(enemy: EnemyType) {
+        this.gameRuntime.send({ type: 'debugSpawnEnemyNearPlayer', enemy, isElite: this.isSpawningElites(), distance: spawnDistance });
+    }
+
+    killEnemiesAround() {
+        this.gameRuntime.send({ type: 'debugKillEnemies', radius: killRadius });
+    }
+
+    removeEnemies() {
+        this.gameRuntime.send({ type: 'debugRemoveEnemies' });
     }
 
     clearSave() {

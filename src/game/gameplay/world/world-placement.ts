@@ -7,8 +7,6 @@ import { worldConfig } from './world-config';
 export class WorldPlacement {
     private readonly chunkSize = worldConfig.chunkSize;
 
-    constructor(private readonly playerSpawn: { x: number; y: number; minDistance: number }) { }
-
     randNumberItem(itemType: string, x: number, y: number) {
         return Random.randomNumber(itemType + x + y);
     }
@@ -63,9 +61,5 @@ export class WorldPlacement {
         const xIndex = Random.randomNumber(`x${count}x${chunkX}x${chunkY}${name}x${count}`) / 100 * this.chunkSize - this.chunkSize / 2;
         const yIndex = Random.randomNumber(`y${count}y${chunkX}y${chunkY}${name}x${count}`) / 100 * this.chunkSize - this.chunkSize / 2;
         return { x: chunkX + xIndex, y: chunkY + yIndex };
-    }
-
-    isTooCloseToPlayerSpawn(x: number, y: number) {
-        return Math.sqrt(Math.pow(x - this.playerSpawn.x, 2) + Math.pow(y - this.playerSpawn.y, 2)) < this.playerSpawn.minDistance;
     }
 }

@@ -9,15 +9,6 @@ import { getPlayerMovement } from '../src/game/gameplay/player/player-movement.t
 import { playerConfig } from '../src/game/gameplay/player/player-config.ts';
 import { ProjectileTrajectory } from '../src/game/gameplay/projectiles/projectile-trajectory.ts';
 import { isInWorldBounds, isInChunkBounds } from '../src/game/gameplay/world/world-bounds.ts';
-import { distanceBetween, distanceSquared } from '../src/game/math/position.ts';
-import { loadTypeScript } from './load-typescript.mjs';
-
-const { EnemyMovement } = loadTypeScript('../src/game/gameplay/enemies/enemy-movement.ts', {
-    '../../math/position': { distanceBetween, distanceSquared },
-});
-const { EnemyCombat } = loadTypeScript('../src/game/gameplay/enemies/enemy-combat.ts', {
-    '../../math/position': { distanceBetween },
-});
 
 test('damage, healing, death, and firing cooldowns work without a rendered character', () => {
     const state = new CharacterState(() => playerConfig.stats);
@@ -90,80 +81,6 @@ test('trajectory captures getter-based coordinates and stops at range or an obst
     blocked.advance(500);
     assert.equal(blocked.hasReachedLimit, true);
     assert.ok(Math.abs(blocked.position.x - 35) < 1e-10);
-});
-
-function createEnemy({ position = { x: 0, y: 0, z: 0 }, canMove = () => true } = {}) {
-    let currentPosition = { ...position };
-    const requests = [];
-    const body = {
-        name: 'enemy-1',
-        get position() {
- return currentPosition; 
-},
-        rotation: 0,
-        moveBy(x, z, isPositionValid) {
-            const next = { x: currentPosition.x + x, y: currentPosition.y, z: currentPosition.z + z };
-            requests.push({ x, z, isValid: isPositionValid(next) });
-            if (isPositionValid(next) && canMove(next)) {
-                currentPosition = next;
-            }
-        },
-    };
-    const enemyType = { maxSpawnDistance: 500, detectionRange: 200, stats: { ...playerConfig.stats, speed: 1, range: 100 } };
-    const movement = new EnemyMovement(body, { x: 0, y: 0, z: 0 }, enemyType);
-    return { body, movement, requests };
-}
-
-test('enemy switches between attack, chase, and patrol and caps a delayed update', () => {
-    const { body, movement, requests } = createEnemy();
-    movement.update({ x: 0, y: 0, z: 100 }, true, true, 100);
-    assert.equal(movement.mode, 'attack');
-    assert.equal(requests.length, 0);
-    movement.update({ x: 0, y: 0, z: 200 }, true, false, 1000);
-    assert.equal(movement.mode, 'chase');
-    assert.equal(body.position.z, 3);
-    movement.update({ x: 0, y: 0, z: 200 }, false, false, 100);
-    assert.equal(movement.mode, 'passive');
-});
-
-test('enemy responds to collision feedback with avoidance', () => {
-    const { movement, requests } = createEnemy({ canMove: () => false });
-    for (let frame = 0; frame < 4; frame++) {
-        movement.update({ x: 0, y: 0, z: 150 }, true, false, 100);
-    }
-    assert.equal(movement.mode, 'chase');
-    assert.ok(requests.some(request => Math.abs(request.x) > 0.1));
-});
-
-test('enemy combat limits visibility queries and only fires within range with a clear aim', () => {
-    const combat = new EnemyCombat(100);
-    const position = { x: 0, y: 0, z: 0 };
-    const target = { x: 0, y: 0, z: 50 };
-    let queries = 0;
-    const visible = () => {
-        queries++;
-        return true;
-    };
-    assert.equal(combat.prepare(position, target, true, 0, visible).shouldAttemptFire, true);
-    assert.equal(combat.canFire(position, 0), true);
-    assert.equal(combat.canFire(position, Math.PI), false);
-    assert.equal(combat.prepare(position, target, true, 100, visible).shouldAttemptFire, false);
-    assert.equal(queries, 1);
-    combat.prepare(position, target, true, 50, () => false);
-    assert.equal(combat.canFire(position, 0), false);
-    assert.equal(combat.prepare(position, { x: 0, y: 0, z: 101 }, true, 150, visible).shouldAttemptFire, false);
-    assert.equal(queries, 1);
-    assert.equal(combat.prepare(position, target, false, 150, visible).shouldAttemptFire, false);
-    assert.equal(queries, 1);
-});
-
-test('patrol permits returning toward spawn when outside its allowed area', () => {
-    const { body, movement, requests } = createEnemy({ position: { x: 0, y: 0, z: 600 } });
-    body.rotation = Math.PI;
-    movement.update({ x: 0, y: 0, z: 2000 }, false, false, 100);
-    assert.equal(movement.mode, 'passive');
-    assert.equal(requests[0].isValid, true);
-    assert.ok(body.position.z < 600);
 });
 
 test('world and chunk boundaries keep their strict edge semantics', () => {

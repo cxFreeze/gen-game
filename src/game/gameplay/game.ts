@@ -29,7 +29,7 @@ export class Game {
     private gameTime = Date.now();
 
     constructor(view: GameView, private profile: PlayerProfile) {
-        const layout = new WorldLayout(this.spawn);
+        const layout = new WorldLayout();
         this.projectiles = new ProjectileSystem(view, () => this.gameTime);
         const playerBody = view.createPlayer({ x: this.spawn.playerInitX, y: 0, z: this.spawn.playerInitY });
         this.player = new Player(playerBody, this.projectiles);
@@ -69,6 +69,22 @@ export class Game {
                 break;
             case 'debugSetShieldCapacity':
                 this.player.setStatModifiers([{ stat: 'shieldCapacity', add: command.points > 0 ? command.points : 0 }]);
+                break;
+            case 'debugSpawnEnemy':
+                this.enemies.spawnDebugEnemy(command.enemy, command.isElite ?? false, { x: command.x, y: 0, z: command.y });
+                break;
+            case 'debugSpawnEnemyNearPlayer': {
+                const { x, z } = this.player.position;
+                const { distance, direction = 0 } = command;
+                this.enemies.spawnDebugEnemy(command.enemy, command.isElite ?? false,
+                    { x: x + Math.sin(direction) * distance, y: 0, z: z + Math.cos(direction) * distance });
+                break;
+            }
+            case 'debugKillEnemies':
+                this.enemies.killEnemiesAround(this.player.position, command.radius);
+                break;
+            case 'debugRemoveEnemies':
+                this.enemies.removeEnemies();
                 break;
             case 'debugClearSave':
                 this.profile = createPlayerProfile();

@@ -5,7 +5,7 @@ The rules live in `src/game/gameplay/`, without any rendering. The values are in
 ## Sides and hits
 
 - A projectile has a side (`Faction`: `player` or `enemy`) and only hits the opposite one. Enemy projectiles fly through enemies.
-- A hit is a test of circles on the ground (`combat/hit-test.ts`): the projectile's radius against the character's hit radius (player 6, blob 9). Heights are ignored.
+- A hit is a test of circles on the ground (`combat/hit-test.ts`): the projectile's radius against the character's hit radius (player 6; enemies in [enemies.md](enemies.md)). Heights are ignored.
 - The whole step of the frame is tested, so a fast projectile cannot jump over a target. The first step starts at the shooter, because the muzzle is about 14 units ahead: an enemy standing between the two is hit.
 - The scenery does not use circles. A ray cast at creation gives the distance to the first obstacle (`obstacleDistance`).
 - The radius of a projectile is `1.25 × ∛damage`, and its drawn size is the same.

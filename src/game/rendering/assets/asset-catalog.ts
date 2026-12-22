@@ -41,6 +41,11 @@ export const modelDefinitions: readonly ModelDefinition[] = [
     { name: 'fence', file: 'fence.glb', slot: { kind: 'world', asset: 'fence' }, settings: { isStatic: true, scale: 22, ignoreCollisions: true, isPickable: false, castsShadow: false } },
     { name: 'rifle', file: 'weapons/rifle.glb', slot: { kind: 'weapon', asset: 'rifle' }, settings: { ignoreCollisions: true, isPickable: false } },
     { name: 'blob', file: 'enemies/blob.glb', slot: { kind: 'enemy', asset: 'blob' }, settings: { scale: 10 } },
+    { name: 'hopper', file: 'enemies/hopper.glb', slot: { kind: 'enemy', asset: 'hopper' }, settings: { scale: 10 } },
+    { name: 'spitter', file: 'enemies/spitter.glb', slot: { kind: 'enemy', asset: 'spitter' }, settings: { scale: 10 } },
+    { name: 'spiker', file: 'enemies/spiker.glb', slot: { kind: 'enemy', asset: 'spiker' }, settings: { scale: 10 } },
+    { name: 'lancer', file: 'enemies/lancer.glb', slot: { kind: 'enemy', asset: 'lancer' }, settings: { scale: 10 } },
+    { name: 'brute', file: 'enemies/brute.glb', slot: { kind: 'enemy', asset: 'brute' }, settings: { scale: 10 } },
 
     { name: 'tree1', file: 'forest/tree1.glb', slot: forest('tree'), settings: tree },
     { name: 'tree2', file: 'forest/tree2.glb', slot: forest('tree'), settings: tree },

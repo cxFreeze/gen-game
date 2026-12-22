@@ -14,6 +14,12 @@ export const worldConfig = {
         x: Math.round((safeDrawWorldSize.length / 2 - chunkSize / 2) / chunkSize) * chunkSize,
         y: 0,
         radius: 180,
+        /** No enemy appears within this distance of the hub center. */
+        safeRadius: 900,
+        /** Enemies stay at least this far from the edge of the village. */
+        enemyMargin: 200,
+        /** A chasing enemy this close to that limit gives up. */
+        enemyLimitTolerance: 5,
         /** The player starts this far south of the hub center, facing its plaza. */
         playerSpawnDistance: 100,
         /** Where the two main roads leave the hub, through gaps of its house ring: degrees clockwise on screen from north. */
@@ -63,5 +69,4 @@ export const worldConfig = {
     },
     hugeSizeRatio: 3,
     hugeSizeChance: 5,
-    spawnMinDistanceFromPlayerSpawn: 200,
 };

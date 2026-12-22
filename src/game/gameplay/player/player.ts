@@ -26,7 +26,7 @@ export class Player extends Character {
     private readonly roll = new Roll();
     private readonly shield = new Shield();
     private hasMoved = false;
-    private isPassingThroughEnemies = false;
+    private isPassing = false;
     private aimDirection = 0;
     /** Milliseconds of invulnerability left after a hit. */
     private hitProtection = 0;
@@ -38,7 +38,7 @@ export class Player extends Character {
         projectiles: ProjectileSystem,
         private readonly statSheet = new PlayerStatSheet(),
     ) {
-        super(playerBody, () => statSheet.current, projectiles, { faction: 'player', hitRadius: playerConfig.hitRadius });
+        super(playerBody, () => statSheet.current, projectiles, { faction: 'player', hitRadius: playerConfig.hitRadius, projectileStyle: 'player' });
     }
 
     private get stats() {
@@ -48,6 +48,11 @@ export class Player extends Character {
     /** Protected by a roll or by a recent hit. */
     get isInvulnerable() {
         return this.roll.isInvulnerable || this.hitProtection > 0;
+    }
+
+    /** During a roll or after a teleport, until clear of every enemy. */
+    get isPassingThroughEnemies() {
+        return this.isPassing;
     }
 
     get shieldPoints() {
@@ -96,7 +101,7 @@ export class Player extends Character {
             this.rotation = turnToward(this.rotation, this.aimDirection, playerConfig.idleTurnSpeed * deltaTime / 1000);
         }
         // A roll or a teleport can end inside an enemy: blocking the player again right away would trap it there.
-        if (this.isPassingThroughEnemies && !this.roll.isActive && !this.playerBody.isOverlappingEnemy()) {
+        if (this.isPassing && !this.roll.isActive && !this.playerBody.isOverlappingEnemy()) {
             this.setPassingThroughEnemies(false);
         }
         this.hasMoved ||= isRolling || movement !== null;
@@ -136,7 +141,7 @@ export class Player extends Character {
     }
 
     private setPassingThroughEnemies(isPassing: boolean) {
-        this.isPassingThroughEnemies = isPassing;
+        this.isPassing = isPassing;
         this.playerBody.setPassingThroughEnemies(isPassing);
     }
 

@@ -63,7 +63,7 @@ test('clearing a render queue discards pending scene operations', () => {
 });
 
 test('seeded placement remains reproducible and keeps spawn positions inside their chunks', () => {
-    const placement = new WorldPlacement({ x: 0, y: 0, minDistance: 200 });
+    const placement = new WorldPlacement();
     Random.setSeed('refactor');
     const position = placement.getRandomPositionInChunk(500, -500, 'blob', 1);
     const count = placement.getSpawnNumber(3, 'blob', 500, -500);
@@ -73,8 +73,6 @@ test('seeded placement remains reproducible and keeps spawn positions inside the
     assert.equal(placement.getSpawnNumber(3, 'blob', 500, -500), count);
     assert.ok(position.x >= 250 && position.x <= 750);
     assert.ok(position.y >= -750 && position.y <= -250);
-    assert.equal(placement.isTooCloseToPlayerSpawn(199, 0), true);
-    assert.equal(placement.isTooCloseToPlayerSpawn(200, 0), false);
 });
 
 /** Loads the world modules sharing one random generator, seeded before the layout is drawn. */
@@ -105,7 +103,7 @@ const seeds = ['refactor', 'roads', 'hamlets', 'camps', 'explore'];
 test('the town and road network is drawn from the seed', () => {
     const network = seed => {
         const { WorldLayout } = loadWorld(seed);
-        const { towns, sites, roads } = new WorldLayout({ playerInitX: 0, playerInitY: 0 }).roadNetwork;
+        const { towns, sites, roads } = new WorldLayout().roadNetwork;
         // The modules run in another realm: compare plain copies.
         return JSON.parse(JSON.stringify({ towns, sites, roads }));
     };
@@ -116,7 +114,7 @@ test('the town and road network is drawn from the seed', () => {
 test('two towns, north and south, out of the hub third, each reached from the hub by a winding main road', () => {
     for (const seed of seeds) {
         const { WorldLayout, ZoneType, worldConfig, distance2D, distanceToSegment } = loadWorld(seed);
-        const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
+        const layout = new WorldLayout();
         const { towns, roads } = layout.roadNetwork;
         const { hub, chunkSize } = worldConfig;
         assert.equal(towns.length, 2);
@@ -175,7 +173,7 @@ test('about fifteen hamlets and camps: some crossed by a main road, the others a
     const forks = { shallow: 0, wide: 0 };
     for (const seed of seeds) {
         const { WorldLayout, ZoneType, worldConfig, distance2D, distanceToPoints } = loadWorld(seed);
-        const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
+        const layout = new WorldLayout();
         const { sites, roads } = layout.roadNetwork;
         assert.equal(sites.length, worldConfig.sites.count, seed);
         assert.ok(roads.every(road => road.width === worldConfig.roads.width), 'every road has the main road width');
@@ -222,7 +220,7 @@ test('about fifteen hamlets and camps: some crossed by a main road, the others a
 test('links join the two main roads, leaving one and merging into the other as Y forks', () => {
     for (const seed of seeds) {
         const { WorldLayout, worldConfig, distanceToPoints } = loadWorld(seed);
-        const { roads } = new WorldLayout({ playerInitX: 0, playerInitY: 0 }).roadNetwork;
+        const { roads } = new WorldLayout().roadNetwork;
         const [north, south] = roads.filter(road => road.kind === 'main');
         const links = roads.filter(road => road.kind === 'link');
         assert.equal(links.length, worldConfig.roads.linkCount, seed);
@@ -238,7 +236,7 @@ test('links join the two main roads, leaving one and merging into the other as Y
 
 test('chunk population is reproducible, keeps solid items apart and off the roads, and fills every kind of place', () => {
     const { WorldLayout, ChunkPopulator, ZoneType, worldConfig } = loadWorld('refactor');
-    const layout = new WorldLayout({ playerInitX: 0, playerInitY: 0 });
+    const layout = new WorldLayout();
     const populator = new ChunkPopulator(layout, shapes);
     const { chunkSize } = worldConfig;
     const { towns, sites, roads } = layout.roadNetwork;

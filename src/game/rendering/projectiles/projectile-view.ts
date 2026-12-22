@@ -7,7 +7,7 @@ import type { Position } from '../../math/position';
 import type { ProjectileBody } from '../../gameplay/projectiles/projectile-body.interface';
 import type { ProjectileInfos } from '../../gameplay/projectiles/projectile-trajectory';
 import { GameRuntime } from '../../runtime/game-runtime';
-import { AssetManager } from '../assets/assets';
+import { AssetManager, projectileColors } from '../assets/assets';
 import type { GamePresentation } from '../game-presentation';
 
 const maxObstacleDistance = 500;
@@ -19,11 +19,13 @@ const isObstacle = (mesh: AbstractMesh) => mesh.isPickable && mesh.name !== 'pla
 export class ProjectileView implements ProjectileBody {
     readonly mesh;
     readonly obstacleDistance: number;
+    private readonly color;
     private isDisposed = false;
 
     constructor(id: string, infos: ProjectileInfos, origin: Position, private readonly presentation: GamePresentation) {
         const { radius, direction, shooterPosition } = infos;
-        this.mesh = AssetManager.projectile.createInstance(id);
+        this.color = projectileColors[infos.style];
+        this.mesh = AssetManager.getProjectile(infos.style).createInstance(id);
         this.mesh.scaling.setAll(radius * 2);
         this.mesh.position.set(origin.x, origin.y, origin.z);
 
@@ -62,8 +64,8 @@ export class ProjectileView implements ProjectileBody {
         const texture = AssetManager.flareSprite.clone();
         particles.particleTexture = texture;
         particles.emitter = this.mesh.position.clone();
-        particles.color1 = new Color4(0.36, 0.15, 0.8, 1);
-        particles.color2 = new Color4(0.5, 0.4, 0.9, 1);
+        particles.color1 = this.color.toColor4();
+        particles.color2 = this.color.scale(0.7).toColor4();
         particles.colorDead = new Color4(0, 0, 0, 0);
         particles.minSize = 2;
         particles.maxSize = 5;

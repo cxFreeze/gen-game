@@ -9,8 +9,12 @@ import { CharacterDamageEffect } from './character-damage-effect';
 import { CharacterDeathEffect } from './character-death-effect';
 import { CharacterHealthBar } from './character-health-bar';
 
-/** Collision group of the enemies, so that a rolling player can pass through them. The scenery is in every group. */
+/**
+ * Collision groups of the characters. The scenery is in every group.
+ * A rolling player ignores the enemies; enemies ignore every character, since gameplay keeps them apart.
+ */
 export const enemyCollisionGroup = 2;
+export const playerCollisionGroup = 4;
 
 export class CharacterView implements CharacterBody {
     protected isDisposed = false;
@@ -20,8 +24,10 @@ export class CharacterView implements CharacterBody {
     private readonly displacement = Vector3.Zero();
     private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Zero());
     private readonly isSightObstacle = (candidate: AbstractMesh) => candidate !== this.mesh && !candidate.name.includes('projectile') && candidate.isPickable;
-    constructor(readonly mesh: AbstractMesh, protected readonly presentation: GamePresentation) {
-        this.damageEffect = new CharacterDamageEffect(mesh);
+
+    /** The mesh moves, collides and is hit; the visual, by default the same mesh, shows the damage. */
+    constructor(readonly mesh: AbstractMesh, protected readonly presentation: GamePresentation, visual = mesh) {
+        this.damageEffect = new CharacterDamageEffect(visual);
     }
 
     get name() {

@@ -1,19 +1,66 @@
+import type { EnemyAsset } from '../world/asset-types.interface';
 import type { EnemyType } from './enemy-type.interface';
 
-export class EnemyTypes {
-
-    static readonly blob: EnemyType = {
+/** Speeds are in world units per second, divided by 30. */
+export const EnemyTypes: Readonly<Record<EnemyAsset, EnemyType>> = {
+    blob: {
         name: 'blob',
-        maxSpawnDistance: 500,
-        detectionRange: 300,
+        behavior: 'shooter',
         hitRadius: 9,
-        stats: {
-            health: 50,
-            damage: 5,
-            speed: 1,
-            fireRate: 0.3,
-            projectileSpeed: 6,
-            range: 200
-        }
-    };
-}
+        wanderRadius: 60,
+        detectionRange: 280,
+        windup: 250,
+        recovery: 200,
+        stats: { health: 30, damage: 5, speed: 30 / 30, fireRate: 1 / 3, projectileSpeed: 150 / 30, range: 200 },
+    },
+    hopper: {
+        name: 'hopper',
+        behavior: 'leaper',
+        hitRadius: 6,
+        wanderRadius: 50,
+        detectionRange: 260,
+        windup: 450,
+        recovery: 800,
+        stats: { health: 15, damage: 5, speed: 75 / 30, fireRate: 1 / 0.8, projectileSpeed: 0, range: 90 },
+    },
+    spitter: {
+        name: 'spitter',
+        behavior: 'fan',
+        hitRadius: 10,
+        wanderRadius: 60,
+        detectionRange: 300,
+        windup: 400,
+        recovery: 300,
+        stats: { health: 45, damage: 5, speed: 35 / 30, fireRate: 1 / 2.2, projectileSpeed: 140 / 30, range: 220 },
+    },
+    spiker: {
+        name: 'spiker',
+        behavior: 'ring',
+        hitRadius: 11,
+        wanderRadius: 40,
+        detectionRange: 260,
+        windup: 700,
+        recovery: 400,
+        stats: { health: 70, damage: 5, speed: 12 / 30, fireRate: 1 / 2.6, projectileSpeed: 135 / 30, range: 220 },
+    },
+    lancer: {
+        name: 'lancer',
+        behavior: 'sniper',
+        hitRadius: 8,
+        wanderRadius: 60,
+        detectionRange: 450,
+        windup: 900,
+        recovery: 400,
+        stats: { health: 30, damage: 10, speed: 40 / 30, fireRate: 1 / 3, projectileSpeed: 540 / 30, range: 420 },
+    },
+    brute: {
+        name: 'brute',
+        behavior: 'charger',
+        hitRadius: 18,
+        wanderRadius: 80,
+        detectionRange: 300,
+        windup: 700,
+        recovery: 600,
+        stats: { health: 220, damage: 10, speed: 30 / 30, fireRate: 1 / 2.5, projectileSpeed: 0, range: 220 },
+    },
+};

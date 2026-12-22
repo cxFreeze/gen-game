@@ -4,7 +4,6 @@ import { loadTypeScript } from './load-typescript.mjs';
 
 const { Character } = loadTypeScript('../src/game/gameplay/characters/character.ts', {}, { Date });
 const { Player } = loadTypeScript('../src/game/gameplay/player/player.ts', {}, { Date });
-const { Enemy } = loadTypeScript('../src/game/gameplay/enemies/enemy.ts', {}, { Date });
 const { EnemySystem } = loadTypeScript('../src/game/gameplay/enemies/enemy-system.ts', {}, { Date });
 const { ProjectileSystem } = loadTypeScript('../src/game/gameplay/projectiles/projectile-system.ts', {}, { Date });
 const { World } = loadTypeScript('../src/game/gameplay/world/world.ts');
@@ -111,7 +110,7 @@ class TestGameView {
         return this.playerBody;
     }
 
-    createEnemy(name, type, position) {
+    createEnemy(name, appearance, position) {
         const body = createBody(name);
         body.setPosition(position);
         this.enemyBodies.push(body);
@@ -233,23 +232,6 @@ test('player owns movement, firing cooldowns, and immunity to its own projectile
     assert.equal(body.disposeCount, 0);
 });
 
-test('enemy combines detection, aim, line of sight, and firing in gameplay', context => {
-    context.mock.method(Date, 'now', () => 1000);
-    const body = createBody('enemy');
-    const projectiles = new RecordedProjectiles();
-    const { shots } = projectiles;
-    const enemy = new Enemy(body,
-        { name: 'blob', detectionRange: 200, maxSpawnDistance: 500, hitRadius: 9, stats: { ...playerConfig.stats, range: 100 } },
-        projectiles);
-    enemy.rotation = 0;
-    enemy.update({ position: { x: 0, y: 0, z: 50 }, isDead: false }, 150);
-    assert.equal(enemy.getMovementMode(), 'attack');
-    assert.equal(shots.length, 1);
-    body.hasLineOfSight = () => false;
-    enemy.update({ position: { x: 0, y: 0, z: 50 }, isDead: false }, 150);
-    assert.equal(shots.length, 1);
-});
-
 test('death is presented once while ordinary disposal skips the death transition', () => {
     const projectiles = new RecordedProjectiles();
     for (const shouldTakeDamage of [false, true]) {
@@ -283,12 +265,13 @@ test('death is presented once while ordinary disposal skips the death transition
 test('reloading a chunk does not create a model or replay death for a defeated enemy', () => {
     const view = new TestGameView();
     const manager = new EnemySystem({ position: { x: 0, y: 0, z: 0 }, isDead: false }, new RecordedProjectiles(), view);
-    manager.spawnEnemy('blob', { x: 0, y: 0, z: 0 }, 'chunk', 'blob/1');
+    const spawn = { type: 'blob', position: { x: 0, y: 0, z: 0 }, chunk: 'chunk', slot: 'blob/1' };
+    manager.spawnEnemy(spawn);
     assert.equal(view.enemyBodies.length, 1);
     manager.checkDamageCollisions(createShot('player', 10000));
     assert.equal(view.enemyBodies[0].deathCount, 1);
     manager.deleteEnemyChunk('chunk');
-    assert.equal(manager.spawnEnemy('blob', { x: 0, y: 0, z: 0 }, 'chunk', 'blob/1'), true);
+    assert.equal(manager.spawnEnemy(spawn), true);
     assert.equal(view.enemyBodies.length, 1);
     assert.equal(view.enemyBodies[0].deathCount, 1);
     manager.dispose();
@@ -309,12 +292,14 @@ test('projectile system updates adjacent expired projectiles and never skips one
     assert.equal(view.projectileBodies.reduce((total, body) => total + body.disposals, 0), 2);
 });
 
-function trackedEnemy(mode = 'passive') {
+function trackedEnemy(isFighting = false) {
     return {
         isDead: false,
         updates: 0,
         disposals: 0,
-        getMovementMode: () => mode,
+        isFighting,
+        position: { x: 0, y: 0, z: 0 },
+        hitRadius: 9,
         update() {
  this.updates++; 
 },
@@ -328,12 +313,12 @@ function trackedEnemy(mode = 'passive') {
     };
 }
 
-test('enemy system remembers deaths, unloads passive enemies, and retains chasing enemies', () => {
+test('enemy system remembers deaths, unloads passive enemies, and retains fighting enemies', () => {
     const manager = new EnemySystem({ position: { x: 0, y: 0, z: 0 }, isDead: false }, new RecordedProjectiles(), new TestGameView());
     const passive = trackedEnemy();
-    const chasing = trackedEnemy('chase');
-    manager.addEnemy(passive, 'chunk', 'blob/1');
-    manager.addEnemy(chasing, 'chunk', 'blob/2');
+    const chasing = trackedEnemy(true);
+    manager.addEnemy(passive, { chunk: 'chunk', slot: 'blob/1' });
+    manager.addEnemy(chasing, { chunk: 'chunk', slot: 'blob/2' });
     manager.deleteEnemyChunk('chunk');
     manager.updateEnemies(100);
     assert.equal(passive.disposals, 1);
@@ -342,7 +327,7 @@ test('enemy system remembers deaths, unloads passive enemies, and retains chasin
     assert.equal(chasing.updates, 1);
     chasing.isDead = true;
     const replacement = trackedEnemy();
-    manager.addEnemy(replacement, 'chunk', 'blob/2');
+    manager.addEnemy(replacement, { chunk: 'chunk', slot: 'blob/2' });
     assert.equal(replacement.isDead, true);
     manager.dispose();
 });
@@ -352,7 +337,7 @@ function createWorldContext() {
     const layout = {
         getChunk: x => `${x}/0`, getChunksToLoad: chunk => [chunk], isInWorldBounds: () => true,
         getZoneForChunk: () => null, getItemsForChunk: () => [], getSpawnNumber: () => 1,
-        getRandomPositionInChunk: () => ({ x: 100, y: 100 }), isTooCloseToPlayerSpawn: () => false,
+        getRandomPositionInChunk: () => ({ x: 100, y: 100 }),
     };
     const view = new TestGameView();
     view.unloadChunk = (chunk, complete, shouldUnload) => unloads.push({ chunk, complete, shouldUnload });
@@ -441,7 +426,6 @@ test('game creates and disposes enemies as its world loads and unloads chunks', 
             getItemsForChunk() { return []; }
             getSpawnNumber() { return 1; }
             getRandomPositionInChunk(x) { return { x: x + 1000, y: 1000 }; }
-            isTooCloseToPlayerSpawn() { return false; }
         } },
     });
     const playerBody = createBody();
@@ -510,5 +494,26 @@ test('cheat commands protect and move the player, and start the profile again', 
     assert.equal(game.getUiSnapshot().hud.crystals, 50);
     game.send({ type: 'debugClearSave' });
     assert.deepEqual(JSON.parse(JSON.stringify(game.getUiSnapshot().profile)), JSON.parse(JSON.stringify(createPlayerProfile())));
+    game.dispose();
+});
+
+test('debug commands spawn, kill and remove enemies', () => {
+    const view = new TestGameView();
+    const game = new Game(view, createPlayerProfile());
+    const getEnemies = () => game.getDebugSnapshot().enemies.filter(({ id }) => !worldEnemies.has(id));
+    const worldEnemies = new Set(game.getDebugSnapshot().enemies.map(({ id }) => id));
+    game.send({ type: 'debugTeleport', x: 5000, y: 0 });
+    game.send({ type: 'debugSpawnEnemy', enemy: 'lancer', x: 3000, y: 100 });
+    game.send({ type: 'debugSpawnEnemyNearPlayer', enemy: 'brute', isElite: true, distance: 100, direction: Math.PI / 2 });
+    game.send({ type: 'debugSpawnEnemy', enemy: 'dragon', x: 3000, y: 100 });
+    game.send({ type: 'debugSpawnEnemy', enemy: 'blob', x: NaN, y: 0 });
+    const [lancer, brute] = getEnemies();
+    assert.equal(getEnemies().length, 2);
+    assert.deepEqual([lancer.type, lancer.isElite, lancer.x, lancer.y, lancer.state, lancer.attackPhase], ['lancer', false, 3000, 100, 'idle', null]);
+    assert.deepEqual([brute.type, brute.isElite, brute.health, brute.maxHealth, brute.spawnX], ['brute', true, 550, 550, 5100]);
+    game.send({ type: 'debugKillEnemies', radius: 200 });
+    assert.equal(getEnemies().map(({ type }) => type).join(), 'lancer');
+    game.send({ type: 'debugRemoveEnemies' });
+    assert.equal(getEnemies().length, 0);
     game.dispose();
 });

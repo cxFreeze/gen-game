@@ -23,12 +23,8 @@ export class WorldLayout extends WorldPlacement {
     readonly roadNetwork = new RoadNetwork();
     private readonly zones = new Map<string, ZoneType>();
 
-    constructor(spawn: { playerInitX: number; playerInitY: number }) {
-        super({
-            x: spawn.playerInitX,
-            y: spawn.playerInitY,
-            minDistance: worldConfig.spawnMinDistanceFromPlayerSpawn,
-        });
+    constructor() {
+        super();
         for (const site of [...this.roadNetwork.towns, ...this.roadNetwork.sites]) {
             this.zones.set(this.getChunk(site.x, site.y), site.zone);
         }

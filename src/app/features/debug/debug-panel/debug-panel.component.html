@@ -21,6 +21,16 @@
     <button gg-button type="button" (click)="debugPanelService.returnToVillage()">{{ i18n.t('debug.backToVillage') }}</button>
     <button gg-button type="button" (click)="debugPanelService.clearSave()">{{ i18n.t('debug.clearSave') }}</button>
     <div>
+        @for (enemy of debugPanelService.enemyTypes; track enemy) {
+        <button gg-button type="button" (click)="debugPanelService.spawnEnemy(enemy)">{{ i18n.t(`debug.spawn.${enemy}`) }}</button>
+        }
+        <button gg-button type="button" [attr.aria-pressed]="debugPanelService.isSpawningElites()" (click)="debugPanelService.toggleElites()">
+            {{ i18n.t(debugPanelService.isSpawningElites() ? 'debug.elitesOn' : 'debug.elitesOff') }}
+        </button>
+        <button gg-button type="button" (click)="debugPanelService.killEnemiesAround()">{{ i18n.t('debug.killEnemies') }}</button>
+        <button gg-button type="button" (click)="debugPanelService.removeEnemies()">{{ i18n.t('debug.removeEnemies') }}</button>
+    </div>
+    <div>
         <input #teleportX type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportX')">
         <input #teleportY type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportY')">
         <button gg-button type="button" (click)="debugPanelService.teleport(teleportX.valueAsNumber, teleportY.valueAsNumber)">

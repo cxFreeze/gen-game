@@ -1,4 +1,6 @@
 import type { Faction } from '../combat/faction.interface';
+import type { EnemyAttackPhase } from '../enemies/enemy-attack';
+import type { EnemyState } from '../enemies/enemy-brain';
 import type { PlayerProfile } from '../progression/player-profile.interface';
 import type { EnemyAsset } from '../world/asset-types.interface';
 
@@ -52,10 +54,19 @@ export interface UiSnapshot {
 }
 
 export interface DebugEnemy {
+    /** Unique during the session. */
+    readonly id: string;
     readonly type: EnemyAsset;
+    readonly isElite: boolean;
+    readonly state: EnemyState;
+    /** Part of the current attack, or null between two attacks. */
+    readonly attackPhase: EnemyAttackPhase | null;
+    readonly health: number;
+    readonly maxHealth: number;
     readonly x: number;
     readonly y: number;
-    readonly health: number;
+    readonly spawnX: number;
+    readonly spawnY: number;
 }
 
 /** Angles are in radians: 0 is the top of the screen (+y), and a quarter turn is the left (+x). */

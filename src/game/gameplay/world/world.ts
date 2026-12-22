@@ -2,6 +2,7 @@ import type { WorldLayout } from './world-layout';
 import { ChunkPopulator } from './chunk-populator';
 import { Biomes } from './biomes';
 import { BiomeType } from './world-types';
+import { isEnemySpawnAllowed } from './safe-zone';
 import type { Position } from '../../math/position';
 import type { EnemySystem } from '../enemies/enemy-system';
 import type { GameView } from '../game-view.interface';
@@ -37,11 +38,19 @@ export class World {
             let attempts = 0;
             while (spawned < count && attempts < count * 100 + 100) {
                 const position = this.layout.getRandomPositionInChunk(x, z, spawn.enemy, ++attempts);
-                if (this.layout.isTooCloseToPlayerSpawn(position.x, position.y)) {
+                if (!isEnemySpawnAllowed(position)) {
                     spawned++;
                     continue;
                 }
-                if (this.enemies.spawnEnemy(spawn.enemy, { x: position.x, y: 0, z: position.y }, chunk, `${spawn.enemy}/${spawned + 1}`)) {
+                const hasSpawned = this.enemies.spawnEnemy({
+                    type: spawn.enemy,
+                    position: { x: position.x, y: 0, z: position.y },
+                    chunk,
+                    slot: `${spawn.enemy}/${spawned + 1}`,
+                    // The enemies of a place defend it together.
+                    groupId: zone ? chunk : null,
+                });
+                if (hasSpawned) {
                     spawned++;
                 }
             }

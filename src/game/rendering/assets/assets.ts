@@ -10,6 +10,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
 import type { BiomeAssetType, EnemyAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { ProjectileStyle } from '../../gameplay/projectiles/projectile-trajectory';
 import { worldConfig } from '../../gameplay/world/world-config';
 import type { WorldAssetRef } from '../../gameplay/world/world-items.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
@@ -39,7 +40,7 @@ interface AssetLibrary {
     readonly weaponAssets: Map<WeaponAsset, GG3DAsset>;
     readonly biomeAssets: Record<BiomeType, BiomeAssetCollection>;
     readonly zoneAssets: Record<ZoneType, ZoneAssetCollection>;
-    readonly projectile: Mesh;
+    readonly projectiles: Readonly<Record<ProjectileStyle, Mesh>>;
     readonly flareTexture: Texture;
     readonly roadMaterial: StandardMaterial;
 }
@@ -48,6 +49,17 @@ interface LoadedModel {
     definition: ModelDefinition;
     asset: GG3DAsset;
 }
+
+/** Colors of the projectiles; those of the enemies are the colors of their shooters. */
+export const projectileColors: Readonly<Record<ProjectileStyle, Color3>> = {
+    player: new Color3(1, 0.95, 0.75),
+    blob: new Color3(0.3, 0.9, 0.2),
+    hopper: new Color3(1, 0.8, 0.1),
+    spitter: new Color3(0.7, 0.25, 1),
+    spiker: new Color3(1, 0.5, 0.05),
+    lancer: new Color3(0.15, 0.45, 1),
+    brute: new Color3(0.8, 0.1, 0.1),
+};
 
 const groundTileSize = worldConfig.chunkSize / 2;
 /** World units covered by one repeat of the town earth texture. */
@@ -84,13 +96,13 @@ export class AssetManager {
     static dispose() {
         this.containers.forEach(container => container.dispose());
         this.containers = [];
-        this.library?.projectile.dispose();
+        Object.values(this.library?.projectiles ?? {}).forEach(projectile => projectile.dispose(false, true));
         this.library?.flareTexture.dispose();
         this.library = undefined;
     }
 
-    static get projectile(): Mesh {
-        return this.getLibrary().projectile;
+    static getProjectile(style: ProjectileStyle): Mesh {
+        return this.getLibrary().projectiles[style];
     }
 
     static get flareSprite(): Texture {
@@ -219,7 +231,15 @@ export class AssetManager {
                 [ZoneType.hamlet]: this.createZoneCollection(),
                 [ZoneType.camp]: this.createZoneCollection(),
             },
-            projectile: this.createProjectile(scene),
+            projectiles: {
+                player: this.createProjectile(scene, 'player'),
+                blob: this.createProjectile(scene, 'blob'),
+                hopper: this.createProjectile(scene, 'hopper'),
+                spitter: this.createProjectile(scene, 'spitter'),
+                spiker: this.createProjectile(scene, 'spiker'),
+                lancer: this.createProjectile(scene, 'lancer'),
+                brute: this.createProjectile(scene, 'brute'),
+            },
             flareTexture: new Texture(`${texturesPath}/flare.png`, scene),
             roadMaterial: this.createEarthMaterial(scene, 'road', roadTint, { zOffset: 5 }),
         };
@@ -315,23 +335,18 @@ export class AssetManager {
         return material;
     }
 
-    private static createProjectile(scene: Scene): Mesh {
-        const projectile = MeshBuilder.CreateSphere('projectile', { diameter: 1 }, scene);
+    /** One source mesh per style: its instances share its material. */
+    private static createProjectile(scene: Scene, style: ProjectileStyle): Mesh {
+        const projectile = MeshBuilder.CreateSphere(`projectile-${style}`, { diameter: 1, segments: 8 }, scene);
         projectile.isVisible = false;
         projectile.isPickable = false;
 
-        const noiseTexture = new Texture(`${texturesPath}/noise.png`, scene);
-        noiseTexture.uScale = 1.5;
-        noiseTexture.vScale = 1.5;
-        noiseTexture.level = 0.6;
-
-        const magicMaterial = new StandardMaterial('magicMaterial', scene);
-        magicMaterial.diffuseColor = new Color3(0.9, 0.3, 1);
-        magicMaterial.emissiveColor = new Color3(0.8, 0.3, 0.3);
-        magicMaterial.alpha = 0.9;
-        magicMaterial.diffuseTexture = noiseTexture;
-        magicMaterial.backFaceCulling = false;
-        projectile.material = magicMaterial;
+        const material = new StandardMaterial(`projectile-${style}`, scene);
+        material.disableLighting = true;
+        material.emissiveColor = projectileColors[style];
+        // Slightly transparent, so that projectiles are drawn after the soft grounds and the roads.
+        material.alpha = 0.95;
+        projectile.material = material;
         return projectile;
     }
 }

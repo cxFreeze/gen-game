@@ -4,6 +4,7 @@ import type { Faction } from '../combat/faction.interface';
 import type { GameView } from '../game-view.interface';
 import type { Player } from '../player/player';
 import type { EnemySystem } from '../enemies/enemy-system';
+import { isInVillage } from '../world/safe-zone';
 
 const maxProjectileCount = 300;
 
@@ -26,6 +27,10 @@ export class ProjectileSystem {
     update(player: Player, enemies: EnemySystem, deltaTime: number) {
         for (const projectile of this.projectiles) {
             projectile.update(deltaTime);
+            if (projectile.faction === 'enemy' && isInVillage({ x: projectile.position.x, y: projectile.position.z })) {
+                projectile.dispose();
+                continue;
+            }
             const targets = projectile.faction === 'player' ? enemies : player;
             if (targets.checkDamageCollisions(projectile) || projectile.hasReachedLimit) {
                 projectile.destroy();

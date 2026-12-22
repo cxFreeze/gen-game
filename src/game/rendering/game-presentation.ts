@@ -1,16 +1,13 @@
-import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { GameView } from '../gameplay/game-view.interface';
-import type { EnemyAsset } from '../gameplay/world/asset-types.interface';
+import type { EnemyAppearance } from '../gameplay/enemies/enemy-presentation.interface';
 import type { WorldItemPlacement } from '../gameplay/world/world-items.interface';
 import type { WorldLayout } from '../gameplay/world/world-layout';
 import type { ProjectileInfos } from '../gameplay/projectiles/projectile-trajectory';
 import type { Position } from '../math/position';
-import { CharacterView, enemyCollisionGroup } from './characters/character-view';
-import { HitFlashPlugin } from './characters/hit-flash-plugin';
+import type { CharacterView } from './characters/character-view';
+import { EnemyView } from './characters/enemy-view';
 import { PlayerView } from './characters/player-view';
 import { ProjectileView } from './projectiles/projectile-view';
-import { AssetManager } from './assets/assets';
-import { LightingManager } from './lighting/lighting';
 import { AssetShapes } from './world/asset-shapes';
 import { WorldRenderer } from './world/world-renderer';
 
@@ -34,18 +31,8 @@ export class GamePresentation implements GameView {
         return view;
     }
 
-    createEnemy(name: string, type: EnemyAsset, position: Position): CharacterView {
-        const asset = AssetManager.getEnemyAsset(type);
-        HitFlashPlugin.enable(asset.mesh);
-        const mesh = asset.mesh.createInstance(name);
-        mesh.position = new Vector3(position.x, position.y, position.z);
-        mesh.scaling = new Vector3(asset.scale, asset.scale, asset.scale);
-        mesh.receiveShadows = true;
-        mesh.checkCollisions = true;
-        mesh.collisionGroup = enemyCollisionGroup;
-        LightingManager.getInstance().shadowGenerator.addShadowCaster(mesh);
-        mesh.computeWorldMatrix(true);
-        const view = new CharacterView(mesh, this);
+    createEnemy(name: string, appearance: EnemyAppearance, position: Position): EnemyView {
+        const view = new EnemyView(name, appearance, position, this);
         this.characters.set(name, view);
         return view;
     }
@@ -73,17 +60,11 @@ export class GamePresentation implements GameView {
         return !!view && WorldRenderer.getInstance().isSpaceAvailable(view.mesh, position.x, position.z);
     }
 
-    /** Tells whether a circle on the ground touches the bounds of an enemy that blocks the way. */
+    /** Tells whether a circle on the ground touches the collider of an enemy that blocks the way. */
     isTouchingEnemy(position: Position, radius: number): boolean {
-        for (const { mesh } of this.characters.values()) {
-            if (mesh.collisionGroup !== enemyCollisionGroup || !mesh.checkCollisions) {
-                continue;
-            }
-            mesh.computeWorldMatrix();
-            const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
-            const distanceX = Math.max(minimumWorld.x - position.x, 0, position.x - maximumWorld.x);
-            const distanceZ = Math.max(minimumWorld.z - position.z, 0, position.z - maximumWorld.z);
-            if (Math.hypot(distanceX, distanceZ) <= radius) {
+        for (const view of this.characters.values()) {
+            if (view instanceof EnemyView && view.mesh.checkCollisions
+                && Math.hypot(view.position.x - position.x, view.position.z - position.z) <= radius + view.radius) {
                 return true;
             }
         }

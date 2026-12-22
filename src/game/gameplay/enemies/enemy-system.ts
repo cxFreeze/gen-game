@@ -1,44 +1,90 @@
-import { Enemy } from './enemy';
+import { Enemy, getEnemyScale } from './enemy';
+import { enemyConfig } from './enemy-config';
+import { getSeparationPushes, getSurroundAngles } from './enemy-separation';
+import type { EnemyTarget } from './enemy-target.interface';
 import { EnemyTypes } from './enemy-types';
-import type { Player } from '../player/player';
 import type { Projectile } from '../projectiles/projectile';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
 import type { GameView } from '../game-view.interface';
 import type { EnemyAsset } from '../world/asset-types.interface';
-import type { Position } from '../../math/position';
+import { isInWorldBounds } from '../world/world-bounds';
+import { worldConfig } from '../world/world-config';
+import { distanceBetween, type Position } from '../../math/position';
 import type { DebugEnemy } from '../ui/ui-snapshot.interface';
+
+/** Where an enemy comes from: a slot of a chunk is filled once, and stays empty after a death. */
+export interface EnemyOrigin {
+    readonly chunk: string;
+    readonly slot: string;
+    /** Enemies of the same group call each other to combat. */
+    readonly groupId?: string | null;
+}
+
+export interface EnemySpawn extends EnemyOrigin {
+    readonly type: EnemyAsset;
+    readonly position: Position;
+    readonly isElite?: boolean;
+    readonly healthMultiplier?: number;
+    readonly projectileSpeedMultiplier?: number;
+}
+
+export interface EnemyDeath {
+    readonly type: EnemyAsset;
+    readonly position: Position;
+    readonly isElite: boolean;
+    readonly groupId: string | null;
+    readonly chunk: string;
+    readonly slot: string;
+}
+
+const debugChunk = 'debug';
 
 export class EnemySystem {
     private enemyCount = 0;
-    private readonly activeEnemies = new Set<Enemy>();
+    private readonly activeEnemies = new Map<Enemy, EnemyOrigin>();
     private readonly chunks = new Map<string, Map<string, Enemy>>();
+    private readonly deathListeners = new Set<(death: EnemyDeath) => void>();
 
     constructor(
-        private readonly player: Player,
+        private readonly player: EnemyTarget,
         private readonly projectiles: ProjectileSystem,
         private readonly view: GameView,
     ) {}
 
-    spawnEnemy(type: EnemyAsset, position: Position, chunk: string, slot: string): boolean {
+    /** Calls the listener once per enemy killed, at the update that follows. Returns the function that stops it. */
+    onEnemyDeath(listener: (death: EnemyDeath) => void): () => void {
+        this.deathListeners.add(listener);
+        return () => this.deathListeners.delete(listener);
+    }
+
+    /** Returns false when there is no room at this position. */
+    spawnEnemy(spawn: EnemySpawn): boolean {
+        const { type, position, chunk, slot, isElite = false, groupId = null } = spawn;
         // A remembered death must not recreate a model or replay its death effect.
         if (this.chunks.get(chunk)?.get(slot)?.isDead) {
             return true;
         }
         const name = `char-${type}${this.enemyCount++}`;
-        const body = this.view.createEnemy(name, type, position);
-        const enemy = new Enemy(body, EnemyTypes[type], this.projectiles);
+        const scale = getEnemyScale(isElite);
+        const body = this.view.createEnemy(name, { type, isElite, scale, radius: EnemyTypes[type].hitRadius * scale }, position);
+        const enemy: Enemy = new Enemy(body, EnemyTypes[type], this.projectiles, {
+            isElite,
+            healthMultiplier: spawn.healthMultiplier,
+            projectileSpeedMultiplier: spawn.projectileSpeedMultiplier,
+            onCombatStarted: () => this.callGroup(enemy, groupId),
+        });
         if (!this.view.isEnemySpaceAvailable(name, enemy.position)) {
             enemy.dispose();
             return false;
         }
-        this.addEnemy(enemy, chunk, slot);
+        this.addEnemy(enemy, { chunk, slot, groupId });
         return true;
     }
 
-    addEnemy(enemy: Enemy, chunk: string, slot: string) {
-        const records = this.chunks.get(chunk) ?? new Map<string, Enemy>();
-        this.chunks.set(chunk, records);
-        const previous = records.get(slot);
+    addEnemy(enemy: Enemy, origin: EnemyOrigin) {
+        const records = this.chunks.get(origin.chunk) ?? new Map<string, Enemy>();
+        this.chunks.set(origin.chunk, records);
+        const previous = records.get(origin.slot);
         if (previous?.isDead) {
             enemy.die();
         }
@@ -46,15 +92,15 @@ export class EnemySystem {
             enemy.dispose();
             return;
         }
-        records.set(slot, enemy);
+        records.set(origin.slot, enemy);
         if (!enemy.isDead) {
-            this.activeEnemies.add(enemy);
+            this.activeEnemies.set(enemy, origin);
         }
     }
 
     deleteEnemyChunk(chunk: string) {
         for (const enemy of this.chunks.get(chunk)?.values() ?? []) {
-            if (enemy.getMovementMode() === 'passive') {
+            if (!enemy.isDead && !enemy.isFighting) {
                 this.activeEnemies.delete(enemy);
                 enemy.dispose();
             }
@@ -62,27 +108,82 @@ export class EnemySystem {
     }
 
     updateEnemies(deltaTime: number) {
-        for (const enemy of this.activeEnemies) {
+        for (const [enemy, origin] of this.activeEnemies) {
             if (enemy.isDead) {
                 this.activeEnemies.delete(enemy);
+                this.notifyDeath(enemy, origin);
             }
-            else {
-                enemy.update(this.player, deltaTime);
+        }
+        const enemies = [...this.activeEnemies.keys()];
+        this.surroundPlayer(enemies.filter(enemy => enemy.isFighting));
+        const pushes = getSeparationPushes(enemies);
+        enemies.forEach((enemy, index) => enemy.update(this.player, pushes[index], deltaTime));
+    }
+
+    private notifyDeath(enemy: Enemy, { chunk, slot, groupId = null }: EnemyOrigin) {
+        const { x, y, z } = enemy.position;
+        const death = { type: enemy.type, position: { x, y, z }, isElite: enemy.isElite, groupId, chunk, slot };
+        this.deathListeners.forEach(listener => listener(death));
+    }
+
+    private surroundPlayer(fighters: readonly Enemy[]) {
+        const { x, z } = this.player.position;
+        const angles = getSurroundAngles(fighters.map(({ position }) => Math.atan2(position.x - x, position.z - z)));
+        fighters.forEach((enemy, index) => enemy.surroundAngle = angles[index]);
+    }
+
+    private callGroup(caller: Enemy, groupId: string | null) {
+        if (groupId === null) {
+            return;
+        }
+        for (const [enemy, origin] of this.activeEnemies) {
+            if (enemy !== caller && origin.groupId === groupId
+                && distanceBetween(enemy.position, caller.position) <= enemyConfig.groupAlertDistance) {
+                enemy.joinCombat();
             }
         }
     }
 
+    /** Debug spawn: tries the position, then the places around it. */
+    spawnDebugEnemy(type: EnemyAsset, isElite: boolean, position: Position) {
+        // Browser scripts can send anything.
+        if (!Object.hasOwn(EnemyTypes, type) || !isInWorldBounds(position.x, position.z, worldConfig.safeDrawWorldSize)) {
+            return;
+        }
+        const spawn = { type, isElite, chunk: debugChunk, slot: `${this.enemyCount}` };
+        for (const distance of [0, 25, 50, 75]) {
+            for (let turn = 0; turn < (distance === 0 ? 1 : 8); turn++) {
+                const angle = turn * Math.PI / 4;
+                const candidate = { x: position.x + Math.sin(angle) * distance, y: position.y, z: position.z + Math.cos(angle) * distance };
+                if (this.spawnEnemy({ ...spawn, position: candidate })) {
+                    return;
+                }
+            }
+        }
+    }
+
+    killEnemiesAround(position: Position, radius: number) {
+        for (const enemy of this.activeEnemies.keys()) {
+            if (distanceBetween(enemy.position, position) <= radius) {
+                enemy.die();
+            }
+        }
+    }
+
+    /** Debug removal. The enemies of the world come back when their chunk loads again. */
+    removeEnemies() {
+        for (const enemy of this.activeEnemies.keys()) {
+            enemy.dispose();
+        }
+        this.activeEnemies.clear();
+    }
+
     getDebugEnemies(): DebugEnemy[] {
-        return [...this.activeEnemies].filter(enemy => !enemy.isDead).map(enemy => ({
-            type: enemy.type,
-            x: enemy.position.x,
-            y: enemy.position.z,
-            health: enemy.health,
-        }));
+        return [...this.activeEnemies.keys()].filter(enemy => !enemy.isDead).map(enemy => enemy.getDebugState());
     }
 
     checkDamageCollisions(projectile: Projectile): boolean {
-        for (const enemy of this.activeEnemies) {
+        for (const enemy of this.activeEnemies.keys()) {
             if (enemy.checkDamageCollisions(projectile)) {
                 return true;
             }
@@ -96,5 +197,6 @@ export class EnemySystem {
         }
         this.activeEnemies.clear();
         this.chunks.clear();
+        this.deathListeners.clear();
     }
 }

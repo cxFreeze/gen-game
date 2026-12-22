@@ -1,3 +1,5 @@
+import type { EnemyAsset } from '../world/asset-types.interface';
+
 export type DebugCommand =
     | { readonly type: 'debugSetInvincible', readonly isInvincible: boolean }
     /** World coordinates on the ground, kept inside the world. */
@@ -9,6 +11,14 @@ export type DebugCommand =
     | { readonly type: 'debugAddShield', readonly points: number }
     /** Sets the shield points that come back by themselves. */
     | { readonly type: 'debugSetShieldCapacity', readonly points: number }
+    /** Appears at a world position on the ground, or at the closest free place. */
+    | { readonly type: 'debugSpawnEnemy', readonly enemy: EnemyAsset, readonly isElite?: boolean, readonly x: number, readonly y: number }
+    /** The direction is a world angle in radians; by default 0, the top of the screen. */
+    | { readonly type: 'debugSpawnEnemyNearPlayer', readonly enemy: EnemyAsset, readonly isElite?: boolean, readonly distance: number, readonly direction?: number }
+    /** Kills like the player would, with everything a death brings. */
+    | { readonly type: 'debugKillEnemies', readonly radius: number }
+    /** Takes every enemy away without killing it. */
+    | { readonly type: 'debugRemoveEnemies' }
     | { readonly type: 'debugClearSave' };
 
 /** Commands carried out by the gameplay session. */

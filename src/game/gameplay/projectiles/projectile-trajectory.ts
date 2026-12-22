@@ -1,8 +1,13 @@
 import type { Position } from '../../math/position';
 import type { Faction } from '../combat/faction.interface';
+import type { EnemyAsset } from '../world/asset-types.interface';
+
+/** Look of a projectile: the color of the enemy that shoots it. */
+export type ProjectileStyle = 'player' | EnemyAsset;
 
 export interface ProjectileInfos {
     faction: Faction;
+    style: ProjectileStyle;
     /** The shot starts at the weapon, but also hits what stands between the shooter and the weapon. */
     shooterPosition: Position;
     /** World units per second, divided by 30. */
@@ -11,7 +16,6 @@ export interface ProjectileInfos {
     damage: number;
     range: number;
     radius: number;
-    color?: string;
 }
 
 /** Moves a projectile step by step, so that its direction may change on the way. */

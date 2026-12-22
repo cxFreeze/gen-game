@@ -3,6 +3,7 @@ import type { Faction } from '../combat/faction.interface';
 import { hasHitTarget } from '../combat/hit-test';
 import type { Projectile } from '../projectiles/projectile';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
+import type { ProjectileStyle } from '../projectiles/projectile-trajectory';
 import { isInWorldBounds } from '../world/world-bounds';
 import { worldConfig } from '../world/world-config';
 import type { CharacterBody } from './character-body.interface';
@@ -16,6 +17,7 @@ export interface CharacterIdentity {
     readonly faction: Faction;
     /** Radius of the circle that projectiles must touch, in world units. */
     readonly hitRadius: number;
+    readonly projectileStyle: ProjectileStyle;
 }
 
 export class Character {
@@ -119,10 +121,17 @@ export class Character {
         if (this.hasDisposed || !this.state.canFire(this.projectiles.getTime(), canFire)) {
             return false;
         }
+        this.fire(direction);
+        return true;
+    }
+
+    /** Sends one projectile, whatever the cooldown. */
+    protected fire(direction: number) {
         const { damage, projectileSpeed, range } = this.getStats();
         const { x, y, z } = this.body.position;
         this.projectiles.createProjectile({
             faction: this.identity.faction,
+            style: this.identity.projectileStyle,
             shooterPosition: { x, y, z },
             direction,
             speed: projectileSpeed,
@@ -130,7 +139,6 @@ export class Character {
             range,
             radius: projectileBaseRadius * Math.cbrt(damage),
         }, this.body.name);
-        return true;
     }
 
     /** Projectiles fly through a character that cannot be hit. */
