@@ -16,7 +16,7 @@ import { publishDebugStats, publishGameEvent, publishUiSnapshot, publishWorldAnc
 
 export { createPlayerProfile } from '../gameplay/game';
 export type {
-    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunState, UiCommand, UiInteraction, UpgradeShopInteraction,
+    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunSnapshot, UiCommand, UiInteraction, UpgradeShopInteraction,
 } from '../gameplay/game';
 export type { WorldAnchor } from '../rendering/ui/world-anchor.interface';
 
@@ -35,7 +35,7 @@ export class GameRuntime {
     private static isPausedByPanel = false;
     private static isPaused = false;
     private static areInputsSuspendedByCommand = false;
-    /** A conversation, a shop or a victory takes the keys while the world keeps running. */
+    /** A conversation, a shop or the end of the run takes the keys while the world keeps running. */
     private static areInputsSuspendedByPanel = false;
     private static areInputsSuspended = false;
 
@@ -119,7 +119,7 @@ export class GameRuntime {
         const panel = snapshot.interaction?.kind;
         this.isPausedByPanel = panel === 'item';
         this.updatePause();
-        this.areInputsSuspendedByPanel = panel === 'dialogue' || panel === 'shop' || snapshot.runState.status === 'victory';
+        this.areInputsSuspendedByPanel = panel === 'dialogue' || panel === 'shop' || snapshot.runState.status !== 'playing';
         this.updateInputSuspension();
     }
 

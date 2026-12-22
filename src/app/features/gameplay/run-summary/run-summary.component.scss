@@ -1,0 +1,57 @@
+:host {
+    display: grid;
+    gap: var(--size-300);
+    width: min(calc(100vw - var(--size-400) * 2 - var(--size-200)), 32rem);
+    padding: var(--size-400);
+}
+
+h1,
+h2 {
+    margin: 0;
+    font-family: stayPixel;
+}
+
+h1 {
+    font-size: clamp(var(--size-400), 8vw, var(--size-600));
+    outline: none;
+}
+
+h2 {
+    font-size: var(--size-300);
+}
+
+.day {
+    font-family: stayPixel;
+    font-size: var(--size-300);
+}
+
+dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--size-100) var(--size-300);
+    margin: 0;
+}
+
+dt {
+    text-align: left;
+}
+
+dd {
+    margin: 0;
+    text-align: right;
+}
+
+section {
+    display: grid;
+    justify-items: center;
+    gap: var(--size-150);
+}
+
+gg-item-bar {
+    justify-content: center;
+}
+
+.actions {
+    display: grid;
+    gap: var(--size-300);
+}

@@ -14,9 +14,9 @@ The Angular shell is split between `GameViewportComponent`, which exposes the ca
 
 The game is available in English and French. `TranslationService` (`core/i18n`) provides every displayed text; the language is chosen in the main and pause menus. See [docs/ui/translation.md](docs/ui/translation.md).
 
-`SaveService` (`core/save`) keeps the lasting progression in `localStorage`. `GameSessionService` starts each session with the saved profile and saves the ones published by the game. See [docs/technical/save.md](docs/technical/save.md).
+`SaveService` (`core/save`) keeps the lasting progression in `localStorage`. `GameSessionService` starts each session with the saved profile and saves the ones published by the game. A run ends with a death, a victory or an abandonment, which brings the next day: see [docs/gameplay/run-flow.md](docs/gameplay/run-flow.md). The HUD and the screens are described in [docs/ui/hud.md](docs/ui/hud.md). See [docs/technical/save.md](docs/technical/save.md).
 
-The application opens on `MainMenuComponent` with a Play button and the player duck looping its `Idle` animation. Clicking Play changes that preview to `Running` in the same Babylon scene and shows `Loading...` while the gameplay viewport starts behind it. Once the game is ready, the menu and its preview are disposed. `MenuRuntime` owns the preview scene implemented by `MenuView`; it loads only the player model. Cancelling a pending preview load disposes any late asset result.
+The application opens on `MainMenuComponent` with a Play button, the saved progression, its reset, and the player duck looping its `Idle` animation. Clicking Play changes that preview to `Running` in the same Babylon scene and shows `Loading...` while the gameplay viewport starts behind it. Once the game is ready, the menu and its preview are disposed. `MenuRuntime` owns the preview scene implemented by `MenuView`; it loads only the player model. Cancelling a pending preview load disposes any late asset result.
 
 Angular infrastructure lives under `src/app/core/`, features under `src/app/features/`, and reusable UI components and directives under `src/app/shared/`. `features/gameplay` owns the viewport, overlays, loading, and session lifecycle; `features/debug` owns the debug panel and FPS counter. Services stay alongside the feature they serve.
 

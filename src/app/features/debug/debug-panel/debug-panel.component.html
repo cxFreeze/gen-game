@@ -5,6 +5,7 @@
     <div>{{ i18n.t('debug.seed', { seed: debugPanelService.seed() }) }}</div>
     <div>{{ i18n.t('debug.sceneItems', { meshes: debugPanelService.meshCount(), polygons: debugPanelService.polygonCount() }) }}</div>
     <div>{{ i18n.t('debug.position', { position: debugPanelService.worldPosition() }) }}</div>
+    <div>{{ i18n.t('debug.day', { day: debugPanelService.day() }) }}</div>
     <button gg-button type="button" (click)="debugPanelService.hideShadows()">{{ i18n.t('debug.hideShadows') }}</button>
     <button gg-button type="button" (click)="debugPanelService.toggleDuck()">
         {{ i18n.t(debugPanelService.isDuckVisible() ? 'debug.hideDuck' : 'debug.showDuck') }}
@@ -21,6 +22,12 @@
     <button gg-button type="button" (click)="debugPanelService.returnToVillage()">{{ i18n.t('debug.backToVillage') }}</button>
     <button gg-button type="button" (click)="debugPanelService.clearSave()">{{ i18n.t('debug.clearSave') }}</button>
     <div>
+        <button gg-button type="button" (click)="debugPanelService.killPlayer()">{{ i18n.t('debug.killPlayer') }}</button>
+        <button gg-button type="button" (click)="debugPanelService.winRun()">{{ i18n.t('debug.winRun') }}</button>
+        <button gg-button type="button" (click)="debugPanelService.goToNextDay()">{{ i18n.t('debug.nextDay') }}</button>
+        <button gg-button type="button" (click)="debugPanelService.resetIntro()">{{ i18n.t('debug.resetIntro') }}</button>
+    </div>
+    <div>
         @for (enemy of debugPanelService.enemyTypes; track enemy) {
         <button gg-button type="button" (click)="debugPanelService.spawnEnemy(enemy)">{{ i18n.t(`debug.spawn.${enemy}`) }}</button>
         }
@@ -33,6 +40,11 @@
     <div>
         @for (place of debugPanelService.placeTargets; track place) {
         <button gg-button type="button" (click)="debugPanelService.teleportToPlace(place)">{{ i18n.t(`debug.goTo.${place}`) }}</button>
+        }
+    </div>
+    <div>
+        @for (npc of debugPanelService.npcIds; track npc) {
+        <button gg-button type="button" (click)="debugPanelService.teleportToNpc(npc)">{{ i18n.t('debug.goToNpc', { name: i18n.t(`npc.${npc}.name`) }) }}</button>
         }
     </div>
     <div>

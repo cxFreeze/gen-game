@@ -1,5 +1,5 @@
 import { computed, inject, Service, signal } from '@angular/core';
-import { GameRuntimeService, type HudItem } from '../../core/game-runtime/game-runtime.service';
+import { GameRuntimeService, type HudItem, type WorldAnchor } from '../../core/game-runtime/game-runtime.service';
 
 /** The enemies that can be spawned, in the order of the buttons. */
 const enemyTypes = ['blob', 'hopper', 'spitter', 'spiker', 'lancer', 'brute'] as const;
@@ -13,6 +13,8 @@ const itemIds = [
     'twin-barrel', 'piercing-rounds', 'ember-rounds', 'venom-rounds', 'frost-rounds', 'ricochet', 'swivel-harness', 'vampire-beak',
     'explosive-tips', 'homing-feathers', 'aegis-core', 'overclock',
 ] satisfies ReadonlyArray<HudItem['id']>;
+/** The villagers to teleport to. */
+const npcIds = ['barnaby', 'ozric', 'berta', 'fred', 'pip', 'rusty'] satisfies ReadonlyArray<WorldAnchor['npc']>;
 const crystalAmount = 100;
 const spawnDistance = 150;
 const killRadius = 400;
@@ -28,10 +30,12 @@ export class DebugPanelService {
     readonly enemyTypes = enemyTypes;
     readonly placeTargets = placeTargets;
     readonly itemIds = itemIds;
+    readonly npcIds = npcIds;
     readonly isSpawningElites = this.spawnsElites.asReadonly();
     readonly isVisible = this.panelDisplayed.asReadonly();
     readonly showFps = this.fpsDisplayed.asReadonly();
     readonly seed = this.gameRuntime.seed;
+    readonly day = computed(() => this.gameRuntime.profile()?.day ?? 1);
     readonly worldX = computed(() => this.gameRuntime.stats().worldX);
     readonly worldY = computed(() => this.gameRuntime.stats().worldY);
     readonly meshCount = computed(() => this.gameRuntime.stats().meshCount);
@@ -76,6 +80,10 @@ export class DebugPanelService {
         this.gameRuntime.send({ type: 'debugTeleportToPlace', place });
     }
 
+    teleportToNpc(npc: typeof npcIds[number]) {
+        this.gameRuntime.send({ type: 'debugTeleportToNpc', npc });
+    }
+
     returnToVillage() {
         this.gameRuntime.send({ type: 'debugReturnToVillage' });
     }
@@ -109,6 +117,22 @@ export class DebugPanelService {
         if (item) {
             this.gameRuntime.send({ type: 'debugGiveItem', item });
         }
+    }
+
+    killPlayer() {
+        this.gameRuntime.send({ type: 'debugKillPlayer' });
+    }
+
+    winRun() {
+        this.gameRuntime.send({ type: 'debugWinRun' });
+    }
+
+    goToNextDay() {
+        this.gameRuntime.send({ type: 'debugSetDay', day: this.day() + 1 });
+    }
+
+    resetIntro() {
+        this.gameRuntime.send({ type: 'debugResetIntro' });
     }
 
     clearSave() {

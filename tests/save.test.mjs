@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { loadTypeScript } from './load-typescript.mjs';
 
 const { createPlayerProfile } = loadTypeScript('../src/game/gameplay/progression/player-profile.ts');
@@ -20,7 +20,7 @@ function createStorage(entries = {}) {
 /** Each call stands for a new launch of the game. */
 function createSaveService(globals) {
     const { SaveService } = loadTypeScript('../src/app/core/save/save.service.ts', {
-        '@angular/core': { Service: () => target => target, signal },
+        '@angular/core': { Service: () => target => target, computed, signal },
         '../game-runtime/game-runtime.service': { createPlayerProfile },
     }, globals);
     return new SaveService();
@@ -69,6 +69,28 @@ test('invalid fields of a save get their starting value without losing the other
         day: 1,
         bestVictoryTimeMs: null,
     });
+});
+
+test('a reset erases the progression but not the language', () => {
+    const settings = JSON.stringify({ language: 'fr' });
+    const localStorage = createStorage({ 'gen-game.settings': settings, [saveKey]: JSON.stringify(playedProfile) });
+    const service = createSaveService({ localStorage });
+    assert.equal(service.hasProgress(), true);
+    service.reset();
+    assert.equal(service.hasProgress(), false);
+    assert.deepEqual(toPlain(service.profile()), freshProfile);
+    assert.deepEqual(toPlain(createSaveService({ localStorage }).profile()), freshProfile);
+    assert.equal(localStorage.items.get('gen-game.settings'), settings);
+});
+
+test('any lasting change counts as progress', () => {
+    const changes = [{ crystals: 1 }, { day: 2 }, { hasSeenIntro: true }, { victories: 1 }, { upgrades: { ...freshProfile.upgrades, haste: 1 } }];
+    for (const change of changes) {
+        const service = createSaveService({ localStorage: createStorage() });
+        assert.equal(service.hasProgress(), false);
+        service.save({ ...freshProfile, ...change });
+        assert.equal(service.hasProgress(), true, JSON.stringify(change));
+    }
 });
 
 test('the game starts without storage and keeps its progression in memory', () => {

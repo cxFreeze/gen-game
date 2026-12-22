@@ -18,6 +18,10 @@ Only lasting progression is saved. Nothing from inside a run is.
 3. The game owns the profile during the session. It replaces the object instead of changing it.
 4. `profile$` emits at startup and whenever the content changes. `GameSessionService` passes each profile to `SaveService.save`, which writes it at once.
 
+The end of a run (death, victory, abandonment) publishes the profile of the next day at once, before any end screen: see [run-flow.md](../gameplay/run-flow.md).
+
+The main menu shows `SaveService.profile()`, always up to date, as long as `hasProgress` is true. `reset()` writes a new profile over the save; `gen-game.settings` stays.
+
 `null` on `profile$` means that no session is running; it is never saved.
 
 ## Reading

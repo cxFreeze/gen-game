@@ -15,8 +15,8 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 
 | Stream | Content | Without a session |
 |---|---|---|
-| `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt | Zeros and empty values |
-| `runState$` | `status`: `playing`, `dead`, or `victory` | `playing` |
+| `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt, `isControlsHintVisible` | Zeros and empty values |
+| `runState$` | `status`: `playing`, `dead`, or `victory`; `summary`: `null` while playing, otherwise `day`, `duration` (ms), `enemiesDefeated`, `placesCleared`, `crystalsEarned`, `items` | `playing`, `null` |
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
 | `profile$` | Profile to save | `null` |
 | `worldAnchors$` | Labels of the NPCs on screen: `npc`, and `x`, `y` as fractions of the canvas from its top left corner. Not a signal: it can change on every frame | Empty |
@@ -30,7 +30,8 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 - `profile$` emits at each crystal collected, so that it is saved at once.
 - While it holds a `dialogue` or a `shop`, the runtime suspends the player's commands and the simulation keeps running.
 - `boss` is `null` outside of the fight, otherwise `{ id: 'king-blob', healthRatio, phaseThresholds }`.
-- `victory` comes 2 s after the opening of the boss chest. The runtime then suspends the player's commands. `victories` and `bestVictoryTimeMs` of the profile change as soon as the chest opens.
+- `dead` comes 1.2 s after the death, and at once for an abandoned run; `victory` comes 2 s after the opening of the boss chest. The runtime then suspends the player's commands. The profile (`day`, `totalEnemiesDefeated`, `victories`, `bestVictoryTimeMs`) changes without waiting. See [run-flow.md](../gameplay/run-flow.md).
+- `isControlsHintVisible` stays true until the player has moved, fired and rolled once during the run.
 
 ### Interactions
 
@@ -55,6 +56,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'endInteraction' }` | Leaves the conversation or the shop at once. Closing the introduction of the mayor marks it as seen. |
 | `{ type: 'purchaseUpgrade', id }` | Buys a level of an upgrade. Refused without enough crystals or at the maximum level. |
 | `{ type: 'purchaseArmoryItem', index }` | Buys one of the items of the armorer. Refused without enough crystals, after a purchase, or when the item is held at its maximum. |
+| `{ type: 'abandonRun' }` | Ends the run as a death does, without delay. `GameSessionService.abandonRun` sends it, then the interface starts a new session or goes to the main menu. |
 | `{ type: 'debugTeleportToNpc', npc }` | Moves the player in front of an NPC, close enough to talk. |
 | `{ type: 'debugResetIntro' }` | Sets `hasSeenIntro` to false: the introduction plays at the next start, or when talking to the mayor. |
 | `{ type: 'debugSetUpgradeLevel', upgrade, level }` | Sets the level of an upgrade for free, kept between 0 and its maximum. |
@@ -77,6 +79,9 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'debugSpawnChest', chest, distance?, direction? }` | Puts a chest near the player, 50 away by default. It opens after 0.5 s at the earliest. |
 | `{ type: 'debugOpenChest' }` | Opens the closest closed chest of the loaded chunks, at any distance. |
 | `{ type: 'debugClearSave' }` | Replaces the profile with a new one, which is then saved. |
+| `{ type: 'debugKillPlayer' }` | Kills the player at once, even invincible. |
+| `{ type: 'debugWinRun' }` | Wins the run, as the opening of the boss chest does, without its crystals. |
+| `{ type: 'debugSetDay', day }` | Sets the day of the profile, an integer from 1. The current run keeps its own number in the summary. |
 | `{ type: 'debugStartBossFight' }` | Wakes the boss and closes the arena, wherever the player is. A player outside stays free until it walks in. |
 | `{ type: 'debugSetBossHealth', health?, ratio? }` | Sets the health of the boss, in points or from 0 to 1. At least 1 point is left. |
 | `{ type: 'debugForceBossAttack', attack }` | The next attack of the boss, whatever its phase: `ring`, `fan`, `slam`, `spiral`, `summon` or `rain`. |
@@ -98,7 +103,7 @@ The purchases do not need the shop to be open, which helps scripts.
 | `dialogue`, `shop`, `item` | The `kind` of `interaction$` |
 | `playing` | None of the above |
 
-The first matching line wins. Escape switches between `playing` and `paused`, and sends `endInteraction` in `dialogue` and `shop`. The end of a run is decided by the game, never deduced from health by Angular.
+The first matching line wins. Escape switches between `playing` and `paused`, does nothing in `run-over`, and sends `endInteraction` in `dialogue` and `shop`. The end of a run is decided by the game, never deduced from health by Angular.
 
 ## `window.ggDebug`
 
@@ -108,6 +113,10 @@ In development mode only (`isDevMode()`), `DebugBridgeService` (`src/app/feature
 ggDebug.snapshot();
 // {
 //   isReady: true, mode: 'playing', runStatus: 'playing', seed: '1a2b3c4d',
+//   day: 3,
+//   run: { day: 3, duration: 65200, enemiesDefeated: 12, placesCleared: 1, crystalsEarned: 34 },
+//   profile: { version: 1, crystals: 120, upgrades: { vitality: 3, … }, hasSeenIntro: true, day: 3, victories: 0, bestVictoryTimeMs: null, totalEnemiesDefeated: 210 },
+//   isControlsHintVisible: false,
 //   player: {
 //     x: 7500, y: -100, health: 40, maxHealth: 40, isInvincible: false, isInvulnerable: false,
 //     bodyDirection: 3.14, aimDirection: 1.57, canFire: true,
@@ -149,6 +158,7 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 ```
 
 - `snapshot()` reads the game at the time of the call, even during a pause. `player` is `null` without a session.
+- `run` follows the current run, and is `null` without a session. Its `day` is the one of the run, while the first `day` and `profile` go to the next day as soon as the run ends. Without a session, `profile` is the saved one.
 - `isReady` is `false` until the game has loaded; `send` does nothing until then.
 - `send` accepts every command above. An unknown command is ignored.
 - Positions are world coordinates: +x is the left of the screen, +y the top.

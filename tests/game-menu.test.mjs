@@ -21,35 +21,69 @@ function output() {
     };
 }
 
-function createMenu(dialog) {
-    const { GameMenuComponent } = loadTypeScript('../src/app/features/gameplay/game-menu/game-menu.component.ts', {
-        '@angular/core': {
-            Component: component,
-            input: signal,
-            output,
-            inject: () => dialog,
-        },
+/** A menu over fake dialogs; `log` records what happens, in order. */
+function createMenu(path, name) {
+    const contextToken = {};
+    const dialogsToken = {};
+    const runtimeToken = {};
+    const destroyRefToken = {};
+    const log = [];
+    const confirmations = [];
+    const instances = new Map([
+        [contextToken, { close: () => log.push('close') }],
+        [runtimeToken, { hud: signal({ items: [] }), runState: signal({ status: 'dead', summary: null }) }],
+        [destroyRefToken, { onDestroy: () => () => {} }],
+        [dialogsToken, {
+            open(_component, _position, options) {
+                const confirmation = { options, outputs: { confirmed: output() }, close() {} };
+                confirmations.push(confirmation);
+                return confirmation;
+            },
+        }],
+    ]);
+    const module = loadTypeScript(`../src/app/features/gameplay/${path}`, {
+        '@angular/core': { Component: component, computed, output, DestroyRef: destroyRefToken, inject: token => instances.get(token) },
+        '../../../core/game-runtime/game-runtime.service': { GameRuntimeService: runtimeToken },
         '../../../core/i18n/translation.service': { TranslationService: class {} },
-        '../../../shared/language-selector/language-selector.component': { LanguageSelectorComponent: class {} },
         '../../../shared/button/button.directive': { ButtonDirective: class {} },
-        '../../../shared/services/dialog-context': { DialogContext: class {} },
+        '../../../shared/confirmation/confirmation.component': { ConfirmationComponent: class {} },
+        '../../../shared/icon/icon.component': { IconComponent: class {} },
+        '../../../shared/language-selector/language-selector.component': { LanguageSelectorComponent: class {} },
+        '../../../shared/services/dialog-context': { DialogContext: contextToken },
+        '../../../shared/services/dialog.service': { DialogService: dialogsToken },
+        '../controls-list/controls-list.component': { ControlsListComponent: class {} },
+        '../hud/item-bar/item-bar.component': { ItemBarComponent: class {} },
     });
-    return new GameMenuComponent();
+    const menu = new module[name]();
+    for (const action of ['resume', 'abandon', 'backToVillage', 'mainMenu']) {
+        menu[action]?.subscribe(() => log.push(action));
+    }
+    return { menu, log, confirmations };
 }
 
 test('each menu action emits before closing its injected dialog', () => {
-    for (const action of ['resume', 'replay', 'mainMenu']) {
-        let closeCount = 0;
-        const menu = createMenu({ close: () => closeCount++ });
-        menu[action].subscribe(() => assert.equal(closeCount, 0));
-        menu.closeMenu(menu[action]);
-        assert.equal(menu[action].emissions, 1);
-        assert.equal(closeCount, 1);
-        for (const otherAction of ['resume', 'replay', 'mainMenu'].filter(value => value !== action)) {
-            assert.equal(menu[otherAction].emissions, 0);
-        }
+    const { menu, log } = createMenu('game-menu/game-menu.component.ts', 'GameMenuComponent');
+    menu.closeMenu(menu.resume);
+    assert.deepEqual(log, ['resume', 'close']);
+    for (const action of ['backToVillage', 'mainMenu']) {
+        const summary = createMenu('run-summary/run-summary.component.ts', 'RunSummaryComponent');
+        summary.menu.leave(summary.menu[action]);
+        assert.deepEqual(summary.log, [action, 'close']);
     }
 });
+
+test('leaving a run in progress needs a confirmation', () => {
+    for (const action of ['abandon', 'mainMenu']) {
+        const { menu, log, confirmations } = createMenu('game-menu/game-menu.component.ts', 'GameMenuComponent');
+        menu.confirmLeaving(menu[action]);
+        assert.deepEqual(log, [], 'Nothing happens before the confirmation');
+        confirmations[0].outputs.confirmed.emit();
+        assert.deepEqual(log, [action, 'close']);
+    }
+});
+
+class GameMenuComponent {}
+class RunSummaryComponent {}
 
 function createOverlay() {
     const runtimeToken = {};
@@ -61,6 +95,8 @@ function createOverlay() {
     const interaction = signal(null);
     const commands = [];
     const openedDialogs = [];
+    /** How many times the run had been left before each abandonment. */
+    const abandonments = [];
     let cleanup;
     let flush;
     const dependencies = new Map([
@@ -68,6 +104,7 @@ function createOverlay() {
             hud: signal({ health: 100, maxHealth: 100 }),
             mode: computed(() => isGameOver() ? 'run-over' : isPaused() ? 'paused' : interaction()?.kind ?? 'playing'),
             interaction,
+            runState: signal({ status: 'dead', summary: null }),
             send: command => commands.push(command),
         }],
         [translationToken, { t: key => key }],
@@ -78,6 +115,7 @@ function createOverlay() {
                 }
             },
             resume: () => isPaused.set(false),
+            abandonRun: () => abandonments.push(overlay.replay.emissions + overlay.mainMenu.emissions),
         }],
         [dialogsToken, {
             open(component, position, options) {
@@ -87,7 +125,7 @@ function createOverlay() {
                     options,
                     isClosed: false,
                     close() { this.isClosed = true; },
-                    outputs: { resume: output(), replay: output(), mainMenu: output() },
+                    outputs: { resume: output(), abandon: output(), backToVillage: output(), mainMenu: output() },
                 };
                 openedDialogs.push(dialog);
                 return dialog;
@@ -114,13 +152,14 @@ function createOverlay() {
         '../../../core/i18n/translation.service': { TranslationService: translationToken },
         '../../../shared/services/dialog.service': { DialogService: dialogsToken },
         '../game-session.service': { GameSessionService: sessionToken },
-        '../game-menu/game-menu.component': { GameMenuComponent: class {} },
+        '../game-menu/game-menu.component': { GameMenuComponent },
+        '../run-summary/run-summary.component': { RunSummaryComponent },
         '../damage-vignette/damage-vignette.component': { DamageVignetteComponent: class {} },
         '../health-bar/health-bar.component': { HealthBarComponent: class {} },
         '../../debug/debug-panel/debug-panel.component': { DebugPanelComponent: class {} },
     }, { KeyboardEvent: Event });
     const overlay = new GameOverlayComponent();
-    return { overlay, isPaused, isGameOver, interaction, commands, openedDialogs, flush: () => flush(), destroy: () => cleanup?.() };
+    return { overlay, isPaused, isGameOver, interaction, commands, openedDialogs, abandonments, flush: () => flush(), destroy: () => cleanup?.() };
 }
 
 test('Escape toggles pause once per press and prevents native dismissal from toggling it twice', () => {
@@ -142,7 +181,7 @@ test('Escape toggles pause once per press and prevents native dismissal from tog
     assert.equal(isPaused(), false);
 });
 
-test('the overlay opens pause and Game Over through the service and cleans up on state changes and destruction', () => {
+test('the overlay opens the pause menu and the end screen through the service and cleans up on state changes and destruction', () => {
     const { overlay, isPaused, isGameOver, openedDialogs, flush, destroy } = createOverlay();
     assert.equal(openedDialogs.length, 0);
     isPaused.set(true);
@@ -151,7 +190,7 @@ test('the overlay opens pause and Game Over through the service and cleans up on
     assert.equal(pauseDialog.position, 'middle');
     assert.equal(pauseDialog.options.closeOnEscape, false);
     assert.equal(pauseDialog.options.ariaLabel(), 'pause.title');
-    assert.equal(pauseDialog.options.inputs.mode, 'pause');
+    assert.equal(pauseDialog.component, GameMenuComponent);
     assert.equal('componentRef' in pauseDialog, false);
     pauseDialog.outputs.resume.emit();
     assert.equal(isPaused(), false);
@@ -164,17 +203,33 @@ test('the overlay opens pause and Game Over through the service and cleans up on
     isGameOver.set(true);
     flush();
     assert.equal(openedDialogs[1].isClosed, true);
-    const gameOverDialog = openedDialogs[2];
-    assert.equal(gameOverDialog.options.inputs.mode, 'game-over');
-    assert.equal(gameOverDialog.options.ariaLabel(), 'run.gameOver');
-    gameOverDialog.outputs.replay.emit();
-    gameOverDialog.outputs.mainMenu.emit();
+    const summaryDialog = openedDialogs[2];
+    assert.equal(summaryDialog.component, RunSummaryComponent);
+    assert.equal(summaryDialog.options.closeOnEscape, false);
+    assert.equal(summaryDialog.options.ariaLabel(), 'run.dead.title');
+    summaryDialog.outputs.backToVillage.emit();
+    summaryDialog.outputs.mainMenu.emit();
     assert.equal(overlay.replay.emissions, 1);
     assert.equal(overlay.mainMenu.emissions, 1);
     overlay.onEscape(new Event('keydown', { cancelable: true }));
     assert.equal(isGameOver(), true);
     destroy();
-    assert.equal(gameOverDialog.isClosed, true);
+    assert.equal(summaryDialog.isClosed, true);
+});
+
+test('leaving from the pause menu abandons the run first, leaving from the end screen does not', () => {
+    const { overlay, isPaused, isGameOver, openedDialogs, abandonments, flush } = createOverlay();
+    isPaused.set(true);
+    flush();
+    openedDialogs[0].outputs.abandon.emit();
+    assert.deepEqual([abandonments, overlay.replay.emissions, overlay.mainMenu.emissions], [[0], 1, 0]);
+    openedDialogs[0].outputs.mainMenu.emit();
+    assert.deepEqual([abandonments, overlay.replay.emissions, overlay.mainMenu.emissions], [[0, 1], 1, 1]);
+    isGameOver.set(true);
+    flush();
+    openedDialogs[1].outputs.backToVillage.emit();
+    openedDialogs[1].outputs.mainMenu.emit();
+    assert.equal(abandonments.length, 2);
 });
 
 test('Escape leaves a conversation or a shop instead of pausing', () => {

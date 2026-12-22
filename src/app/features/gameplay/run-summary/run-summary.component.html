@@ -1,0 +1,28 @@
+<!-- The title takes the focus: a key held when the run ends must not press a button. -->
+<h1 tabindex="-1" autofocus>{{ i18n.t(isVictory() ? 'run.victory.title' : 'run.dead.title') }}</h1>
+@if (summary(); as run) {
+    <div class="day">{{ i18n.t('run.day', { day: run.day }) }}</div>
+    <dl>
+        <dt>{{ i18n.t('run.duration') }}</dt>
+        <dd>{{ duration() }}</dd>
+        <dt>{{ i18n.t('run.enemiesDefeated') }}</dt>
+        <dd>{{ run.enemiesDefeated }}</dd>
+        <dt>{{ i18n.t('run.placesCleared') }}</dt>
+        <dd>{{ run.placesCleared }}</dd>
+        <dt>{{ i18n.t('run.crystalsEarned') }}</dt>
+        <dd>{{ run.crystalsEarned }}</dd>
+    </dl>
+    <section>
+        <h2>{{ i18n.t('run.items') }}</h2>
+        @if (run.items.length > 0) {
+            <gg-item-bar [items]="run.items" />
+        }
+        @else {
+            <div>{{ i18n.t('run.noItems') }}</div>
+        }
+    </section>
+}
+<div class="actions">
+    <button gg-button type="button" size="lg" (click)="leave(backToVillage)">{{ i18n.t('run.backToVillage') }}</button>
+    <button gg-button type="button" size="lg" variant="secondary" (click)="leave(mainMenu)">{{ i18n.t('menu.mainMenu') }}</button>
+</div>

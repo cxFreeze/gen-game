@@ -46,6 +46,12 @@ export type DebugCommand =
     /** For free, within the limits of the upgrade. */
     | { readonly type: 'debugSetUpgradeLevel', readonly upgrade: UpgradeId, readonly level: number }
     | { readonly type: 'debugClearSave' }
+    /** Kills the player at once, even invincible. */
+    | { readonly type: 'debugKillPlayer' }
+    /** Wins the run, as the opening of the boss chest does. */
+    | { readonly type: 'debugWinRun' }
+    /** From 1. The day of the current run keeps its number in the summary. */
+    | { readonly type: 'debugSetDay', readonly day: number }
     /** Wakes the boss and closes its arena, wherever the player is. */
     | { readonly type: 'debugStartBossFight' }
     /** In points, or as a ratio of its maximum when there are no points. At least 1 point is left. */
@@ -75,8 +81,13 @@ export type ConversationCommand =
     /** Leaves the conversation or the shop at once. */
     | { readonly type: 'endInteraction' };
 
+/** Ends the run as a death does. The interface then starts a new session or leaves the game. */
+export interface AbandonRunCommand {
+    readonly type: 'abandonRun';
+}
+
 /** Commands carried out by the gameplay session. */
-export type GameCommand = DebugCommand | TakeItemCommand | PurchaseCommand | ConversationCommand;
+export type GameCommand = DebugCommand | AbandonRunCommand | TakeItemCommand | PurchaseCommand | ConversationCommand;
 
 /** Carried out by the runtime, which owns the player inputs. The world keeps running. */
 export interface InputSuspensionCommand {

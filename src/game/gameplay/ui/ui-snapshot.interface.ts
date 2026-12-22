@@ -42,10 +42,31 @@ export interface HudSnapshot {
     readonly boss: HudBoss | null;
     /** What the interaction key would do here. */
     readonly prompt: 'talk' | 'open' | null;
+    /** Until the player has moved, fired and rolled once during the run. */
+    readonly isControlsHintVisible: boolean;
 }
 
-export interface RunState {
+/** What happened since the start of the run. */
+export interface RunStats {
+    /** The day of the run: the profile goes to the next one as soon as the run ends. */
+    readonly day: number;
+    /** Milliseconds of play, without the loading and the pauses. */
+    readonly duration: number;
+    readonly enemiesDefeated: number;
+    readonly placesCleared: number;
+    readonly crystalsEarned: number;
+}
+
+export interface RunSummary extends RunStats {
+    /** Carried at the end of the run. */
+    readonly items: readonly HudItem[];
+}
+
+export interface RunSnapshot {
+    /** An abandoned run counts as a death. */
     readonly status: 'playing' | 'dead' | 'victory';
+    /** Null while playing. */
+    readonly summary: RunSummary | null;
 }
 
 /** A panel the game asks the interface to open. */
@@ -110,7 +131,7 @@ export type GameEvent =
 /** Everything the interface shows, as plain data. */
 export interface UiSnapshot {
     readonly hud: HudSnapshot;
-    readonly runState: RunState;
+    readonly runState: RunSnapshot;
     readonly interaction: UiInteraction | null;
     readonly profile: PlayerProfile;
 }
@@ -218,6 +239,10 @@ export interface DebugSnapshot {
         /** Final statistics: speeds in world units per second, angles in degrees, durations in milliseconds. */
         readonly stats: Readonly<PlayerStats>;
     };
+    readonly profile: PlayerProfile;
+    /** Follows the run while it is played. */
+    readonly run: RunStats;
+    readonly isControlsHintVisible: boolean;
     readonly crystals: number;
     readonly items: readonly HudItem[];
     /** Pickups around the player. */

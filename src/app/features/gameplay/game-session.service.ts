@@ -54,11 +54,17 @@ export class GameSessionService {
         }
     }
 
+    /** Starts a new run, from the village, with the saved profile. */
     async replay() {
         const canvas = this.canvas;
         if (canvas) {
             await this.start(canvas);
         }
+    }
+
+    /** Counts as a death: the next day is published, then saved, before this returns. */
+    abandonRun() {
+        this.gameRuntimeService.send({ type: 'abandonRun' });
     }
 
     togglePause() {

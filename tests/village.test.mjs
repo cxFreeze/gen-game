@@ -154,6 +154,8 @@ test('the mayor varies his lines, repeats his introduction and reacts to a victo
     assert.deepEqual([...new Set(lines)].sort(), ['barnaby.camps', 'barnaby.day', 'barnaby.east', 'barnaby.intro']);
     assert.equal(lines[2], 'barnaby.intro');
     assert.equal(getLines({ day: 4, victories: 1 }, 1)[0], 'barnaby.victory');
+    const firstDayLines = getLines({ day: 1 }, 30);
+    assert.deepEqual([...new Set(firstDayLines)].sort(), ['barnaby.camps', 'barnaby.east', 'barnaby.intro'], 'The bell has not rung yet');
 });
 
 test('Fred ends his first conversation with lard, then about one in two, and never repeats a theory at once', () => {

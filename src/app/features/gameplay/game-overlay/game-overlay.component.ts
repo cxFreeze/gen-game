@@ -8,6 +8,7 @@ import { DialogueBoxComponent } from '../dialogue/dialogue-box/dialogue-box.comp
 import { HealthBarComponent } from '../health-bar/health-bar.component';
 import { AnnouncementComponent } from '../hud/announcement/announcement.component';
 import { BossBarComponent } from '../hud/boss-bar/boss-bar.component';
+import { ControlsHintComponent } from '../hud/controls-hint/controls-hint.component';
 import { CrystalCounterComponent } from '../hud/crystal-counter/crystal-counter.component';
 import { InteractionPromptComponent } from '../hud/interaction-prompt/interaction-prompt.component';
 import { ItemBarComponent } from '../hud/item-bar/item-bar.component';
@@ -15,6 +16,7 @@ import { RollGaugeComponent } from '../hud/roll-gauge/roll-gauge.component';
 import { ShieldBarComponent } from '../hud/shield-bar/shield-bar.component';
 import { GameMenuComponent } from '../game-menu/game-menu.component';
 import { ItemPanelComponent } from '../item-panel/item-panel.component';
+import { RunSummaryComponent } from '../run-summary/run-summary.component';
 import { ArmoryComponent } from '../shops/armory/armory.component';
 import { UpgradeShopComponent } from '../shops/upgrade-shop/upgrade-shop.component';
 import { WorldLabelsComponent } from '../world-labels/world-labels.component';
@@ -27,7 +29,7 @@ import { GameSessionService } from '../game-session.service';
     imports: [
         DebugPanelComponent, HealthBarComponent, ShieldBarComponent, RollGaugeComponent, DamageVignetteComponent,
         CrystalCounterComponent, ItemBarComponent, InteractionPromptComponent, AnnouncementComponent, BossBarComponent,
-        DialogueBoxComponent, WorldLabelsComponent,
+        DialogueBoxComponent, WorldLabelsComponent, ControlsHintComponent,
     ],
     host: {
         '(window:keydown.escape)': 'onEscape($event)',
@@ -63,22 +65,43 @@ export class GameOverlayComponent {
                 untracked(() => onCleanup(this.openShop()));
                 return;
             }
-            if (uiMode !== 'run-over' && uiMode !== 'paused') {
-                return;
+            if (uiMode === 'paused') {
+                untracked(() => onCleanup(this.openPauseMenu()));
             }
-            const mode = uiMode === 'paused' ? 'pause' : 'game-over';
-            untracked(() => {
-                const dialog = this.dialogs.open(GameMenuComponent, 'middle', {
-                    inputs: { mode },
-                    ariaLabel: () => this.i18n.t(mode === 'pause' ? 'pause.title' : 'run.gameOver'),
-                    closeOnEscape: false,
-                });
-                dialog.outputs.resume.subscribe(() => this.session.resume());
-                dialog.outputs.replay.subscribe(() => this.replay.emit());
-                dialog.outputs.mainMenu.subscribe(() => this.mainMenu.emit());
-                onCleanup(() => dialog.close());
-            });
+            else if (uiMode === 'run-over') {
+                untracked(() => onCleanup(this.openRunSummary()));
+            }
         });
+    }
+
+    /** Returns what closes it. */
+    private openPauseMenu() {
+        const dialog = this.dialogs.open(GameMenuComponent, 'middle', {
+            ariaLabel: () => this.i18n.t('pause.title'),
+            closeOnEscape: false,
+        });
+        dialog.outputs.resume.subscribe(() => this.session.resume());
+        dialog.outputs.abandon.subscribe(() => {
+            this.session.abandonRun();
+            this.replay.emit();
+        });
+        dialog.outputs.mainMenu.subscribe(() => {
+            this.session.abandonRun();
+            this.mainMenu.emit();
+        });
+        return () => dialog.close();
+    }
+
+    /** Returns what closes it. */
+    private openRunSummary() {
+        const isVictory = this.runtime.runState().status === 'victory';
+        const dialog = this.dialogs.open(RunSummaryComponent, 'middle', {
+            ariaLabel: () => this.i18n.t(isVictory ? 'run.victory.title' : 'run.dead.title'),
+            closeOnEscape: false,
+        });
+        dialog.outputs.backToVillage.subscribe(() => this.replay.emit());
+        dialog.outputs.mainMenu.subscribe(() => this.mainMenu.emit());
+        return () => dialog.close();
     }
 
     /** Returns what closes it. */

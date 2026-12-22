@@ -1,0 +1,25 @@
+:host {
+    display: grid;
+    gap: var(--size-300);
+    width: min(calc(100vw - var(--size-400) * 2 - var(--size-200)), 30rem);
+    padding: var(--size-400);
+}
+
+h1 {
+    margin: 0;
+    font-family: stayPixel;
+    font-size: var(--size-500);
+}
+
+p {
+    margin: 0;
+    font-family: stayPixel;
+    font-size: var(--size-250);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--size-300);
+}

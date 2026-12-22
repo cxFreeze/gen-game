@@ -1,12 +1,16 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { GameRuntimeService } from '../../core/game-runtime/game-runtime.service';
 import { TranslationService } from '../../core/i18n/translation.service';
+import { SaveService } from '../../core/save/save.service';
 import { ButtonDirective } from '../../shared/button/button.directive';
+import { ConfirmationComponent } from '../../shared/confirmation/confirmation.component';
+import { IconComponent } from '../../shared/icon/icon.component';
 import { LanguageSelectorComponent } from '../../shared/language-selector/language-selector.component';
+import { DialogService } from '../../shared/services/dialog.service';
 
 @Component({
     selector: 'gg-main-menu',
-    imports: [ButtonDirective, LanguageSelectorComponent],
+    imports: [ButtonDirective, IconComponent, LanguageSelectorComponent],
     host: {
         '[class.loading-screen]': 'mode() === "loading"',
     },
@@ -30,8 +34,20 @@ import { LanguageSelectorComponent } from '../../shared/language-selector/langua
                     }
                 }
                 @else {
+                    @if (save.hasProgress()) {
+                        <div class="progress">
+                            <div>{{ i18n.t('run.day', { day: save.profile().day }) }}</div>
+                            <div class="crystals" role="img" [attr.aria-label]="i18n.t('hud.crystals') + ' ' + save.profile().crystals">
+                                <gg-icon name="crystal" />{{ save.profile().crystals }}
+                            </div>
+                            @if (save.profile().victories > 0) {
+                                <div>{{ i18n.t('menu.bossDefeated', { count: save.profile().victories }) }}</div>
+                            }
+                        </div>
+                    }
                     <button gg-button type="button" size="xl" (click)="play.emit()">{{ i18n.t('menu.play') }}</button>
                     <gg-language-selector />
+                    <button gg-button type="button" size="sm" variant="secondary" [disabled]="!save.hasProgress()" (click)="confirmReset()">{{ i18n.t('menu.reset') }}</button>
                 }
             </div>
         </main>
@@ -40,6 +56,8 @@ import { LanguageSelectorComponent } from '../../shared/language-selector/langua
 })
 export class MainMenuComponent {
     protected readonly i18n = inject(TranslationService);
+    protected readonly save = inject(SaveService);
+    private readonly dialogs = inject(DialogService);
     private readonly previewCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('previewCanvas');
     private readonly destroyRef = inject(DestroyRef);
     private readonly runtime = inject(GameRuntimeService);
@@ -64,6 +82,14 @@ export class MainMenuComponent {
                 this.runtime.stopMenuPreview(this.canvas);
             }
         });
+    }
+
+    protected confirmReset() {
+        const confirmation = this.dialogs.open(ConfirmationComponent, 'middle', {
+            inputs: { heading: 'menu.reset', consequence: 'menu.resetConsequence', action: 'menu.reset' },
+            ariaLabel: () => this.i18n.t('menu.reset'),
+        });
+        confirmation.outputs.confirmed.subscribe(() => this.save.reset());
     }
 
     private async loadPreview() {

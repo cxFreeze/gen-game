@@ -1,4 +1,4 @@
-import { Service, signal } from '@angular/core';
+import { computed, Service, signal } from '@angular/core';
 import { createPlayerProfile, type PlayerProfile } from '../game-runtime/game-runtime.service';
 import { isRecord, readStoredObject, writeStoredObject } from './local-storage';
 
@@ -41,9 +41,19 @@ function readProfile(data: Record<string, unknown> | null): PlayerProfile {
 export class SaveService {
     private readonly currentProfile = signal(readProfile(readStoredObject(saveKey)));
     readonly profile = this.currentProfile.asReadonly();
+    /** Something would be lost by a reset. */
+    readonly hasProgress = computed(() => {
+        const { crystals, upgrades, hasSeenIntro, day, victories, totalEnemiesDefeated } = this.profile();
+        return hasSeenIntro || day > 1 || [crystals, victories, totalEnemiesDefeated, ...Object.values(upgrades)].some(count => count > 0);
+    });
 
     save(profile: PlayerProfile) {
         this.currentProfile.set(profile);
         writeStoredObject(saveKey, profile);
+    }
+
+    /** The settings, saved apart, stay. */
+    reset() {
+        this.save(createPlayerProfile());
     }
 }

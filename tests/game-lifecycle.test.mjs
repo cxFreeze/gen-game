@@ -151,6 +151,9 @@ function createRuntime(loadAssets) {
                 if (command.type === 'takeItem') {
                     this.player.interaction = null;
                 }
+                if (command.type === 'abandonRun') {
+                    this.profile = { ...this.profile, day: this.profile.day + 1 };
+                }
             }
             getUiSnapshot() {
                 const { health, maxHealth } = this.player;
@@ -588,6 +591,33 @@ test('interface commands reach the inputs or the game of the running session onl
     assert.deepEqual(runtime.counts.updates, [16], 'The world keeps running');
     runtime.GameRuntime.send({ type: 'debugTeleport', x: 1, y: 2 });
     assert.deepEqual(runtime.counts.commands, [{ type: 'debugTeleport', x: 1, y: 2 }]);
+});
+
+test('an abandoned run is saved before the next one starts from it, even from the pause menu', async t => {
+    const runtime = createRuntime(() => Promise.resolve());
+    const { service, engine, ui, saves } = createSessionService(runtime, t);
+    t.after(() => service.dispose());
+    await service.start({});
+    runtime.GameRuntime.finishLoading();
+    ui.finishLoading();
+    service.togglePause();
+    assert.equal(engine.mode(), 'paused');
+    service.abandonRun();
+    assert.equal(saves.at(-1).day, 2);
+    await service.replay();
+    assert.equal(engine.profile().day, 2);
+    assert.equal(engine.mode(), 'playing');
+});
+
+test('the end of a run takes the keys while the world keeps running', async t => {
+    const runtime = createRuntime(() => Promise.resolve());
+    t.after(() => runtime.GameRuntime.dispose());
+    await runtime.GameRuntime.start({}, startOptions);
+    runtime.players[0].health = 0;
+    runtime.engines[0].render();
+    runtime.engines[0].render();
+    assert.deepEqual(runtime.counts.suspensions, [true]);
+    assert.equal(runtime.counts.updates.length, 2);
 });
 
 test('the session starts from the saved profile and saves the profile published by the game', async t => {

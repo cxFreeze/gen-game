@@ -55,11 +55,15 @@ export class DialoguePicker {
         }
     }
 
-    private pickBarnaby({ hasSeenIntro, victories }: PlayerProfile): Dialogue {
+    private pickBarnaby({ hasSeenIntro, victories, day }: PlayerProfile): Dialogue {
         if (!hasSeenIntro || ++this.barnabyCount % introInterval === 0) {
             return { dialogue: 'barnaby.intro', followUp: null };
         }
-        return victories > 0 ? { dialogue: 'barnaby.victory', followUp: null } : this.pickLine('barnaby', barnabyLines);
+        if (victories > 0) {
+            return { dialogue: 'barnaby.victory', followUp: null };
+        }
+        // On the first day, the bell has not rung yet.
+        return this.pickLine('barnaby', day > 1 ? barnabyLines : barnabyLines.filter(line => line !== 'barnaby.day'));
     }
 
     private pickFred(): Dialogue {

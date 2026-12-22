@@ -27,7 +27,7 @@ Everyone faces the plaza, except Barnaby, who faces the spot where the player st
 
 `dialogues.ts` (`DialoguePicker`); its memory lasts for the run.
 
-- **Barnaby**: his introduction, 1.5 s after the loading, as long as `hasSeenIntro` is false. It becomes true when the introduction is read or closed. Afterwards, a random line, or the victory line once `victories` is above 0. Every third conversation of a run repeats the introduction.
+- **Barnaby**: his introduction, 1.5 s after the loading, as long as `hasSeenIntro` is false. It becomes true when the introduction is read or closed. Afterwards, a random line, or the victory line once `victories` is above 0. Every third conversation of a run repeats the introduction. `barnaby.day` is left out on day 1: the bell has not rung yet.
 - **Ozric**: a line, then his shop.
 - **Berta**: her offer, then her shop. Once an item is sold, only her closing line, which also replaces the shop right after the purchase.
 - **Fred**: a random theory, then `fred.lard` one time in two, and always in the first conversation of a run.

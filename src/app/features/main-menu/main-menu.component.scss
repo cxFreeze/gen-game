@@ -57,6 +57,21 @@ canvas {
     height: min(78vh, calc(var(--size-1000) * 10));
 }
 
+.progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-100) var(--size-400);
+    font-family: stayPixel;
+    font-size: var(--size-350);
+}
+
+.crystals {
+    display: flex;
+    align-items: center;
+    gap: var(--size-100);
+}
+
 .status {
     margin: 0;
     font-size: var(--size-350);

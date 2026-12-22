@@ -491,8 +491,10 @@ test('the game ends the run when the player dies', () => {
     assert.equal(game.getUiSnapshot().runState.status, 'playing');
     game.update(idleCommands, playerConfig.hitProtection);
     game.player.takeDamage(1);
-    assert.equal(game.getUiSnapshot().runState.status, 'dead');
     assert.equal(game.getUiSnapshot().hud.health, 0);
+    game.update(idleCommands, 16);
+    game.update(idleCommands, 1200);
+    assert.equal(game.getUiSnapshot().runState.status, 'dead');
     game.dispose();
 });
 

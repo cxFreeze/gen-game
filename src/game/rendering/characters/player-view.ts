@@ -25,6 +25,8 @@ const blinkInterval = 70;
 /** Added to the animation blending on each frame. The roll is too short for the slow blending of the other animations. */
 const blendingSpeed = 0.06;
 const rollBlendingSpeed = 0.35;
+/** Off-white: the default purple is the color of the enemies. */
+const deathCloudColor = new Color3(0.97, 0.95, 0.88);
 
 export class PlayerView extends CharacterView implements PlayerBody {
     private readonly asset;
@@ -34,6 +36,7 @@ export class PlayerView extends CharacterView implements PlayerBody {
     private readonly moved = new BehaviorSubject(false);
     private currentAnimation: AnimationGroup | undefined;
     private isShown = true;
+    protected override deathColor = deathCloudColor;
     readonly playerMoved$ = this.moved.asObservable();
 
     constructor(position: Position, presentation: GamePresentation) {

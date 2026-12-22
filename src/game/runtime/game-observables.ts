@@ -1,5 +1,5 @@
 import { BehaviorSubject, Subject } from 'rxjs';
-import type { GameEvent, HudSnapshot, PlayerProfile, RunState, UiInteraction, UiSnapshot } from '../gameplay/game';
+import type { GameEvent, HudSnapshot, PlayerProfile, RunSnapshot, UiInteraction, UiSnapshot } from '../gameplay/game';
 import type { WorldAnchor } from '../rendering/ui/world-anchor.interface';
 import type { GameStats } from './game-stats.interface';
 import { hasSameData } from './has-same-data';
@@ -12,12 +12,12 @@ const emptyDebugStats: Readonly<GameStats> = {
     meshCount: 0,
     polygonCount: 0,
 };
-const emptyHud: HudSnapshot = { health: 0, maxHealth: 0, shield: 0, rollCharge: 1, crystals: 0, items: [], boss: null, prompt: null };
-const initialRunState: RunState = { status: 'playing' };
+const emptyHud: HudSnapshot = { health: 0, maxHealth: 0, shield: 0, rollCharge: 1, crystals: 0, items: [], boss: null, prompt: null, isControlsHintVisible: false };
+const initialRunState: RunSnapshot = { status: 'playing', summary: null };
 
 const debugStats = new BehaviorSubject<Readonly<GameStats>>(emptyDebugStats);
 const hud = new BehaviorSubject<HudSnapshot>(emptyHud);
-const runState = new BehaviorSubject<RunState>(initialRunState);
+const runState = new BehaviorSubject<RunSnapshot>(initialRunState);
 const interaction = new BehaviorSubject<UiInteraction | null>(null);
 const profile = new BehaviorSubject<PlayerProfile | null>(null);
 const worldAnchors = new BehaviorSubject<readonly WorldAnchor[]>([]);
