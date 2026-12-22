@@ -1,0 +1,19 @@
+:host {
+    display: grid;
+    justify-items: center;
+    gap: var(--size-050);
+    text-align: center;
+    font-size: var(--size-200);
+    text-shadow: 0 var(--size-025) 0 var(--neutral-darker), 0 0 var(--size-075) var(--neutral-darker);
+}
+
+.title {
+    color: var(--heading-color);
+    font-family: stayPixel;
+    font-size: var(--size-500);
+    line-height: 1.1;
+}
+
+gg-icon {
+    --icon-size: var(--size-600);
+}

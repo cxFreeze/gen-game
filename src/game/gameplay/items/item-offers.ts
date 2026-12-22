@@ -1,0 +1,45 @@
+import type { ItemId } from './item-definitions';
+
+interface ItemOffer {
+    readonly items: readonly ItemId[];
+    /** Milliseconds before the offer is shown. */
+    delay: number;
+}
+
+/** Items waiting to be taken: one of each offer, one offer at a time. */
+export class ItemOffers {
+    private offers: ItemOffer[] = [];
+
+    /** The items to choose from now, or null. */
+    get current(): readonly ItemId[] | null {
+        const offer = this.offers.at(0);
+        return offer && offer.delay <= 0 ? offer.items : null;
+    }
+
+    add(items: readonly ItemId[], delay: number) {
+        if (items.length > 0) {
+            this.offers.push({ items, delay });
+        }
+    }
+
+    update(deltaTime: number) {
+        const offer = this.offers.at(0);
+        if (offer) {
+            offer.delay -= deltaTime;
+        }
+    }
+
+    /** Ends the current offer and returns the chosen item. An unknown choice leaves the offer open. */
+    take(index: number): ItemId | null {
+        const item = this.current?.[index];
+        if (item === undefined) {
+            return null;
+        }
+        this.offers.shift();
+        return item;
+    }
+
+    clear() {
+        this.offers = [];
+    }
+}

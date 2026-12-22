@@ -14,15 +14,30 @@ The rules live in `src/game/gameplay/`, without any rendering. The values are in
 
 A projectile shows an impact when it hits a character or an obstacle. At the end of its range, or at the edge of the world, it simply vanishes.
 
-`ProjectileTrajectory` moves a projectile step by step (position += speed × elapsed time), so its direction may change on the way later. At most 300 projectiles are in flight: a new one replaces the oldest, without an impact effect.
+`ProjectileTrajectory` moves a projectile step by step (position += speed × elapsed time), so its direction can change on the way (`redirect`). Rendering then measures the distance to the next obstacle again (`ProjectileBody.measureObstacleDistance`). At most 300 projectiles are in flight: a new one replaces the oldest, without an impact effect.
 
 ## Player statistics
 
-`computePlayerStats(base, modifiers)` applies the fixed bonuses, then the multipliers, then the limits (health ≤ 100, fire rate ≤ 10 per second, arc ≤ 180° on each side, roll cooldown ≥ 0.4 s).
+`computePlayerStats(base, modifiers)` applies the fixed bonuses, then the multipliers, then the limits (health ≤ 100, fire rate ≤ 10 per second, arc ≤ 180° on each side, roll cooldown ≥ 0.4 s, 4 projectiles per shot, critical chance ≤ 100%).
 
-A `StatModifier` is one effect on one statistic: `{ stat: 'damage', multiply: 1.2 }` or `{ stat: 'health', add: 10 }`. Upgrades and items will each produce a list, and `Player.setStatModifiers(all)` replaces the previous ones.
+A `StatModifier` is one effect on one statistic: `{ stat: 'damage', multiply: 1.2 }` or `{ stat: 'health', add: 10 }`. The items produce a list (see [loot-and-items.md](loot-and-items.md)), later followed by that of the upgrades, and `Player.setStatModifiers(all)` replaces the previous ones.
 
 `Character` reads its statistics through an accessor, so a change applies at once. A higher maximum health does not heal.
+
+## Shots
+
+`Player.fire` sends every projectile of a shot in a fan, 8° apart. With 1, 2, 3 or 4 projectiles, each deals ×1, ×0.7, ×0.55 or ×0.45 of the damage. Each one can be critical on its own (×2 damage).
+
+A projectile carries its effects (`ProjectileEffects`), taken from the statistics when it leaves. On each hit:
+
+1. The enemy takes the damage, then the charges of burn, poison and cold (see [enemies.md](enemies.md)).
+2. **Explosion**: enemies whose body is within 35 take a part of the damage, except those this projectile has already hit. It gives no charges. It also happens on an obstacle, but not at the end of the range.
+3. **Piercing**: the projectile goes on. It never hits the same enemy twice.
+4. **Ricochet**, once piercing is used up: it leaves for the closest enemy within 120 that it has not hit, with 70% of its damage. Without any, it ends.
+
+**Homing** turns a projectile every 50 ms toward the closest enemy ahead (90° on each side) within 150.
+
+A projectile is orange with burn, green with poison and light blue with cold. With several, the projectiles take each color in turn.
 
 ## Firing arc
 
@@ -59,4 +74,4 @@ The shield has two kinds of points:
 - **Temporary**: added at once, 40 at most, never restored.
 - **Regenerated**: up to the `shieldCapacity` statistic. After 5 s without damage, 5 points come back, then 5 more every 1.5 s.
 
-Nothing gives a shield in the game yet; debug commands do (see `docs/technical/game-ui-contract.md`).
+Shield shards give temporary points, and the Aegis Core a capacity (see [loot-and-items.md](loot-and-items.md)).

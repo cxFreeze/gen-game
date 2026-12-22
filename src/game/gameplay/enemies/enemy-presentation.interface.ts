@@ -1,4 +1,5 @@
 import type { CharacterBody } from '../characters/character-body.interface';
+import type { StatusKind } from '../combat/status-effects';
 import type { EnemyAsset } from '../world/asset-types.interface';
 
 /** What an enemy looks like for its whole life; given once, when its body is created. */
@@ -38,6 +39,8 @@ export interface EnemyPresentation {
     readonly movementSpeed: number;
     /** Attack in progress, or null between two attacks and while stunned. */
     readonly attack: EnemyAttackPresentation | null;
+    /** The effect that tints the enemy, or null. */
+    readonly status: StatusKind | null;
 }
 
 export interface EnemyBody extends CharacterBody {

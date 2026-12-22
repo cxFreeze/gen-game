@@ -36,6 +36,16 @@
         }
     </div>
     <div>
+        <button gg-button type="button" (click)="debugPanelService.addCrystals()">{{ i18n.t('debug.addCrystals') }}</button>
+        <button gg-button type="button" (click)="debugPanelService.giveRandomItem()">{{ i18n.t('debug.giveRandomItem') }}</button>
+        <select #item [attr.aria-label]="i18n.t('debug.item')">
+            @for (id of debugPanelService.itemIds; track id) {
+            <option [value]="id">{{ i18n.t(`item.${id}.name`) }}</option>
+            }
+        </select>
+        <button gg-button type="button" (click)="debugPanelService.giveItem(item.value)">{{ i18n.t('debug.giveItem') }}</button>
+    </div>
+    <div>
         <input #teleportX type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportX')">
         <input #teleportY type="number" value="0" [attr.aria-label]="i18n.t('debug.teleportY')">
         <button gg-button type="button" (click)="debugPanelService.teleport(teleportX.valueAsNumber, teleportY.valueAsNumber)">

@@ -9,7 +9,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
-import type { BiomeAssetType, EnemyAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { BiomeAssetType, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import type { ProjectileStyle } from '../../gameplay/projectiles/projectile-trajectory';
 import { worldConfig } from '../../gameplay/world/world-config';
 import type { WorldAssetRef } from '../../gameplay/world/world-items.interface';
@@ -38,6 +38,7 @@ interface AssetLibrary {
     readonly worldAssets: Map<WorldAsset, GG3DAsset>;
     readonly enemyAssets: Map<EnemyAsset, GG3DAsset>;
     readonly weaponAssets: Map<WeaponAsset, GG3DAsset>;
+    readonly pickupAssets: Map<PickupAsset, GG3DAsset>;
     readonly biomeAssets: Record<BiomeType, BiomeAssetCollection>;
     readonly zoneAssets: Record<ZoneType, ZoneAssetCollection>;
     readonly projectiles: Readonly<Record<ProjectileStyle, Mesh>>;
@@ -53,9 +54,12 @@ interface LoadedModel {
 /** Glow around the projectiles: its size, as a ratio of the projectile, and its opacity. */
 const projectileHalo = { size: 1.5, opacity: 0.3 };
 
-/** Colors of the projectiles; those of the enemies are the colors of their shooters. */
+/** Colors of the projectiles: those of the player, by element, then those of the enemies, which are the colors of the shooters. */
 export const projectileColors: Readonly<Record<ProjectileStyle, Color3>> = {
     player: new Color3(1, 0.95, 0.75),
+    fire: new Color3(1, 0.4, 0.05),
+    poison: new Color3(0.45, 1, 0.15),
+    ice: new Color3(0.55, 0.88, 1),
     blob: new Color3(0.3, 0.9, 0.2),
     hopper: new Color3(1, 0.8, 0.1),
     spitter: new Color3(0.7, 0.25, 1),
@@ -127,6 +131,10 @@ export class AssetManager {
 
     static getWeaponAsset(name: WeaponAsset): GG3DAsset {
         return this.getRequiredAsset(this.getLibrary().weaponAssets, name);
+    }
+
+    static getPickupAsset(name: PickupAsset): GG3DAsset {
+        return this.getRequiredAsset(this.getLibrary().pickupAssets, name);
     }
 
     /** The visual variants of a biome or zone item, in catalog order. */
@@ -226,6 +234,7 @@ export class AssetManager {
             worldAssets: new Map(),
             enemyAssets: new Map(),
             weaponAssets: new Map(),
+            pickupAssets: new Map(),
             biomeAssets: {
                 [BiomeType.forest]: { ground: [], tree: [], rock: [], flower: [], grass: [] },
             },
@@ -238,6 +247,9 @@ export class AssetManager {
             },
             projectiles: {
                 player: this.createProjectile(scene, 'player'),
+                fire: this.createProjectile(scene, 'fire'),
+                poison: this.createProjectile(scene, 'poison'),
+                ice: this.createProjectile(scene, 'ice'),
                 blob: this.createProjectile(scene, 'blob'),
                 hopper: this.createProjectile(scene, 'hopper'),
                 spitter: this.createProjectile(scene, 'spitter'),
@@ -270,6 +282,9 @@ export class AssetManager {
                 break;
             case 'weapon':
                 library.weaponAssets.set(slot.asset, asset);
+                break;
+            case 'pickup':
+                library.pickupAssets.set(slot.asset, asset);
                 break;
             case 'biome':
                 library.biomeAssets[slot.biome][slot.asset].push(asset);

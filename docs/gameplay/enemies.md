@@ -56,7 +56,23 @@ Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 
 - A dash hits by contact, with a test of circles, once at most. It ends on the player.
 - A player rolling through a dash is not touched while invulnerable.
-- `Enemy.speedMultiplier` and `Enemy.rateMultiplier` (1 by default, 0 to stop) are meant for the status effects. The first drives movement, the second the windups, rests and cooldowns.
+- `Enemy.speedMultiplier` and `Enemy.rateMultiplier` (1 by default, 0 to stop) are lasting factors. The first drives movement, the second the windups, rests and cooldowns. The cold multiplies both.
+
+## Status effects
+
+`combat/status-effects.ts` holds the rules and `statusConfig` the values. Each enemy has its own `StatusEffects`.
+
+| Effect | Rule | Tint |
+|---|---|---|
+| Burn | 4 damage per second and per charge, 3 charges at most. Every new charge sets the time of all of them back to 3 s | Orange |
+| Poison | 2 damage per second and per charge, 5 charges at most. Each charge lasts 6 s; at the maximum, a new one replaces the oldest | Green |
+| Cold | Speed and rate ×0.65 for 2.5 s | Light blue |
+| Freeze | The 4th cold hit in a row stops the enemy for 1.2 s. Cold hits then count for nothing toward a freeze for 4 s | Pale blue, stronger |
+
+- Damage over time comes in whole points every 0.5 s. It provokes the enemy, but does not flash.
+- An enemy that dies poisoned gives one charge to those within 50.
+- Only one tint shows: freeze, then burn, poison and cold.
+- Effects do not exist on the player. The resistance of a boss does not exist yet.
 
 ## Group rules
 
@@ -85,6 +101,6 @@ Gameplay describes, rendering draws (`enemy-presentation.interface.ts`).
 
 - `EnemyAppearance`, given once to `GameView.createEnemy`: `type`, `isElite`, `scale` (1 or 1.4), `radius` (`scale` included).
 - `EnemyBody.showRecovery`, called when an enemy that returned home gets all its health back: its health bar disappears.
-- `EnemyPresentation`, given to `EnemyBody.present` on every frame of a living enemy: `motion`, `motionProgress`, `movementSpeed`, and `attack` (`kind`, `phase`, `progress`, `direction`, `isDirectionLocked`, `length`). The meaning of each field is documented in the file.
+- `EnemyPresentation`, given to `EnemyBody.present` on every frame of a living enemy: `motion`, `motionProgress`, `movementSpeed`, `status` (the effect to show, or `null`), and `attack` (`kind`, `phase`, `progress`, `direction`, `isDirectionLocked`, `length`). The meaning of each field is documented in the file.
 
 `EnemyView` (`rendering/characters/enemy-view.ts`) is an invisible cylinder with the model as its child. The cylinder moves, collides, blocks the view and gives the hit radius; the model is only decoration. Against the scenery, it uses 70% of its radius, so that big enemies can walk between trees. The animations, the ground announcements and the elite crown are described in [enemy-animation.md](../rendering/enemy-animation.md).

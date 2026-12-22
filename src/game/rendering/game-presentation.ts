@@ -2,12 +2,15 @@ import type { GameView } from '../gameplay/game-view.interface';
 import type { EnemyAppearance } from '../gameplay/enemies/enemy-presentation.interface';
 import type { WorldItemPlacement } from '../gameplay/world/world-items.interface';
 import type { WorldLayout } from '../gameplay/world/world-layout';
+import type { ChestKind, PickupKind } from '../gameplay/loot/loot.interface';
 import type { ProjectileInfos } from '../gameplay/projectiles/projectile-trajectory';
 import type { Position } from '../math/position';
 import type { CharacterView } from './characters/character-view';
 import { EnemyView } from './characters/enemy-view';
 import { PlayerView } from './characters/player-view';
 import { ImpactEffects } from './effects/impact-effects';
+import { ChestView } from './loot/chest-view';
+import { PickupView } from './loot/pickup-view';
 import { ProjectileView } from './projectiles/projectile-view';
 import { AssetShapes } from './world/asset-shapes';
 import { WorldRenderer } from './world/world-renderer';
@@ -47,6 +50,14 @@ export class GamePresentation implements GameView {
         const view = new ProjectileView(id, infos, character.getShotOrigin(infos.direction, infos.radius), this);
         this.projectiles.set(id, view);
         return view;
+    }
+
+    createPickup(id: string, kind: PickupKind, position: Position): PickupView {
+        return new PickupView(id, kind, position);
+    }
+
+    createChest(id: string, kind: ChestKind, position: Position): ChestView {
+        return new ChestView(id, kind, position, this.impacts);
     }
 
     removeCharacter(name: string) {

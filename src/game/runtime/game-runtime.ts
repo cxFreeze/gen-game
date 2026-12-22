@@ -15,7 +15,7 @@ import { GameLifetime } from './game-lifetime';
 import { publishDebugStats, publishGameEvent, publishUiSnapshot, resetDebugStats, resetUiSnapshot } from './game-observables';
 
 export { createPlayerProfile } from '../gameplay/game';
-export type { DebugSnapshot, GameEvent, HudSnapshot, PlayerProfile, RunState, UiCommand, UiInteraction } from '../gameplay/game';
+export type { DebugSnapshot, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunState, UiCommand, UiInteraction } from '../gameplay/game';
 
 export interface GameStartOptions {
     readonly profile: PlayerProfile;
@@ -27,6 +27,9 @@ export class GameRuntime {
     private static game: Game | undefined;
     private static presentation: GamePresentation | undefined;
     private static debugManager: DebugManager | undefined;
+    private static isPausedByUser = false;
+    /** An item panel stops the simulation while it is read. */
+    private static isPausedByPanel = false;
     private static isPaused = false;
 
     public static get debug() {
@@ -57,7 +60,15 @@ export class GameRuntime {
     }
 
     public static setPaused(isPaused: boolean) {
-        if (!this.isReady || this.isPaused === isPaused) {
+        if (this.isReady) {
+            this.isPausedByUser = isPaused;
+            this.updatePause();
+        }
+    }
+
+    private static updatePause() {
+        const isPaused = this.isPausedByUser || this.isPausedByPanel;
+        if (this.isPaused === isPaused) {
             return;
         }
         this.isPaused = isPaused;
@@ -87,8 +98,11 @@ export class GameRuntime {
     }
 
     private static publishUi(game: Game) {
-        publishUiSnapshot(game.getUiSnapshot());
+        const snapshot = game.getUiSnapshot();
+        publishUiSnapshot(snapshot);
         game.takeEvents().forEach(publishGameEvent);
+        this.isPausedByPanel = snapshot.interaction?.kind === 'item';
+        this.updatePause();
     }
 
     private static _scene: Scene | undefined;
@@ -189,6 +203,8 @@ export class GameRuntime {
     }
 
     public static dispose() {
+        this.isPausedByUser = false;
+        this.isPausedByPanel = false;
         this.isPaused = false;
         window.removeEventListener('resize', this.resizeHandler);
         this._engine?.stopRenderLoop();

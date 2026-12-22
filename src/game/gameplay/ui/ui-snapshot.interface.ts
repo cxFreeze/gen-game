@@ -1,6 +1,9 @@
 import type { Faction } from '../combat/faction.interface';
 import type { EnemyAttackPhase } from '../enemies/enemy-attack';
 import type { EnemyState } from '../enemies/enemy-brain';
+import type { ItemId, ItemRarity } from '../items/item-definitions';
+import type { ChestKind, PickupKind } from '../loot/loot.interface';
+import type { PlayerStats } from '../player/player-stats.interface';
 import type { PlayerProfile } from '../progression/player-profile.interface';
 import type { EnemyAsset } from '../world/asset-types.interface';
 import type { PlaceKind, PlaceStatus } from '../world/place.interface';
@@ -8,7 +11,8 @@ import type { Region } from '../world/regions';
 
 /** An item carried during the run. */
 export interface HudItem {
-    readonly id: string;
+    readonly id: ItemId;
+    readonly rarity: ItemRarity;
     readonly count: number;
 }
 
@@ -38,13 +42,24 @@ export interface RunState {
 }
 
 /** A panel the game asks the interface to open. */
-export interface UiInteraction {
-    readonly kind: 'dialogue' | 'shop' | 'item';
+export type UiInteraction =
+    | { readonly kind: 'dialogue' | 'shop' }
+    /** One of these items to take, with `takeItem`. The simulation is paused meanwhile. */
+    | { readonly kind: 'item', readonly items: readonly OfferedItem[] };
+
+export interface OfferedItem {
+    readonly id: ItemId;
+    readonly rarity: ItemRarity;
+    /** Copies already held, and the most that can be. */
+    readonly count: number;
+    readonly maxCount: number;
 }
 
 /** Something that happened once, as opposed to a lasting state. */
 export type GameEvent =
-    | { readonly type: 'item-obtained' | 'chest-opened' | 'boss-defeated' }
+    | { readonly type: 'boss-defeated' }
+    | { readonly type: 'item-obtained', readonly item: ItemId }
+    | { readonly type: 'chest-opened', readonly chest: ChestKind }
     /** The last enemy of a place has died. The position is the center of the place. */
     | { readonly type: 'place-cleared', readonly place: PlaceKind, readonly x: number, readonly y: number };
 
@@ -80,6 +95,23 @@ export interface DebugEnemy {
     readonly y: number;
     readonly spawnX: number;
     readonly spawnY: number;
+    /** Charges of burn and poison, and state of the cold. */
+    readonly effects: { readonly burn: number, readonly poison: number, readonly isChilled: boolean, readonly isFrozen: boolean };
+}
+
+export interface DebugPickup {
+    readonly kind: PickupKind;
+    readonly x: number;
+    readonly y: number;
+}
+
+export interface DebugChest {
+    readonly kind: ChestKind;
+    readonly x: number;
+    readonly y: number;
+    readonly isOpen: boolean;
+    /** Closed, in a loaded chunk. */
+    readonly isVisible: boolean;
 }
 
 /** Angles are in radians: 0 is the top of the screen (+y), and a quarter turn is the left (+x). */
@@ -107,7 +139,15 @@ export interface DebugSnapshot {
         readonly region: Region;
         /** Projectiles in flight, by side. */
         readonly projectiles: Readonly<Record<Faction, number>>;
+        /** Final statistics: speeds in world units per second, angles in degrees, durations in milliseconds. */
+        readonly stats: Readonly<PlayerStats>;
     };
+    readonly crystals: number;
+    readonly items: readonly HudItem[];
+    /** Pickups around the player. */
+    readonly pickups: readonly DebugPickup[];
+    /** Every chest that has appeared since the start of the run. */
+    readonly chests: readonly DebugChest[];
     readonly enemies: readonly DebugEnemy[];
     readonly places: readonly DebugPlace[];
 }

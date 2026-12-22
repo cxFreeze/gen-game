@@ -5,3 +5,4 @@ export type ZoneAssetType = 'ground' | 'plazaGround' | 'house' | 'center' | 'tow
 export type WorldAsset = 'player' | 'fence' | 'ocean' | 'eliteCrown';
 export type EnemyAsset = 'blob' | 'hopper' | 'spitter' | 'spiker' | 'lancer' | 'brute';
 export type WeaponAsset = 'rifle';
+export type PickupAsset = 'crystal' | 'heart' | 'heartContainer' | 'shield' | 'chestWood' | 'chestIron' | 'chestGold';

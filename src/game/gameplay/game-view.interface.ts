@@ -1,5 +1,6 @@
 import type { PlayerBody } from './characters/character-body.interface';
 import type { EnemyAppearance, EnemyBody } from './enemies/enemy-presentation.interface';
+import type { ChestBody, ChestKind, PickupBody, PickupKind } from './loot/loot.interface';
 import type { ProjectileBody } from './projectiles/projectile-body.interface';
 import type { ProjectileInfos } from './projectiles/projectile-trajectory';
 import type { WorldAssetShapes, WorldItemPlacement } from './world/world-items.interface';
@@ -11,6 +12,8 @@ export interface GameView {
     createPlayer(position: Position): PlayerBody;
     createEnemy(name: string, appearance: EnemyAppearance, position: Position): EnemyBody;
     createProjectile(id: string, infos: ProjectileInfos, owner: string): ProjectileBody;
+    createPickup(id: string, kind: PickupKind, position: Position): PickupBody;
+    createChest(id: string, kind: ChestKind, position: Position): ChestBody;
     isEnemySpaceAvailable(name: string, position: Position): boolean;
     readonly worldAssetShapes: WorldAssetShapes;
     initializeWorld(layout: WorldLayout): void;

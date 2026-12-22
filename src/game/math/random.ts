@@ -1,3 +1,6 @@
+/** Returns a number in [0, 1), like Math.random. */
+export type RandomSource = () => number;
+
 export abstract class Random {
 
     private static _seed: string;
@@ -60,6 +63,30 @@ export abstract class Random {
 
     static randomBool(input: string, probability: number): boolean {
         return this.seededRand(input) < probability;
+    }
+
+    /** A sequence of draws that is always the same for a seed and a name. */
+    static createSource(name: string): RandomSource {
+        let count = 0;
+        return () => this.seededRand(`${name}/${count++}`);
+    }
+
+    /** Returns an integer between two bounds, both included. */
+    static drawInteger(random: RandomSource, min: number, max: number): number {
+        return min + Math.floor(random() * (max - min + 1));
+    }
+
+    /** Draws one of the choices, in proportion to their weights; null when no weight is positive. */
+    static drawWeighted<Value>(random: RandomSource, choices: ReadonlyArray<{ readonly value: Value, readonly weight: number }>): Value | null {
+        const candidates = choices.filter(({ weight }) => weight > 0);
+        let remaining = random() * candidates.reduce((total, { weight }) => total + weight, 0);
+        for (const { value, weight } of candidates) {
+            remaining -= weight;
+            if (remaining < 0) {
+                return value;
+            }
+        }
+        return candidates.at(-1)?.value ?? null;
     }
 }
 

@@ -56,7 +56,7 @@ const enemyIdentity = { faction: 'enemy', hitRadius: 6 };
 
 /** A projectile that flies over a position. */
 function createShot(faction, damage, { x, z } = { x: 0, z: 0 }) {
-    return { faction, damage, radius: 2, previousPosition: { x: x - 20, y: 0, z }, position: { x: x + 20, y: 0, z } };
+    return { faction, damage, radius: 2, hitTargets: new Set(), previousPosition: { x: x - 20, y: 0, z }, position: { x: x + 20, y: 0, z } };
 }
 
 class RecordedProjectiles {

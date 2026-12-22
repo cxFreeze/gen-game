@@ -10,4 +10,8 @@
         </div>
         <gg-roll-gauge [charge]="hud().rollCharge" />
     </div>
+    <gg-crystal-counter [count]="hud().crystals" />
+    <gg-announcement />
+    <gg-interaction-prompt [prompt]="hud().prompt" />
+    <gg-item-bar [items]="hud().items" />
 }

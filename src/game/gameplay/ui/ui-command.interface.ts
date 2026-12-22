@@ -1,3 +1,5 @@
+import type { ItemId } from '../items/item-definitions';
+import type { ChestKind, PickupKind } from '../loot/loot.interface';
 import type { EnemyAsset } from '../world/asset-types.interface';
 
 /** A kind of place to teleport to. */
@@ -24,10 +26,26 @@ export type DebugCommand =
     | { readonly type: 'debugKillEnemies', readonly radius: number }
     /** Takes every enemy away without killing it. */
     | { readonly type: 'debugRemoveEnemies' }
+    /** Puts an item in the inventory, without a panel. Nothing happens when every copy is already held. */
+    | { readonly type: 'debugGiveItem', readonly item: ItemId }
+    | { readonly type: 'debugGiveRandomItem' }
+    | { readonly type: 'debugAddCrystals', readonly amount: number }
+    /** The distance is 80 by default, out of reach; the direction is a world angle, 0 by default. */
+    | { readonly type: 'debugSpawnPickup', readonly pickup: PickupKind, readonly distance?: number, readonly direction?: number }
+    /** The distance is 50 by default. */
+    | { readonly type: 'debugSpawnChest', readonly chest: ChestKind, readonly distance?: number, readonly direction?: number }
+    /** The closest closed chest of the loaded chunks, whatever its distance. */
+    | { readonly type: 'debugOpenChest' }
     | { readonly type: 'debugClearSave' };
 
+/** Takes one of the items offered by the current interaction. */
+export interface TakeItemCommand {
+    readonly type: 'takeItem';
+    readonly index: number;
+}
+
 /** Commands carried out by the gameplay session. */
-export type GameCommand = DebugCommand;
+export type GameCommand = DebugCommand | TakeItemCommand;
 
 /** Carried out by the runtime, which owns the player inputs. The world keeps running. */
 export interface InputSuspensionCommand {

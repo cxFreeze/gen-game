@@ -7,7 +7,8 @@ export interface CharacterBody {
     translate(x: number, z: number): void;
     setPosition(position: Position): void;
     hasLineOfSight(target: Position, range: number): boolean;
-    showDamage(previousHealth: number, currentHealth: number, maxHealth: number): void;
+    /** `isOverTime` is true for the damage of a burn or a poison, as opposed to a hit. */
+    showDamage(previousHealth: number, currentHealth: number, maxHealth: number, isOverTime: boolean): void;
     /** Presents death and releases the body when its visual transition finishes. */
     showDeath(): void;
     dispose(): void;

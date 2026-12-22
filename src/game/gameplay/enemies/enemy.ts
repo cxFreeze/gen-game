@@ -1,4 +1,6 @@
 import { Character } from '../characters/character';
+import { StatusEffects, type StatusCharges } from '../combat/status-effects';
+import type { Projectile } from '../projectiles/projectile';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
 import type { DebugEnemy } from '../ui/ui-snapshot.interface';
 import { Random } from '../../math/random';
@@ -28,13 +30,14 @@ export function getEnemyScale(isElite: boolean) {
 export class Enemy extends Character implements EnemyBrainBody {
     readonly hitRadius: number;
     readonly isElite: boolean;
-    /** Effects on this enemy: 1 is normal, 0 stops it. The rate drives the announcements, the rests and the cooldowns. */
+    /** Lasting factors: 1 is normal, 0 stops it. The rate drives the announcements, the rests and the cooldowns. The cold comes on top of them. */
     speedMultiplier = 1;
     rateMultiplier = 1;
     /** Its place around the player, given by the enemy system while it fights. */
     surroundAngle: number | null = null;
     /** World units per second. */
     readonly speed: number;
+    private readonly status = new StatusEffects();
     private readonly steering: EnemySteering;
     private readonly attack: EnemyAttack;
     private readonly brain: EnemyBrain;
@@ -97,9 +100,28 @@ export class Enemy extends Character implements EnemyBrainBody {
         this.brain.provoke();
     }
 
-    override takeDamage(damage: number) {
-        super.takeDamage(damage);
+    get isPoisoned() {
+        return this.status.isPoisoned;
+    }
+
+    applyStatus(charges: Partial<StatusCharges>) {
+        if (!this.isDead) {
+            this.status.apply(charges);
+        }
+    }
+
+    override takeDamage(damage: number, isOverTime = false) {
+        super.takeDamage(damage, isOverTime);
         this.brain.provoke();
+    }
+
+    override checkDamageCollisions(projectile: Projectile): boolean {
+        const hasHit = super.checkDamageCollisions(projectile);
+        if (hasHit && projectile.effects) {
+            // Even on a lethal hit: the poison that comes with it still spreads.
+            this.status.apply(projectile.effects);
+        }
+        return hasHit;
     }
 
     update(target: EnemyTarget, push: SeparationPush, deltaTime: number) {
@@ -107,13 +129,21 @@ export class Enemy extends Character implements EnemyBrainBody {
             return;
         }
         const elapsed = Math.min(deltaTime, enemyConfig.maxFrameTime);
+        const statusDamage = this.status.update(elapsed);
+        if (statusDamage > 0) {
+            this.takeDamage(statusDamage, true);
+            if (this.isDead) {
+                return;
+            }
+        }
+        const { speedMultiplier } = this.status;
         this.steering.push = push;
         this.brain.update(target, this.surroundAngle, {
             elapsed,
-            movement: elapsed * this.speedMultiplier,
-            attack: elapsed * this.rateMultiplier,
+            movement: elapsed * this.speedMultiplier * speedMultiplier,
+            attack: elapsed * this.rateMultiplier * speedMultiplier,
         });
-        this.enemyBody.present(this.brain.present());
+        this.enemyBody.present({ ...this.brain.present(), status: this.status.mainKind });
     }
 
     getDebugState(): DebugEnemy {
@@ -130,6 +160,7 @@ export class Enemy extends Character implements EnemyBrainBody {
             y: this.position.z,
             spawnX: spawnPosition.x,
             spawnY: spawnPosition.z,
+            effects: this.status.getState(),
         };
     }
 }

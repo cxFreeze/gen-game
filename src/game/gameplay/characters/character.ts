@@ -3,7 +3,7 @@ import type { Faction } from '../combat/faction.interface';
 import { hasHitTarget } from '../combat/hit-test';
 import type { Projectile } from '../projectiles/projectile';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
-import type { ProjectileStyle } from '../projectiles/projectile-trajectory';
+import type { ProjectileEffects, ProjectileStyle } from '../projectiles/projectile-trajectory';
 import { isInWorldBounds } from '../world/world-bounds';
 import { worldConfig } from '../world/world-config';
 import type { CharacterBody } from './character-body.interface';
@@ -18,6 +18,13 @@ export interface CharacterIdentity {
     /** Radius of the circle that projectiles must touch, in world units. */
     readonly hitRadius: number;
     readonly projectileStyle: ProjectileStyle;
+}
+
+/** What sets a shot apart from the ordinary one of its shooter. */
+interface ShotOptions {
+    readonly damage?: number;
+    readonly style?: ProjectileStyle;
+    readonly effects?: ProjectileEffects;
 }
 
 export class Character {
@@ -65,14 +72,14 @@ export class Character {
         }
     }
 
-    takeDamage(damage: number) {
+    takeDamage(damage: number, isOverTime = false) {
         if (this.hasDisposed || this.state.isDead) {
             return;
         }
         const previousHealth = this.state.health;
         this.state.takeDamage(damage);
         if (this.state.health < previousHealth) {
-            this.body.showDamage(previousHealth, this.state.health, this.state.maxHealth);
+            this.body.showDamage(previousHealth, this.state.health, this.state.maxHealth, isOverTime);
         }
         if (this.state.isDead) {
             this.die();
@@ -125,19 +132,26 @@ export class Character {
         return true;
     }
 
-    /** Sends one projectile, whatever the cooldown. */
+    /** Shoots, whatever the cooldown. */
     protected fire(direction: number) {
-        const { damage, projectileSpeed, range } = this.getStats();
+        this.launchProjectile(direction);
+    }
+
+    protected launchProjectile(direction: number, options: ShotOptions = {}) {
+        const stats = this.getStats();
+        const { projectileSpeed, range } = stats;
+        const { damage = stats.damage, style = this.identity.projectileStyle, effects } = options;
         const { x, y, z } = this.body.position;
         this.projectiles.createProjectile({
             faction: this.identity.faction,
-            style: this.identity.projectileStyle,
+            style,
             shooterPosition: { x, y, z },
             direction,
             speed: projectileSpeed,
             damage,
             range,
             radius: projectileBaseRadius * Math.cbrt(damage),
+            effects,
         }, this.body.name);
     }
 
@@ -147,10 +161,11 @@ export class Character {
     }
 
     checkDamageCollisions(projectile: Projectile): boolean {
-        if (!this.canBeHit || projectile.faction === this.identity.faction
+        if (!this.canBeHit || projectile.faction === this.identity.faction || projectile.hitTargets.has(this)
             || !hasHitTarget(projectile.previousPosition, projectile.position, projectile.radius, this.body.position, this.identity.hitRadius)) {
             return false;
         }
+        projectile.hitTargets.add(this);
         this.takeDamage(projectile.damage);
         return true;
     }

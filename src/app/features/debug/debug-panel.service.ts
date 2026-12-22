@@ -1,5 +1,5 @@
 import { computed, inject, Service, signal } from '@angular/core';
-import { GameRuntimeService } from '../../core/game-runtime/game-runtime.service';
+import { GameRuntimeService, type HudItem } from '../../core/game-runtime/game-runtime.service';
 
 /** The enemies that can be spawned, in the order of the buttons. */
 const enemyTypes = ['blob', 'hopper', 'spitter', 'spiker', 'lancer', 'brute'] as const;
@@ -7,6 +7,13 @@ type EnemyType = typeof enemyTypes[number];
 /** The places to teleport to, in the order of the buttons. */
 const placeTargets = ['camp', 'occupiedHamlet', 'peacefulHamlet', 'town', 'lair'] as const;
 type PlaceTarget = typeof placeTargets[number];
+/** The items that can be given, from the most common to the rarest. */
+const itemIds = [
+    'heavy-slugs', 'oiled-bolt', 'long-barrel', 'hollow-points', 'light-stock', 'lucky-clover',
+    'twin-barrel', 'piercing-rounds', 'ember-rounds', 'venom-rounds', 'frost-rounds', 'ricochet', 'swivel-harness', 'vampire-beak',
+    'explosive-tips', 'homing-feathers', 'aegis-core', 'overclock',
+] satisfies ReadonlyArray<HudItem['id']>;
+const crystalAmount = 100;
 const spawnDistance = 150;
 const killRadius = 400;
 
@@ -20,6 +27,7 @@ export class DebugPanelService {
 
     readonly enemyTypes = enemyTypes;
     readonly placeTargets = placeTargets;
+    readonly itemIds = itemIds;
     readonly isSpawningElites = this.spawnsElites.asReadonly();
     readonly isVisible = this.panelDisplayed.asReadonly();
     readonly showFps = this.fpsDisplayed.asReadonly();
@@ -86,6 +94,21 @@ export class DebugPanelService {
 
     removeEnemies() {
         this.gameRuntime.send({ type: 'debugRemoveEnemies' });
+    }
+
+    addCrystals() {
+        this.gameRuntime.send({ type: 'debugAddCrystals', amount: crystalAmount });
+    }
+
+    giveRandomItem() {
+        this.gameRuntime.send({ type: 'debugGiveRandomItem' });
+    }
+
+    giveItem(id: string) {
+        const item = itemIds.find(candidate => candidate === id);
+        if (item) {
+            this.gameRuntime.send({ type: 'debugGiveItem', item });
+        }
     }
 
     clearSave() {

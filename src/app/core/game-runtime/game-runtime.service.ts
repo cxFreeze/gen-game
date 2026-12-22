@@ -6,7 +6,7 @@ import { GameSeed } from '../../../game/runtime/game-seed';
 import { MenuRuntime } from '../../../game/runtime/menu-runtime';
 
 export type { GameStats } from '../../../game/runtime/game-stats.interface';
-export type { DebugSnapshot, GameEvent, HudSnapshot, PlayerProfile, RunState, UiCommand, UiInteraction } from '../../../game/runtime/game-runtime';
+export type { DebugSnapshot, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunState, UiCommand, UiInteraction } from '../../../game/runtime/game-runtime';
 export { createPlayerProfile } from '../../../game/runtime/game-runtime';
 
 /** What the screen shows. An interaction opened by the game uses the mode of its kind. */

@@ -1,7 +1,9 @@
+import { Color4 } from '@babylonjs/core/Maths/math.color.js';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { EnemyAppearance, EnemyBody, EnemyPresentation } from '../../gameplay/enemies/enemy-presentation.interface';
+import type { StatusKind } from '../../gameplay/combat/status-effects';
 import type { EnemyAsset } from '../../gameplay/world/asset-types.interface';
 import type { Position } from '../../math/position';
 import { GameRuntime } from '../../runtime/game-runtime';
@@ -21,6 +23,14 @@ const collisionRadiusRatio = 0.7;
 const healthBarHeightRatio = 1.2;
 /** A longer frame counts as this many seconds in the animations. */
 const maxFrameTime = 0.1;
+
+/** Color of an enemy under an effect; the alpha is the strength of the tint. */
+const statusTints: Readonly<Record<StatusKind, Color4>> = {
+    freeze: new Color4(0.6, 0.9, 1, 0.75),
+    burn: new Color4(1, 0.42, 0.02, 0.5),
+    poison: new Color4(0.25, 0.8, 0.1, 0.5),
+    frost: new Color4(0.5, 0.8, 1, 0.45),
+};
 
 interface CrownPlacement {
     /** Height of the base and shift toward the front, in the units of the model. */
@@ -118,7 +128,9 @@ export class EnemyView extends CharacterView implements EnemyBody {
 
     present(state: EnemyPresentation) {
         const deltaSeconds = Math.min(maxFrameTime, GameRuntime.scene.getEngine().getDeltaTime() / 1000);
-        this.animator.update(state, deltaSeconds);
+        // A frozen enemy keeps its shape.
+        this.animator.update(state, state.status === 'freeze' ? 0 : deltaSeconds);
+        this.setTint(state.status && statusTints[state.status]);
         this.telegraph.present(state.attack, this.position, this.radius);
     }
 

@@ -23,6 +23,12 @@ const groupRadius = 30;
 /** Free space around a character put at the edge of a place, and how far it stands beyond that edge. */
 const placeEdge = { clearance: 14, margin: 25, turns: 24 };
 
+export interface ChunkListener {
+    /** The items and the enemies of the chunk are in place. */
+    onChunkLoaded(chunk: string): void;
+    onChunkUnloaded(chunk: string): void;
+}
+
 export class World {
     private readonly loadedChunks = new Set<string>();
     private wantedChunks = new Set<string>();
@@ -37,6 +43,7 @@ export class World {
         private readonly view: GameView,
         private readonly enemies: EnemySystem,
         private readonly encounters: EncounterSystem,
+        private readonly listener?: ChunkListener,
     ) {
         view.initializeWorld(layout);
         this.populator = new ChunkPopulator(layout, view.worldAssetShapes);
@@ -126,6 +133,7 @@ export class World {
                 if (!this.encounters.loadChunk(next.chunk, space) && this.layout.isInWorldBounds(x, y)) {
                     this.spawnForestEnemies(next.chunk, space);
                 }
+                this.listener?.onChunkLoaded(next.chunk);
             }
             else {
                 this.unloadChunk(next.chunk);
@@ -155,6 +163,7 @@ export class World {
         this.view.unloadChunk(chunk, () => {
             this.loadedChunks.delete(chunk);
             this.enemies.deleteEnemyChunk(chunk);
+            this.listener?.onChunkUnloaded(chunk);
         }, () => !this.isDisposed && !this.wantedChunks.has(chunk));
     }
 

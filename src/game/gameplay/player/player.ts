@@ -2,8 +2,10 @@ import { Character } from '../characters/character';
 import type { PlayerBody } from '../characters/character-body.interface';
 import { getDirectionRotation } from '../characters/character-direction';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
+import type { ProjectileStyle } from '../projectiles/projectile-trajectory';
 import type { DebugPlayer } from '../ui/ui-snapshot.interface';
 import { MathUtils } from '../../math/math';
+import { Random, type RandomSource } from '../../math/random';
 import { worldConfig } from '../world/world-config';
 import { getArcAim, turnToward } from './fire-arc';
 import { getPlayerMovement, type MovementInput } from './player-movement';
@@ -30,6 +32,7 @@ export class Player extends Character {
     private aimDirection = 0;
     /** Milliseconds of invulnerability left after a hit. */
     private hitProtection = 0;
+    private projectileCount = 0;
     /** Debug protection against any damage. */
     isInvincible = false;
 
@@ -37,11 +40,12 @@ export class Player extends Character {
         private readonly playerBody: PlayerBody,
         projectiles: ProjectileSystem,
         private readonly statSheet = new PlayerStatSheet(),
+        private readonly random: RandomSource = Random.createSource('player-shots'),
     ) {
         super(playerBody, () => statSheet.current, projectiles, { faction: 'player', hitRadius: playerConfig.hitRadius, projectileStyle: 'player' });
     }
 
-    private get stats() {
+    get stats() {
         return this.statSheet.current;
     }
 
@@ -122,6 +126,38 @@ export class Player extends Character {
             hasFired,
             hitProtection: this.hitProtection,
         });
+    }
+
+    /** Every projectile of the shot, spread like a fan around the aim. */
+    protected override fire(direction: number) {
+        const { projectileCount, criticalChance, damage, piercing, ricochets, explosionDamage, homing, burn, poison, frost } = this.stats;
+        const { spread, damageRatios, criticalDamage } = playerConfig.shot;
+        const effects = { piercing, ricochets, explosionDamage, homing, burn, poison, frost };
+        const styles = this.getProjectileStyles();
+        for (let index = 0; index < projectileCount; index++) {
+            const isCritical = criticalChance > 0 && this.random() < criticalChance;
+            this.launchProjectile(direction + (index - (projectileCount - 1) / 2) * spread, {
+                damage: damage * damageRatios[projectileCount - 1] * (isCritical ? criticalDamage : 1),
+                // With several elements, the projectiles show each one in turn.
+                style: styles[this.projectileCount++ % styles.length],
+                effects,
+            });
+        }
+    }
+
+    private getProjectileStyles(): ProjectileStyle[] {
+        const { burn, poison, frost } = this.stats;
+        const styles: ProjectileStyle[] = [];
+        if (burn > 0) {
+            styles.push('fire');
+        }
+        if (poison > 0) {
+            styles.push('poison');
+        }
+        if (frost > 0) {
+            styles.push('ice');
+        }
+        return styles.length > 0 ? styles : ['player'];
     }
 
     private getAim() {

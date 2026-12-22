@@ -13,6 +13,18 @@ export const playerConfig = {
         fireArc: 100 * Math.PI / 180,
         rollCooldown: 1100,
         shieldCapacity: 0,
+        projectileCount: 1,
+        criticalChance: 0,
+        piercing: 0,
+        ricochets: 0,
+        explosionDamage: 0,
+        homing: 0,
+        burn: 0,
+        poison: 0,
+        frost: 0,
+        crystalGain: 1,
+        heartChance: 1,
+        lifeSteal: 0,
     } satisfies PlayerStats,
     /** Limits that no upgrade or item can exceed. */
     limits: {
@@ -20,7 +32,18 @@ export const playerConfig = {
         maxFireRate: 10,
         maxFireArc: Math.PI,
         minRollCooldown: 400,
+        maxProjectileCount: 4,
+        maxCriticalChance: 1,
     },
+    shot: {
+        /** Angle between two projectiles of the same shot. */
+        spread: 8 * Math.PI / 180,
+        /** Damage of each projectile, for shots of 1, 2, 3 then 4 projectiles. */
+        damageRatios: [1, 0.7, 0.55, 0.45],
+        criticalDamage: 2,
+    },
+    /** Enemies to defeat for each life steal. */
+    lifeStealInterval: 20,
     hitRadius: 6,
     /** Turn speeds of the body, in radians per second. */
     movingTurnSpeed: 8,

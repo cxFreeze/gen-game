@@ -46,6 +46,8 @@ function createSession(seed) {
             return createBody(name, position);
         },
         createProjectile: () => ({ position: { x: 0, y: 0, z: 0 }, obstacleDistance: 0, setPosition() {}, showImpact() {}, dispose() {} }),
+        createPickup: () => ({ present() {}, dispose() {} }),
+        createChest: () => ({ open() {}, dispose() {} }),
         isEnemySpaceAvailable: name => !view.refusedTypes.some(type => name.startsWith(`char-${type}`)),
         initializeWorld() {},
         loadChunk() {},
@@ -129,7 +131,7 @@ test('a place is cleared once, when its last enemy dies, even across chunk reloa
     const camp = session.places().find(({ kind }) => kind === 'camp');
     const away = session.worldConfig.hub;
     const events = [];
-    const collect = () => events.push(...game.takeEvents());
+    const collect = () => events.push(...game.takeEvents().filter(({ type }) => type === 'place-cleared'));
     goTo(camp);
     const total = enemiesOf(camp).length;
     assert.deepEqual([placeAt(camp).status, placeAt(camp).remainingEnemies], ['occupied', total]);

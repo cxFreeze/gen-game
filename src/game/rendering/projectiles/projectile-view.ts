@@ -18,10 +18,12 @@ export class ProjectileView implements ProjectileBody {
     readonly mesh;
     readonly obstacleDistance: number;
     private readonly color;
+    private readonly radius: number;
     private isDisposed = false;
 
     constructor(id: string, infos: ProjectileInfos, origin: Position, private readonly presentation: GamePresentation) {
         const { radius, direction, shooterPosition } = infos;
+        this.radius = radius;
         this.color = projectileColors[infos.style];
         this.mesh = AssetManager.getProjectile(infos.style).createInstance(id);
         this.mesh.scaling.setAll(radius * 2);
@@ -33,14 +35,19 @@ export class ProjectileView implements ProjectileBody {
         // The weapon can reach past a wall that the shooter is standing against.
         const wallDistance = this.getObstacleDistance(shooter, start.subtract(shooter), Vector3.Distance(shooter, start));
         if (wallDistance === Infinity) {
-            const distance = this.getObstacleDistance(start, new Vector3(Math.sin(direction), 0, Math.cos(direction)), maxObstacleDistance);
-            this.obstacleDistance = Math.max(0, distance - radius);
+            this.obstacleDistance = this.measureObstacleDistance(direction);
         }
         else {
             const wall = Vector3.Lerp(shooter, start, wallDistance / Vector3.Distance(shooter, start));
             this.mesh.position.set(wall.x, origin.y, wall.z);
             this.obstacleDistance = 0;
         }
+    }
+
+    measureObstacleDistance(direction: number): number {
+        const start = new Vector3(this.mesh.position.x, this.radius, this.mesh.position.z);
+        const distance = this.getObstacleDistance(start, new Vector3(Math.sin(direction), 0, Math.cos(direction)), maxObstacleDistance);
+        return Math.max(0, distance - this.radius);
     }
 
     private getObstacleDistance(start: Vector3, direction: Vector3, length: number) {
@@ -59,6 +66,10 @@ export class ProjectileView implements ProjectileBody {
 
     showImpact() {
         this.presentation.impacts.play(this.mesh.position, this.color);
+    }
+
+    showExplosion(radius: number) {
+        this.presentation.impacts.play(this.mesh.position, this.color, radius);
     }
 
     dispose() {

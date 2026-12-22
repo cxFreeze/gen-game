@@ -1,4 +1,4 @@
-import type { Biome3DAssetType, EnemyAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { Biome3DAssetType, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
 import type { Asset3DSettings } from './gg-asset';
 
@@ -13,6 +13,8 @@ export type ModelSlot =
     | { kind: 'enemy'; asset: EnemyAsset }
     /** Held by a character: modeled in the units of the model that holds it. */
     | { kind: 'weapon'; asset: WeaponAsset }
+    /** On the ground, for the player to take or open. */
+    | { kind: 'pickup'; asset: PickupAsset }
     | { kind: 'biome'; biome: BiomeType; asset: Biome3DAssetType }
     | { kind: 'zone'; zone: ZoneType; asset: ZoneAssetType };
 
@@ -28,9 +30,13 @@ const forest = (asset: Biome3DAssetType): ModelSlot => ({ kind: 'biome', biome: 
 const lair = (asset: ZoneAssetType): ModelSlot => ({ kind: 'zone', zone: ZoneType.lair, asset });
 const town = (asset: ZoneAssetType): ModelSlot => ({ kind: 'zone', zone: ZoneType.town, asset });
 
+const pickup = (asset: PickupAsset): ModelSlot => ({ kind: 'pickup', asset });
+
 const tree: Asset3DSettings = { isStatic: true, scale: 75 };
 /** Flower models are 1 unit tall. */
 const flower: Asset3DSettings = { isStatic: true, scale: 12, ignoreCollisions: true, isPickable: false, castsShadow: false };
+/** Neither characters nor projectiles notice them. */
+const loot: Asset3DSettings = { scale: 10, ignoreCollisions: true, isPickable: false };
 const townCenter: Asset3DSettings = { isStatic: true, colliderSize: 0.9 };
 
 /**
@@ -70,4 +76,12 @@ export const modelDefinitions: readonly ModelDefinition[] = [
     { name: 'telescope', file: 'town/telescope.glb', slot: town('telescope'), settings: { isStatic: true, scale: 10 } },
 
     { name: 'spikeRock', file: 'lair/spike-rock.glb', slot: lair('spikeRock'), settings: { isStatic: true, scale: 10 } },
+
+    { name: 'crystal', file: 'pickups/crystal.glb', slot: pickup('crystal'), settings: loot },
+    { name: 'heart', file: 'pickups/heart.glb', slot: pickup('heart'), settings: loot },
+    { name: 'heart-container', file: 'pickups/heart-container.glb', slot: pickup('heartContainer'), settings: loot },
+    { name: 'shield', file: 'pickups/shield.glb', slot: pickup('shield'), settings: loot },
+    { name: 'chest-wood', file: 'pickups/chest-wood.glb', slot: pickup('chestWood'), settings: loot },
+    { name: 'chest-iron', file: 'pickups/chest-iron.glb', slot: pickup('chestIron'), settings: loot },
+    { name: 'chest-gold', file: 'pickups/chest-gold.glb', slot: pickup('chestGold'), settings: loot },
 ];

@@ -17,15 +17,17 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 |---|---|---|
 | `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt | Zeros and empty values |
 | `runState$` | `status`: `playing`, `dead`, or `victory` | `playing` |
-| `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null` | `null` |
+| `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
 | `profile$` | Profile to save | `null` |
-| `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies (`place`: `town`, `hamlet` or `camp`; the position is its center) | — |
+| `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies (`place`: `town`, `hamlet` or `camp`; the position is its center); `{ type: 'item-obtained', item }`; `{ type: 'chest-opened', chest }` | — |
 
 - The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
 - `rollCharge` is 0 during a roll, then rises in steps of 0.05 and reaches 1 when the next roll is ready.
-- Nothing gives shield points yet, except the debug commands.
-- For now `items`, `boss`, `prompt`, and `interaction$` stay empty, `gameEvent$` only announces cleared places, and `victory` never happens.
+- `items` lists the items of the run (`id`, `rarity`, `count`) in the order they were obtained. `prompt` is `open` next to a closed chest.
+- While `interaction$` holds an `item`, the runtime pauses the simulation. The pause of the user is separate.
+- `profile$` emits at each crystal collected, so that it is saved at once.
+- For now `boss` stays empty, `interaction$` is only an `item`, `prompt` is never `talk`, and `victory` never happens.
 
 The game starts with `GameRuntime.start(canvas, { profile })`.
 
@@ -36,6 +38,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | Command | Effect |
 |---|---|
 | `{ type: 'setInputSuspended', isSuspended }` | Cuts the player's commands while the world keeps running. Held keys must be pressed again afterwards. |
+| `{ type: 'takeItem', index }` | Takes one of the items of `interaction$`. An unknown index changes nothing. |
 | `{ type: 'debugSetInvincible', isInvincible }` | The player takes no damage. Lasts until the end of the session. |
 | `{ type: 'debugTeleport', x, y }` | Moves the player to a world position, kept inside the world. Obstacles are ignored, so the player can land inside one. |
 | `{ type: 'debugTeleportToPlace', place }` | Moves the player to a free spot just outside the closest place of a kind, on the village side if possible. `place` is `camp`, `occupiedHamlet`, `peacefulHamlet`, `town` or `lair`. A cleared place is chosen only when no other is left. |
@@ -48,6 +51,12 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'debugSpawnEnemyNearPlayer', enemy, isElite?, distance, direction? }` | Same, from the player. The direction is a world angle in radians, 0 (top of the screen) by default. |
 | `{ type: 'debugKillEnemies', radius }` | Kills the enemies within this distance of the player. |
 | `{ type: 'debugRemoveEnemies' }` | Removes every enemy without killing it. Those of the world come back when their chunk loads again. |
+| `{ type: 'debugGiveItem', item }` | Puts an item in the inventory, without a panel. Nothing happens when its maximum is reached. |
+| `{ type: 'debugGiveRandomItem' }` | Same with a random item, drawn as in a gold chest. |
+| `{ type: 'debugAddCrystals', amount }` | Adds crystals to the profile. |
+| `{ type: 'debugSpawnPickup', pickup, distance?, direction? }` | Drops a pickup near the player, 80 away by default. |
+| `{ type: 'debugSpawnChest', chest, distance?, direction? }` | Puts a chest near the player, 50 away by default. It opens after 0.5 s at the earliest. |
+| `{ type: 'debugOpenChest' }` | Opens the closest closed chest of the loaded chunks, at any distance. |
 | `{ type: 'debugClearSave' }` | Replaces the profile with a new one, which is then saved. |
 
 `setInputSuspended` is carried out by the runtime, which owns `PlayerInputs`. The others go to `Game.send`.
@@ -80,11 +89,17 @@ ggDebug.snapshot();
 //     shield: { points: 0, capacity: 0 },
 //     projectiles: { player: 1, enemy: 0 },
 //     region: 1,
+//     stats: { damage: 10, fireRate: 2, projectileCount: 1, fireArc: 100, … },
 //   },
+//   crystals: 120,
+//   items: [{ id: 'twin-barrel', count: 1, rarity: 'rare' }],
+//   pickups: [{ kind: 'crystal-5', x: 5020, y: 310 }],
+//   chests: [{ kind: 'wood', x: 5500, y: 900, isOpen: false, isVisible: true }],
 //   enemyCount: 1,
 //   enemies: [{
 //     id: 'char-blob3', type: 'blob', isElite: false, state: 'engage', attackPhase: 'windup',
 //     health: 20, maxHealth: 30, x: 5010, y: 320, spawnX: 4980, spawnY: 300,
+//     effects: { burn: 1, poison: 0, isChilled: false, isFrozen: false },
 //   }],
 //   places: [
 //     { kind: 'village', x: 7500, y: 0, region: 1, status: 'peaceful', remainingEnemies: 0 },
@@ -103,6 +118,10 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 - `isInvulnerable` covers a roll and the moment after a hit; `isInvincible` is the debug protection. `cooldownRemaining` is in milliseconds.
 - `projectiles` counts the projectiles in flight by side.
 - `enemies` lists the living enemies of the loaded chunks. `state` is `idle`, `wander`, `alert`, `engage` or `return`; `attackPhase` is `windup`, `strike`, `recover`, `stunned` or `null` (see `docs/gameplay/enemies.md`).
+- `effects` gives the charges of burn and poison and the state of the cold.
+- `player.stats` gives every final statistic (`PlayerStats`): speeds in world units per second, `fireArc` and `homing` in degrees, durations in milliseconds.
+- `pickups` lists those within 500 of the player. `chests` lists every chest that has appeared since the start of the run; `isVisible` means closed and in a loaded chunk.
+- `pickup` in the commands is `crystal-1`, `crystal-5`, `crystal-20`, `half-heart`, `heart`, `shield-shard` or `heart-container`; `chest` is `wood`, `iron`, `gold` or `boss`; `item` is an identifier of [loot-and-items.md](../gameplay/loot-and-items.md).
 - `player.region` and the `region` of a place are 1, 2 or 3.
 - `places` lists every place of the world: `kind` is `village`, `town`, `hamlet`, `camp` or `lair`; `status` is `peaceful`, `occupied` or `cleared`. `remainingEnemies` is known before the place loads. The lair is `occupied` with `null`: its boss does not exist yet.
 - `enemy` in the spawn commands is `blob`, `hopper`, `spitter`, `spiker`, `lancer` or `brute`.

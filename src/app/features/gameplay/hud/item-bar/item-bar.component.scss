@@ -1,0 +1,23 @@
+:host {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    gap: var(--size-075);
+}
+
+.item {
+    position: relative;
+    padding: var(--size-050);
+    border: var(--size-025) solid;
+    border-radius: var(--size-075);
+    background: rgb(0 0 0 / 45%);
+}
+
+.count {
+    position: absolute;
+    right: var(--size-025);
+    bottom: calc(-1 * var(--size-025));
+    font-family: stayPixel;
+    font-size: var(--size-200);
+    line-height: 1;
+    text-shadow: 0 0 var(--size-025) black, 0 var(--size-025) 0 black;
+}

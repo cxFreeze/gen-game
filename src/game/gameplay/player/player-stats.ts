@@ -15,6 +15,8 @@ export function computePlayerStats(base: Readonly<PlayerStats>, modifiers: reado
     stats.fireRate = Math.min(limits.maxFireRate, stats.fireRate);
     stats.fireArc = Math.min(limits.maxFireArc, stats.fireArc);
     stats.rollCooldown = Math.max(limits.minRollCooldown, stats.rollCooldown);
+    stats.projectileCount = Math.min(limits.maxProjectileCount, stats.projectileCount);
+    stats.criticalChance = Math.min(limits.maxCriticalChance, stats.criticalChance);
     return stats;
 }
 

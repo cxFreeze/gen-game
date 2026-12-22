@@ -97,7 +97,7 @@ function createField({ playerPosition = far, isWall = () => false } = {}) {
         }
     };
     /** Hits an enemy as a projectile of the player would. */
-    const hit = (body, damage) => enemies.checkDamageCollisions({ faction: 'player', damage, radius: 1, previousPosition: body.position, position: body.position });
+    const hit = (body, damage) => enemies.checkDamageCollisions({ faction: 'player', damage, radius: 1, hitTargets: new Set(), previousPosition: body.position, position: body.position });
     return { player, view, enemies, projectiles, shots, spawn, play, hit };
 }
 

@@ -1,5 +1,5 @@
 import { Ray } from '@babylonjs/core/Culling/ray.js';
-import type { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import type { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { CharacterBody } from '../../gameplay/characters/character-body.interface';
@@ -75,12 +75,20 @@ export class CharacterView implements CharacterBody {
         return !!(hit?.hit && hit.pickedMesh?.name === 'player');
     }
 
-    showDamage(previousHealth: number, currentHealth: number, maxHealth: number) {
+    showDamage(previousHealth: number, currentHealth: number, maxHealth: number, isOverTime = false) {
         if (this.isDisposed || this.deathEffect || currentHealth >= previousHealth) {
             return;
         }
-        this.damageEffect.play();
+        // The tint of the effect already shows what hurts.
+        if (!isOverTime) {
+            this.damageEffect.play();
+        }
         this.showHealthBar(previousHealth, currentHealth, maxHealth);
+    }
+
+    /** Colors the model until further notice; the alpha is the strength, and null removes the tint. */
+    protected setTint(tint: Color4 | null) {
+        this.damageEffect.setTint(tint);
     }
 
     protected showHealthBar(previousHealth: number, currentHealth: number, maxHealth: number) {

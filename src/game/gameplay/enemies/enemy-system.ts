@@ -3,6 +3,7 @@ import { enemyConfig } from './enemy-config';
 import { getSeparationPushes, getSurroundAngles } from './enemy-separation';
 import type { EnemyTarget } from './enemy-target.interface';
 import { EnemyTypes } from './enemy-types';
+import { statusConfig } from '../combat/status-effects';
 import type { Projectile } from '../projectiles/projectile';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
 import type { GameView } from '../game-view.interface';
@@ -122,6 +123,14 @@ export class EnemySystem {
 
     private notifyDeath(enemy: Enemy, { chunk, slot, groupId = null }: EnemyOrigin) {
         const { x, y, z } = enemy.position;
+        if (enemy.isPoisoned) {
+            const { charges, distance } = statusConfig.poison.spread;
+            for (const other of this.getLivingEnemies()) {
+                if (distanceBetween(other.position, enemy.position) <= distance) {
+                    other.applyStatus({ poison: charges });
+                }
+            }
+        }
         const death = { type: enemy.type, position: { x, y, z }, isElite: enemy.isElite, groupId, chunk, slot };
         this.deathListeners.forEach(listener => listener(death));
     }
@@ -182,7 +191,7 @@ export class EnemySystem {
     }
 
     getDebugEnemies(): DebugEnemy[] {
-        return [...this.activeEnemies.keys()].filter(enemy => !enemy.isDead).map(enemy => enemy.getDebugState());
+        return this.getLivingEnemies().map(enemy => enemy.getDebugState());
     }
 
     checkDamageCollisions(projectile: Projectile): boolean {
@@ -192,6 +201,34 @@ export class EnemySystem {
             }
         }
         return false;
+    }
+
+    private getLivingEnemies(): Enemy[] {
+        return [...this.activeEnemies.keys()].filter(enemy => !enemy.isDead);
+    }
+
+    /** The closest living enemy among those accepted. */
+    findClosestEnemy(position: Position, maxDistance: number, isAccepted: (enemy: Enemy) => boolean): Enemy | null {
+        let closest: Enemy | null = null;
+        let closestDistance = maxDistance;
+        for (const enemy of this.activeEnemies.keys()) {
+            const distance = Math.hypot(enemy.position.x - position.x, enemy.position.z - position.z);
+            if (!enemy.isDead && distance <= closestDistance && isAccepted(enemy)) {
+                closest = enemy;
+                closestDistance = distance;
+            }
+        }
+        return closest;
+    }
+
+    /** Hurts the enemies whose body touches a circle, except those of a list. */
+    damageAround(position: Position, radius: number, damage: number, excluded: ReadonlySet<object>) {
+        for (const enemy of this.getLivingEnemies()) {
+            const distance = Math.hypot(enemy.position.x - position.x, enemy.position.z - position.z);
+            if (distance <= radius + enemy.hitRadius && !excluded.has(enemy)) {
+                enemy.takeDamage(damage);
+            }
+        }
     }
 
     dispose() {

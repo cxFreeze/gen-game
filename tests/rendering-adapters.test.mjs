@@ -59,7 +59,7 @@ test('player view keeps physical accessors live and releases its meshes without 
         const materialCount = scene.materials.length;
         view.showDamage(100, 75, 100);
         assert.equal(scene.meshes.length, meshCount, 'Player damage must not create a floating health bar');
-        assert.equal(view.mesh.instancedBuffers.hitFlash, 1, 'Player damage must flash the player model');
+        assert.equal(view.mesh.instancedBuffers.hitFlash.a, 0.8, 'Player damage must flash the player model');
         assert.equal(scene.materials.length, materialCount);
         assert.equal(view.fire, undefined);
         assert.equal(view.takeDamage, undefined);
@@ -437,7 +437,7 @@ function createEnemyFactory(scene) {
     return (name, z = 0, appearance = {}) => new EnemyView(name, { type: 'brute', isElite: false, scale: 1, radius: 18, ...appearance }, { x: 0, y: 0, z }, { removeCharacter() {} });
 }
 
-const restingEnemy = { motion: 'idle', motionProgress: 0, movementSpeed: 0, attack: null };
+const restingEnemy = { motion: 'idle', motionProgress: 0, movementSpeed: 0, attack: null, status: null };
 const createAttack = (kind, phase, progress = 0.5) => ({
     ...restingEnemy,
     attack: { kind, phase, progress, direction: Math.PI / 2, isDirectionLocked: phase !== 'windup' || progress > 0.7, length: 280 },
@@ -473,7 +473,7 @@ test('an enemy is hit and blocked through its collider, whatever the shape of it
         assert.equal(enemy.position.y, 0);
 
         enemy.showDamage(10, 5, 10);
-        assert.equal(visual.instancedBuffers.hitFlash, 1, 'The model flashes');
+        assert.equal(visual.instancedBuffers.hitFlash.a, 0.8, 'The model flashes');
         enemy.dispose();
         assert.equal(visual.isDisposed(), true);
     }
@@ -596,4 +596,51 @@ test('impacts reuse their particle systems and leave the shared texture alone', 
     impacts.dispose();
     assert.equal(scene.particleSystems.length, 0);
     assert.equal(scene.textures.includes(texture), true);
+});
+
+test('pickups spin toward the camera and chests vanish once open, without ever stopping a shot', t => {
+    const engine = new NullEngine();
+    engine.getDeltaTime = () => 50;
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const source = MeshBuilder.CreateBox('model', {}, scene);
+    const impacts = [];
+    const dependencies = {
+        '../../runtime/game-runtime': { GameRuntime: { scene } },
+        '../assets/assets': { AssetManager: { getPickupAsset: () => ({ mesh: source, scale: 10 }) } },
+        '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
+    };
+    const { PickupView } = loadTypeScript('../src/game/rendering/loot/pickup-view.ts', dependencies);
+    const { ChestView } = loadTypeScript('../src/game/rendering/loot/chest-view.ts', dependencies);
+
+    const heart = new PickupView('pickup-1', 'heart', { x: 0, y: 0, z: 0 });
+    const heartMesh = scene.getMeshByName('noproj-pickup-1');
+    for (let index = 0; index < 60; index++) {
+        heart.present({ x: 5, y: 0, z: 6 });
+        const top = Vector3.Up().applyRotationQuaternion(heartMesh.rotationQuaternion);
+        assert.ok(top.z > 0.5 && Math.abs(top.x) < 1e-6, 'Its top leans away from the camera at any moment of the spin');
+        assert.ok(heartMesh.position.y > 0);
+    }
+    assert.deepEqual([heartMesh.position.x, heartMesh.position.z], [5, 6]);
+
+    const chest = new ChestView('chest-1', 'boss', { x: 0, y: 0, z: 0 }, { play: position => impacts.push(position) });
+    const chestMesh = scene.getMeshByName('noproj-chest-1');
+    const step = count => {
+        for (let index = 0; index < count; index++) {
+            scene.onBeforeRenderObservable.notifyObservers(scene);
+        }
+    };
+    step(10);
+    assert.deepEqual(chestMesh.scaling.asArray().map(value => Math.round(value * 100) / 100), [10, 10, 10]);
+    assert.equal(scene.onBeforeRenderObservable.hasObservers(), false);
+    for (const mesh of [heartMesh, chestMesh]) {
+        assert.deepEqual([mesh.isPickable, mesh.checkCollisions], [false, false]);
+    }
+    chest.open();
+    step(20);
+    assert.equal(chestMesh.isDisposed(), true);
+    assert.equal(impacts.length, 1);
+    chest.dispose();
+    heart.dispose();
+    assert.equal(heartMesh.isDisposed(), true);
 });

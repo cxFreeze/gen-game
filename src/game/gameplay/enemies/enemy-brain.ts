@@ -105,7 +105,7 @@ export class EnemyBrain {
         }
     }
 
-    present(): EnemyPresentation {
+    present(): Omit<EnemyPresentation, 'status'> {
         const isStunned = this.attack.phase === 'stunned';
         const isAlert = this.currentState === 'alert';
         const attack = this.attack.present();

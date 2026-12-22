@@ -8,6 +8,10 @@ export interface DebugBridgeSnapshot {
     readonly runStatus: RunState['status'];
     readonly seed: string;
     readonly player: DebugSnapshot['player'] | null;
+    readonly crystals: number;
+    readonly items: DebugSnapshot['items'];
+    readonly pickups: DebugSnapshot['pickups'];
+    readonly chests: DebugSnapshot['chests'];
     readonly enemyCount: number;
     readonly enemies: DebugSnapshot['enemies'];
     readonly places: DebugSnapshot['places'];
@@ -47,6 +51,10 @@ export class DebugBridgeService {
             runStatus: this.gameRuntime.runState().status,
             seed: this.gameRuntime.seed(),
             player: game?.player ?? null,
+            crystals: game?.crystals ?? 0,
+            items: game?.items ?? [],
+            pickups: game?.pickups ?? [],
+            chests: game?.chests ?? [],
             enemyCount: game?.enemies.length ?? 0,
             enemies: game?.enemies ?? [],
             places: game?.places ?? [],

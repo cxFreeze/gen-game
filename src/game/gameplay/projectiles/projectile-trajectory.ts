@@ -1,9 +1,20 @@
 import type { Position } from '../../math/position';
 import type { Faction } from '../combat/faction.interface';
+import type { StatusCharges } from '../combat/status-effects';
 import type { EnemyAsset } from '../world/asset-types.interface';
 
-/** Look of a projectile: the color of the enemy that shoots it. */
-export type ProjectileStyle = 'player' | EnemyAsset;
+/** Look of a projectile: the color of the enemy that shoots it, or the element that the player's items give it. */
+export type ProjectileStyle = 'player' | 'fire' | 'poison' | 'ice' | EnemyAsset;
+
+export interface ProjectileEffects extends StatusCharges {
+    /** Enemies that it passes through. */
+    readonly piercing: number;
+    readonly ricochets: number;
+    /** Part of the damage also dealt around each impact. */
+    readonly explosionDamage: number;
+    /** Turn speed toward a close enemy, in radians per second. */
+    readonly homing: number;
+}
 
 export interface ProjectileInfos {
     faction: Faction;
@@ -16,26 +27,48 @@ export interface ProjectileInfos {
     damage: number;
     range: number;
     radius: number;
+    /** What the player's items add to the projectile. */
+    effects?: ProjectileEffects;
 }
 
 /** Moves a projectile step by step, so that its direction may change on the way. */
 export class ProjectileTrajectory {
     private readonly speed: number;
-    private readonly direction: number;
+    private currentDirection: number;
     private currentPosition: Position;
+    private remainingRange: number;
+    /** Until the end of the range or the obstacle. */
     private remainingDistance: number;
-    private readonly isStoppedByObstacle: boolean;
+    private isStoppedByObstacle: boolean;
 
     constructor(infos: Pick<ProjectileInfos, 'speed' | 'direction' | 'range'>, origin: Position, obstacleDistance: number) {
         this.speed = infos.speed * 30;
-        this.direction = infos.direction;
+        this.currentDirection = infos.direction;
         this.currentPosition = { x: origin.x, y: origin.y, z: origin.z };
+        this.remainingRange = infos.range;
         this.remainingDistance = Math.max(0, Math.min(infos.range, obstacleDistance));
         this.isStoppedByObstacle = obstacleDistance <= infos.range;
     }
 
     get position() {
         return this.currentPosition;
+    }
+
+    get direction() {
+        return this.currentDirection;
+    }
+
+    /** Distance left before the end of the range, whatever the obstacle ahead. */
+    get freeRange() {
+        return this.remainingRange;
+    }
+
+    /** Changes the way of the projectile, with the distance to the first obstacle on the new one. */
+    redirect(direction: number, range: number, obstacleDistance: number) {
+        this.currentDirection = direction;
+        this.remainingRange = range;
+        this.remainingDistance = Math.max(0, Math.min(range, obstacleDistance));
+        this.isStoppedByObstacle = obstacleDistance <= range;
     }
 
     get hasReachedLimit() {
@@ -51,10 +84,11 @@ export class ProjectileTrajectory {
         const distance = Math.min(this.speed * deltaTime / 1000, this.remainingDistance);
         const { x, y, z } = this.currentPosition;
         this.currentPosition = {
-            x: x + Math.sin(this.direction) * distance,
+            x: x + Math.sin(this.currentDirection) * distance,
             y,
-            z: z + Math.cos(this.direction) * distance,
+            z: z + Math.cos(this.currentDirection) * distance,
         };
         this.remainingDistance -= distance;
+        this.remainingRange -= distance;
     }
 }

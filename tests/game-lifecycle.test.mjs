@@ -148,13 +148,16 @@ function createRuntime(loadAssets) {
             }
             send(command) {
                 counts.commands.push(command);
+                if (command.type === 'takeItem') {
+                    this.player.interaction = null;
+                }
             }
             getUiSnapshot() {
                 const { health, maxHealth } = this.player;
                 return {
                     hud: { health, maxHealth, shield: 0, rollCharge: 1, crystals: this.profile.crystals, items: [], boss: null, prompt: null },
                     runState: { status: health === 0 ? 'dead' : 'playing' },
-                    interaction: null,
+                    interaction: this.player.interaction ?? null,
                     profile: this.profile,
                 };
             }
@@ -334,6 +337,27 @@ test('runtime publishes initial health, damage, healing, death, and resets betwe
     assert.equal(updates.length, restartUpdateCount);
     runtime.GameRuntime.dispose();
     assert.deepEqual(updates.at(-1), { current: 0, max: 0 });
+});
+
+test('an item panel pauses the session until the item is taken, whatever the pause of the user', async t => {
+    const runtime = createRuntime(() => Promise.resolve());
+    t.after(() => runtime.GameRuntime.dispose());
+    await runtime.GameRuntime.start({}, startOptions);
+    runtime.GameRuntime.finishLoading();
+    const [engine] = runtime.engines;
+    runtime.players[0].interaction = { kind: 'item', items: [] };
+    engine.render();
+    const { renders } = runtime.counts;
+    engine.render();
+    assert.equal(runtime.counts.renders, renders);
+    runtime.GameRuntime.setPaused(true);
+    runtime.GameRuntime.setPaused(false);
+    engine.render();
+    assert.equal(runtime.counts.renders, renders, 'The end of the pause does not close the panel');
+    runtime.GameRuntime.send({ type: 'takeItem', index: 0 });
+    engine.render();
+    assert.equal(runtime.counts.renders, renders + 1);
+    assert.deepEqual(runtime.counts.pauseChanges, [true, false]);
 });
 
 test('pause freezes rendering, inputs, and gameplay, then resumes without restarting the session', async t => {

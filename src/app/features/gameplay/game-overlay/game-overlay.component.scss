@@ -23,3 +23,32 @@ gg-debug-panel {
     position: absolute;
     padding: var(--size-100);
 }
+
+/* Under the FPS counter. */
+gg-crystal-counter {
+    position: absolute;
+    top: var(--size-800);
+    right: var(--size-300);
+}
+
+gg-announcement {
+    position: absolute;
+    top: 15%;
+    left: 50%;
+    width: min(90%, 40rem);
+    transform: translateX(-50%);
+}
+
+gg-interaction-prompt {
+    position: absolute;
+    bottom: var(--size-1000);
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+gg-item-bar {
+    position: absolute;
+    bottom: var(--size-300);
+    left: var(--size-300);
+    max-width: 40%;
+}
