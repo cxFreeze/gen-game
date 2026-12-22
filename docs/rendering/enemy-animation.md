@@ -47,3 +47,13 @@ An instance of `enemies/elite-crown.glb`, child of the visual, so it follows its
 
 - The death cloud of an enemy has the color of its projectiles (`projectileColors` in `assets.ts`).
 - `ImpactEffects` (`effects/impact-effects.ts`) keeps up to 16 particle systems and reuses them; beyond, a new impact takes over the oldest. All share the flare texture, and take the color of the projectile.
+
+## Boss
+
+`BossView` (`characters/boss-view.ts`) shares its body with the enemies (`MonsterView`) and gets a `BossPresentation` on every frame.
+
+- **Shape** (`boss-animator.ts`): slumped and breathing slowly when asleep, short jump when waking, trembling at a change of phase, then one shape per attack. The body follows its target shape smoothly, except in a jump. Each volley makes it swell.
+- **Color**: the model is dark green (phase 1). A pulsing tint turns it yellow-green (phase 2), then red (phase 3). It replaces 60% of the color at most, so that the crown and the teeth stay readable. An effect such as burn is mixed with it.
+- **Circles** (`effects/ground-marks-view.ts`): landing of a jump and drops of the rain. The edge shows the whole area, and a disc fills it until the impact. The meshes are reused; the material is the one of the other marks. A falling drop is an instance of its projectile.
+- **Wall** (`effects/arena-wall-view.ts`): a translucent ring that rises in 0.6 s and falls in 0.8 s. It is only a picture: gameplay stops the player and the enemies.
+- **Death**: splashes all around, and a cloud in the color of the phase.

@@ -6,6 +6,8 @@ import type { ProjectileStyle } from '../projectiles/projectile-trajectory';
 import type { DebugPlayer } from '../ui/ui-snapshot.interface';
 import { MathUtils } from '../../math/math';
 import { Random, type RandomSource } from '../../math/random';
+import { bossConfig } from '../enemies/boss/boss-config';
+import type { Arena } from '../world/arena';
 import { worldConfig } from '../world/world-config';
 import { getArcAim, turnToward } from './fire-arc';
 import { getPlayerMovement, type MovementInput } from './player-movement';
@@ -24,6 +26,9 @@ export interface PlayerCommands extends MovementInput {
     readonly interactPressed: boolean;
 }
 
+/** Farthest that an obstacle may push the player past its limit, along the wall of an arena. */
+const wallTolerance = 0.5;
+
 export class Player extends Character {
     private readonly roll = new Roll();
     private readonly shield = new Shield();
@@ -35,6 +40,8 @@ export class Player extends Character {
     private projectileCount = 0;
     /** Debug protection against any damage. */
     isInvincible = false;
+    /** While set, the player cannot walk nor roll out of it. */
+    arena: Arena | null = null;
 
     constructor(
         private readonly playerBody: PlayerBody,
@@ -128,6 +135,19 @@ export class Player extends Character {
         });
     }
 
+    /** Slides along the wall of the arena. A player already outside, after a debug teleport, is free. */
+    override moveBy(x: number, z: number) {
+        const { arena, position } = this;
+        const { playerMargin } = bossConfig.arena;
+        if (!arena?.contains({ x: position.x, y: position.z })) {
+            super.moveBy(x, z);
+            return;
+        }
+        const target = arena.clamp({ x: position.x + x, y: position.z + z }, playerMargin);
+        // Obstacles can also push the player aside.
+        super.moveBy(target.x - position.x, target.y - position.z, next => arena.contains({ x: next.x, y: next.z }, playerMargin - wallTolerance));
+    }
+
     /** Every projectile of the shot, spread like a fan around the aim. */
     protected override fire(direction: number) {
         const { projectileCount, criticalChance, damage, piercing, ricochets, explosionDamage, homing, burn, poison, frost } = this.stats;
@@ -174,6 +194,11 @@ export class Player extends Character {
         if (progress < distance * (1 - playerConfig.roll.maxBlockedRatio)) {
             this.roll.stop(this.stats.rollCooldown);
         }
+    }
+
+    /** For a player caught under an enemy: nothing blocks it until it is out. */
+    passThroughEnemies() {
+        this.setPassingThroughEnemies(true);
     }
 
     private setPassingThroughEnemies(isPassing: boolean) {

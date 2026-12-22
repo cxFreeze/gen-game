@@ -14,6 +14,9 @@
         <gg-roll-gauge [charge]="hud().rollCharge" />
     </div>
     <gg-crystal-counter [count]="hud().crystals" />
+    @if (hud().boss; as boss) {
+        <gg-boss-bar [boss]="boss" />
+    }
     <gg-announcement />
     <gg-interaction-prompt [prompt]="hud().prompt" />
     <gg-item-bar [items]="hud().items" />

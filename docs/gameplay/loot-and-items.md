@@ -27,6 +27,7 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 
 - 8% half heart, 3% heart, never both. Both chances double when the player has 10 health or less, and are multiplied by `heartChance`.
 - An elite drops three times the crystals, plus a heart or a shard (one chance in two).
+- A servant of the boss only drops a heart, 15% of the time, multiplied by `heartChance`.
 
 ## Chests
 
@@ -35,7 +36,7 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 | `wood` | Peaceful hamlet | 5 to 10 crystals, and a heart (60%), a shard (25%) or 15 crystals (15%) |
 | `iron` | Cleared camp or hamlet | 8 to 15 crystals, and an item (40%), a heart container (20%), two shards (15%), two hearts (15%) or 20 to 30 crystals (10%) |
 | `gold` | Cleared town | 25 to 40 crystals, one item to choose out of three, and a heart container (35%) |
-| `boss` | Nowhere yet | 150 crystals |
+| `boss` | Lair, once the boss is dead | 150 crystals, which fly to the player from any distance. Wins the run |
 
 - A chest stands on the reward position of its place, found while the chunk is filled.
 - It opens with the interaction key within 35, or by walking on it (12). It cannot open during its first 0.5 s.

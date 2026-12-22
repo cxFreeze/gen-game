@@ -18,18 +18,19 @@ export class PickupSystem {
         private readonly random: RandomSource,
     ) {}
 
-    add(kind: PickupKind, origin: Point2D, landing = origin) {
+    /** With `isAttracted`, crystals fly to the player from any distance. */
+    add(kind: PickupKind, origin: Point2D, landing = origin, isAttracted = false) {
         const body = this.view.createPickup(`pickup-${++this.count}`, kind, { x: origin.x, y: 0, z: origin.y });
-        this.pickups.add(new Pickup(kind, this.getChunk(landing.x, landing.y), origin, landing, body));
+        this.pickups.add(new Pickup(kind, this.getChunk(landing.x, landing.y), origin, landing, body, isAttracted));
     }
 
     /** Throws pickups all around an origin. */
-    scatter(kinds: readonly PickupKind[], { x, y }: Point2D, distances: { readonly min: number, readonly max: number }) {
+    scatter(kinds: readonly PickupKind[], { x, y }: Point2D, distances: { readonly min: number, readonly max: number }, isAttracted = false) {
         const firstAngle = this.random() * 2 * Math.PI;
         kinds.forEach((kind, index) => {
             const angle = firstAngle + index * 2 * Math.PI / kinds.length;
             const distance = distances.min + this.random() * (distances.max - distances.min);
-            this.add(kind, { x, y }, { x: x + Math.sin(angle) * distance, y: y + Math.cos(angle) * distance });
+            this.add(kind, { x, y }, { x: x + Math.sin(angle) * distance, y: y + Math.cos(angle) * distance }, isAttracted);
         });
     }
 

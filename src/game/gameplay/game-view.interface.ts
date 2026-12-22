@@ -1,4 +1,5 @@
 import type { PlayerBody } from './characters/character-body.interface';
+import type { ArenaWallBody, BossBody } from './enemies/boss/boss-presentation.interface';
 import type { EnemyAppearance, EnemyBody } from './enemies/enemy-presentation.interface';
 import type { ChestBody, ChestKind, PickupBody, PickupKind } from './loot/loot.interface';
 import type { NpcBody, NpcId } from './npcs/npc.interface';
@@ -12,6 +13,9 @@ import type { Position } from '../math/position';
 export interface GameView {
     createPlayer(position: Position): PlayerBody;
     createEnemy(name: string, appearance: EnemyAppearance, position: Position): EnemyBody;
+    createBoss(radius: number, position: Position): BossBody;
+    /** The wall rises at once around a circle of this radius. */
+    createArenaWall(center: Position, radius: number): ArenaWallBody;
     createNpc(id: NpcId, position: Position): NpcBody;
     createProjectile(id: string, infos: ProjectileInfos, owner: string): ProjectileBody;
     createPickup(id: string, kind: PickupKind, position: Position): PickupBody;

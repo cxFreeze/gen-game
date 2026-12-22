@@ -20,7 +20,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
 | `profile$` | Profile to save | `null` |
 | `worldAnchors$` | Labels of the NPCs on screen: `npc`, and `x`, `y` as fractions of the canvas from its top left corner. Not a signal: it can change on every frame | Empty |
-| `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies (`place`: `town`, `hamlet` or `camp`; the position is its center); `{ type: 'item-obtained', item }`; `{ type: 'chest-opened', chest }` | — |
+| `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies or the boss dies (`place`: `town`, `hamlet`, `camp` or `lair`; the position is its center); `{ type: 'boss-defeated' }`; `{ type: 'item-obtained', item }`; `{ type: 'chest-opened', chest }` | — |
 
 - The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
@@ -29,7 +29,8 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 - While `interaction$` holds an `item`, the runtime pauses the simulation. The pause of the user is separate.
 - `profile$` emits at each crystal collected, so that it is saved at once.
 - While it holds a `dialogue` or a `shop`, the runtime suspends the player's commands and the simulation keeps running.
-- For now `boss` stays empty and `victory` never happens.
+- `boss` is `null` outside of the fight, otherwise `{ id: 'king-blob', healthRatio, phaseThresholds }`.
+- `victory` comes 2 s after the opening of the boss chest. The runtime then suspends the player's commands. `victories` and `bestVictoryTimeMs` of the profile change as soon as the chest opens.
 
 ### Interactions
 
@@ -76,6 +77,11 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'debugSpawnChest', chest, distance?, direction? }` | Puts a chest near the player, 50 away by default. It opens after 0.5 s at the earliest. |
 | `{ type: 'debugOpenChest' }` | Opens the closest closed chest of the loaded chunks, at any distance. |
 | `{ type: 'debugClearSave' }` | Replaces the profile with a new one, which is then saved. |
+| `{ type: 'debugStartBossFight' }` | Wakes the boss and closes the arena, wherever the player is. A player outside stays free until it walks in. |
+| `{ type: 'debugSetBossHealth', health?, ratio? }` | Sets the health of the boss, in points or from 0 to 1. At least 1 point is left. |
+| `{ type: 'debugForceBossAttack', attack }` | The next attack of the boss, whatever its phase: `ring`, `fan`, `slam`, `spiral`, `summon` or `rain`. |
+| `{ type: 'debugKillBoss' }` | Kills the boss, asleep or not, with everything its death brings. |
+| `{ type: 'debugAdvanceBossFight', duration }` | Adds milliseconds to the time of the fight without playing them, for the rage. Only during the fight. |
 
 `setInputSuspended` is carried out by the runtime, which owns `PlayerInputs`. The others go to `Game.send`.
 
@@ -121,6 +127,11 @@ ggDebug.snapshot();
 //     health: 20, maxHealth: 30, x: 5010, y: 320, spawnX: 4980, spawnY: 300,
 //     effects: { burn: 1, poison: 0, isChilled: false, isFrozen: false },
 //   }],
+//   boss: {
+//     state: 'fighting', phase: 2, health: 1500, maxHealth: 2600, attack: { kind: 'spiral', step: 'execute' },
+//     isEnraged: false, isAirborne: false, fightTime: 42000, servantCount: 3, x: -7500, y: 0,
+//     effects: { burn: 0, poison: 0, isChilled: false, isFrozen: false },
+//   },
 //   places: [
 //     { kind: 'village', x: 7500, y: 0, region: 1, status: 'peaceful', remainingEnemies: 0 },
 //     { kind: 'camp', x: 3500, y: 1000, region: 1, status: 'occupied', remainingEnemies: 5 },
@@ -146,10 +157,11 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 - `isInvulnerable` covers a roll and the moment after a hit; `isInvincible` is the debug protection. `cooldownRemaining` is in milliseconds.
 - `projectiles` counts the projectiles in flight by side.
 - `enemies` lists the living enemies of the loaded chunks. `state` is `idle`, `wander`, `alert`, `engage` or `return`; `attackPhase` is `windup`, `strike`, `recover`, `stunned` or `null` (see `docs/gameplay/enemies.md`).
+- `boss` is `null` without a session. `state` is `asleep`, `fighting` or `dead`; `attack` is `null` between two attacks, and its `step` is `announce` or `execute`; `fightTime` is in milliseconds.
 - `effects` gives the charges of burn and poison and the state of the cold.
 - `player.stats` gives every final statistic (`PlayerStats`): speeds in world units per second, `fireArc` and `homing` in degrees, durations in milliseconds.
 - `pickups` lists those within 500 of the player. `chests` lists every chest that has appeared since the start of the run; `isVisible` means closed and in a loaded chunk.
 - `pickup` in the commands is `crystal-1`, `crystal-5`, `crystal-20`, `half-heart`, `heart`, `shield-shard` or `heart-container`; `chest` is `wood`, `iron`, `gold` or `boss`; `item` is an identifier of [loot-and-items.md](../gameplay/loot-and-items.md).
 - `player.region` and the `region` of a place are 1, 2 or 3.
-- `places` lists every place of the world: `kind` is `village`, `town`, `hamlet`, `camp` or `lair`; `status` is `peaceful`, `occupied` or `cleared`. `remainingEnemies` is known before the place loads. The lair is `occupied` with `null`: its boss does not exist yet.
+- `places` lists every place of the world: `kind` is `village`, `town`, `hamlet`, `camp` or `lair`; `status` is `peaceful`, `occupied` or `cleared`. `remainingEnemies` is known before the place loads. In the lair, the boss counts as one enemy.
 - `enemy` in the spawn commands is `blob`, `hopper`, `spitter`, `spiker`, `lancer` or `brute`.

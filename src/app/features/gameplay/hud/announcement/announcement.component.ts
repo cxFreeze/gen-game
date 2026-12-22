@@ -5,7 +5,7 @@ import { TranslationService } from '../../../../core/i18n/translation.service';
 import { IconComponent } from '../../../../shared/icon/icon.component';
 
 type Announcement =
-    | { readonly kind: 'place', readonly place: 'camp' | 'hamlet' | 'town' }
+    | { readonly kind: 'place', readonly place: 'camp' | 'hamlet' | 'town' | 'lair' }
     | { readonly kind: 'item', readonly item: HudItem['id'] };
 
 const duration = 2500;
@@ -16,7 +16,7 @@ function getAnnouncement(event: GameEvent): Announcement | null {
             return { kind: 'item', item: event.item };
         case 'place-cleared': {
             const { place } = event;
-            return place === 'camp' || place === 'hamlet' || place === 'town' ? { kind: 'place', place } : null;
+            return place === 'village' ? null : { kind: 'place', place };
         }
         default:
             return null;

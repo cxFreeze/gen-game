@@ -31,6 +31,17 @@ export interface StatusCharges {
 /** The effect to show, from the most to the least important. */
 export type StatusKind = 'freeze' | 'burn' | 'poison' | 'frost';
 
+/** How much the effects act on a character. */
+export interface StatusResistance {
+    /** Part of the damage of burn and poison that it takes. */
+    readonly damageRatio: number;
+    /** What the cold leaves of its speed and of its rate. */
+    readonly slowdown: number;
+    readonly canFreeze: boolean;
+}
+
+const noResistance: StatusResistance = { damageRatio: 1, slowdown: statusConfig.frost.slowdown, canFreeze: true };
+
 /** Burn, poison and cold on one enemy. */
 export class StatusEffects {
     private burnCharges = 0;
@@ -45,6 +56,8 @@ export class StatusEffects {
     private pendingDamage = 0;
     private damageDelay = statusConfig.damageInterval;
 
+    constructor(private readonly resistance = noResistance) {}
+
     get isPoisoned() {
         return this.poisonTimes.length > 0;
     }
@@ -58,7 +71,7 @@ export class StatusEffects {
         if (this.isFrozen) {
             return 0;
         }
-        return this.frostTime > 0 ? statusConfig.frost.slowdown : 1;
+        return this.frostTime > 0 ? this.resistance.slowdown : 1;
     }
 
     get mainKind(): StatusKind | null {
@@ -103,13 +116,14 @@ export class StatusEffects {
             return 0;
         }
 
-        this.pendingDamage += this.burnCharges * statusConfig.burn.damage * Math.min(deltaTime, this.burnTime) / 1000;
+        const { damageRatio } = this.resistance;
+        this.pendingDamage += damageRatio * this.burnCharges * statusConfig.burn.damage * Math.min(deltaTime, this.burnTime) / 1000;
         this.burnTime = Math.max(0, this.burnTime - deltaTime);
         if (this.burnTime === 0) {
             this.burnCharges = 0;
         }
         for (const time of this.poisonTimes) {
-            this.pendingDamage += statusConfig.poison.damage * Math.min(deltaTime, time) / 1000;
+            this.pendingDamage += damageRatio * statusConfig.poison.damage * Math.min(deltaTime, time) / 1000;
         }
         this.poisonTimes = this.poisonTimes.map(time => time - deltaTime).filter(time => time > 0);
         return this.takeDueDamage(deltaTime);
@@ -131,7 +145,7 @@ export class StatusEffects {
     private applyFrost() {
         const { duration, hitsToFreeze, freezeDuration, freezeImmunity } = statusConfig.frost;
         this.frostTime = duration;
-        if (this.freezeImmunity > 0) {
+        if (this.freezeImmunity > 0 || !this.resistance.canFreeze) {
             return;
         }
         this.frostHits++;

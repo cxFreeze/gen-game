@@ -1,3 +1,4 @@
+import type { BossAttackKind } from '../enemies/boss/boss-presentation.interface';
 import type { ItemId } from '../items/item-definitions';
 import type { ChestKind, PickupKind } from '../loot/loot.interface';
 import type { NpcId } from '../npcs/npc.interface';
@@ -44,7 +45,17 @@ export type DebugCommand =
     | { readonly type: 'debugResetIntro' }
     /** For free, within the limits of the upgrade. */
     | { readonly type: 'debugSetUpgradeLevel', readonly upgrade: UpgradeId, readonly level: number }
-    | { readonly type: 'debugClearSave' };
+    | { readonly type: 'debugClearSave' }
+    /** Wakes the boss and closes its arena, wherever the player is. */
+    | { readonly type: 'debugStartBossFight' }
+    /** In points, or as a ratio of its maximum when there are no points. At least 1 point is left. */
+    | { readonly type: 'debugSetBossHealth', readonly health?: number, readonly ratio?: number }
+    /** The next attack, whatever the phase and the previous one. */
+    | { readonly type: 'debugForceBossAttack', readonly attack: BossAttackKind }
+    /** With everything its death brings. */
+    | { readonly type: 'debugKillBoss' }
+    /** Adds milliseconds to the time of the fight, without playing them. */
+    | { readonly type: 'debugAdvanceBossFight', readonly duration: number };
 
 /** Takes one of the items offered by the current interaction. */
 export interface TakeItemCommand {

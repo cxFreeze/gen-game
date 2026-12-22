@@ -21,9 +21,9 @@ The starting town, where the NPCs live and sell the progression (see [npcs-and-d
 
 The mirror of the hub, at the other end of the world (`worldConfig.lair`): `(−7500, 0)`, zone `ZoneType.lair`.
 
-- A clearing of radius 220 on dark earth (`lairGround`), in a circle of spiky rocks of varied sizes, 200 from the center.
+- A clearing of radius 220 on dark, cold earth (`lairGround`), in a circle of spiky rocks of varied sizes, 200 from the center.
 - The circle is open over 40° to the west, on the hub side (+x): the two lair roads come in there (see [roads-and-places.md](roads-and-places.md)).
-- No forest enemy appears within 600 (`lair.safeRadius`) of its center. The clearing is empty until the boss exists.
+- No forest enemy appears within 600 (`lair.safeRadius`) of its center. The boss sleeps at the center (see [boss.md](boss.md)).
 
 ## Player spawn
 

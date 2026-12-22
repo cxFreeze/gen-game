@@ -72,11 +72,12 @@ Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 - Damage over time comes in whole points every 0.5 s. It provokes the enemy, but does not flash.
 - An enemy that dies poisoned gives one charge to those within 50.
 - Only one tint shows: freeze, then burn, poison and cold.
-- Effects do not exist on the player. The resistance of a boss does not exist yet.
+- Effects do not exist on the player. The boss resists them (`StatusResistance`, see [boss.md](boss.md)).
 
 ## Group rules
 
 - **No friendly fire**: projectiles fly through enemies. An enemy whose line is cut by an ally or the scenery does not shoot and walks around.
+- **Arena**: while `EnemySystem.arena` is set, no enemy crosses its wall.
 - **Separation** (`enemy-separation.ts`): enemies closer than the sum of their radii + 6 push each other; the push adds to the movement.
 - **Surrounding**: fighting enemies are given places around the player at least 60° apart, or evenly spread when there are too many.
 - **Bodies**: enemies and the player never block each other through the collision engine alone. Gameplay stops an enemy at the player's circle, so that the player is never trapped. Enemies pass through each other during a dash.
@@ -93,7 +94,7 @@ Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 
 `EnemySystem.spawnEnemy({ type, position, chunk, slot, isElite?, groupId?, healthMultiplier?, projectileSpeedMultiplier? })` returns `false` when there is no room. A slot of a chunk stays empty after a death. The enemies of a place form one group; in the forest, only those that appear together do.
 
-`EnemySystem.onEnemyDeath(listener)` reports each death once: type, position, elite status, group, chunk and slot. It returns the function that unsubscribes.
+`EnemySystem.onEnemyDeath(listener)` reports each death once: type, position, elite status, group, chunk, slot, and whether it served the boss (`isServant`). It returns the function that unsubscribes.
 
 ## Presentation
 
@@ -103,4 +104,4 @@ Gameplay describes, rendering draws (`enemy-presentation.interface.ts`).
 - `EnemyBody.showRecovery`, called when an enemy that returned home gets all its health back: its health bar disappears.
 - `EnemyPresentation`, given to `EnemyBody.present` on every frame of a living enemy: `motion`, `motionProgress`, `movementSpeed`, `status` (the effect to show, or `null`), and `attack` (`kind`, `phase`, `progress`, `direction`, `isDirectionLocked`, `length`). The meaning of each field is documented in the file.
 
-`EnemyView` (`rendering/characters/enemy-view.ts`) is an invisible cylinder with the model as its child. The cylinder moves, collides, blocks the view and gives the hit radius; the model is only decoration. Against the scenery, it uses 70% of its radius, so that big enemies can walk between trees. The animations, the ground announcements and the elite crown are described in [enemy-animation.md](../rendering/enemy-animation.md).
+`EnemyView` (`rendering/characters/enemy-view.ts`) is a `MonsterView`, like the boss: an invisible cylinder with the model as its child. The cylinder moves, collides, blocks the view and gives the hit radius; the model is only decoration. Against the scenery, it uses 70% of its radius, so that big enemies can walk between trees. The animations, the ground announcements and the elite crown are described in [enemy-animation.md](../rendering/enemy-animation.md).

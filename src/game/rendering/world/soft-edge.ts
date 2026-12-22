@@ -17,6 +17,8 @@ export function roadAlphaIndex(layer: number): number {
 }
 /** Marks on the ground: over every road, under everything else. */
 export const groundMarkAlphaIndex = 100000;
+/** The jelly around the arena: over the ground and its marks, under the projectiles. */
+export const arenaWallAlphaIndex = groundMarkAlphaIndex + 1;
 
 /** Small random bumps on top of the wobble, as a ratio of the wobble amplitude. */
 export const edgeRoughness = 0.25;

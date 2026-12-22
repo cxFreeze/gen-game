@@ -13,11 +13,11 @@ Enemies are `InstancedMesh` copies of one source mesh, and the player is a clone
 
 - `HitFlashPlugin` (`src/game/rendering/characters/hit-flash-plugin.ts`) is a Babylon material plugin. It reads a per-instance attribute `hitFlash` (a `Color4`) and blends the final pixel color toward its color, by its alpha. It also raises the alpha, so translucent models (the blob) read clearly.
 - `HitFlashPlugin.enable(mesh)` registers the `hitFlash` instanced buffer on a mesh and attaches the plugin to its materials (including the sub-materials of a `MultiMaterial`). Call it on a source mesh **before** creating instances: instances get the values of the source's buffers when they are created.
-  - enemies: in `EnemyView`, on the asset's source mesh; the flash plays on the model, a child of the collider;
+  - enemies and boss: in `MonsterView`, on the asset's source mesh; the flash plays on the model, a child of the collider;
   - player: in `PlayerView`, on the cloned mesh.
 - `CharacterDamageEffect` gives each character its own `Color4`: a new instance shares the object of its source, and changing it would color every enemy.
-- On a hit, `CharacterView.showDamage` plays the flash: red at 80%, which fades back to the current tint, or to nothing.
-- `CharacterView.setTint(color)` sets the lasting tint. `EnemyView` picks it from `EnemyPresentation.status` (orange, green, light blue).
+- On a hit, `CharacterView.showDamage` plays the flash: red at 80%, which fades back to the current tint, or to nothing. The flash of the boss is a soft white: red would not show on its last phase.
+- `CharacterView.setTint(color)` sets the lasting tint. `EnemyView` picks it from `EnemyPresentation.status` (orange, green, light blue). `BossView` changes it on every frame for the pulse of its phases.
 
 ## Limits
 

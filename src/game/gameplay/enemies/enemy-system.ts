@@ -1,3 +1,4 @@
+import type { Boss } from './boss/boss';
 import { Enemy, getEnemyScale } from './enemy';
 import { enemyConfig } from './enemy-config';
 import { getSeparationPushes, getSurroundAngles } from './enemy-separation';
@@ -7,6 +8,7 @@ import { statusConfig } from '../combat/status-effects';
 import type { Projectile } from '../projectiles/projectile';
 import type { ProjectileSystem } from '../projectiles/projectile-system';
 import type { GameView } from '../game-view.interface';
+import type { Arena } from '../world/arena';
 import type { EnemyAsset } from '../world/asset-types.interface';
 import { isInWorldBounds } from '../world/world-bounds';
 import { worldConfig } from '../world/world-config';
@@ -19,6 +21,8 @@ export interface EnemyOrigin {
     readonly slot: string;
     /** Enemies of the same group call each other to combat. */
     readonly groupId?: string | null;
+    /** Called by the boss: it fights at once, and leaves no crystals. */
+    readonly isServant?: boolean;
 }
 
 export interface EnemySpawn extends EnemyOrigin {
@@ -36,11 +40,16 @@ export interface EnemyDeath {
     readonly groupId: string | null;
     readonly chunk: string;
     readonly slot: string;
+    readonly isServant: boolean;
 }
 
 const debugChunk = 'debug';
 
 export class EnemySystem {
+    /** Shares the targets of the player and the space of the enemies, but leads its own life. */
+    boss: Boss | null = null;
+    /** While set, no enemy crosses its wall. */
+    arena: Arena | null = null;
     private enemyCount = 0;
     private readonly activeEnemies = new Map<Enemy, EnemyOrigin>();
     private readonly chunks = new Map<string, Map<string, Enemy>>();
@@ -60,7 +69,7 @@ export class EnemySystem {
 
     /** Returns false when there is no room at this position. */
     spawnEnemy(spawn: EnemySpawn): boolean {
-        const { type, position, chunk, slot, isElite = false, groupId = null } = spawn;
+        const { type, position, chunk, slot, isElite = false, groupId = null, isServant = false } = spawn;
         // A remembered death must not recreate a model or replay its death effect.
         if (this.chunks.get(chunk)?.get(slot)?.isDead) {
             return true;
@@ -72,13 +81,17 @@ export class EnemySystem {
             isElite,
             healthMultiplier: spawn.healthMultiplier,
             projectileSpeedMultiplier: spawn.projectileSpeedMultiplier,
+            canMove: (from, to, bodyRadius) => this.arena?.isMoveAllowed({ x: from.x, y: from.z }, { x: to.x, y: to.z }, bodyRadius) ?? true,
             onCombatStarted: () => this.callGroup(enemy, groupId),
         });
         if (!this.view.isEnemySpaceAvailable(name, enemy.position)) {
             enemy.dispose();
             return false;
         }
-        this.addEnemy(enemy, { chunk, slot, groupId });
+        this.addEnemy(enemy, { chunk, slot, groupId, isServant });
+        if (isServant) {
+            enemy.joinCombat();
+        }
         return true;
     }
 
@@ -117,21 +130,21 @@ export class EnemySystem {
         }
         const enemies = [...this.activeEnemies.keys()];
         this.surroundPlayer(enemies.filter(enemy => enemy.isFighting));
-        const pushes = getSeparationPushes(enemies);
+        const pushes = getSeparationPushes(this.boss && !this.boss.isDead && !this.boss.isAirborne ? [...enemies, this.boss] : enemies);
         enemies.forEach((enemy, index) => enemy.update(this.player, pushes[index], deltaTime));
     }
 
-    private notifyDeath(enemy: Enemy, { chunk, slot, groupId = null }: EnemyOrigin) {
+    private notifyDeath(enemy: Enemy, { chunk, slot, groupId = null, isServant = false }: EnemyOrigin) {
         const { x, y, z } = enemy.position;
         if (enemy.isPoisoned) {
             const { charges, distance } = statusConfig.poison.spread;
-            for (const other of this.getLivingEnemies()) {
+            for (const other of this.getTargets()) {
                 if (distanceBetween(other.position, enemy.position) <= distance) {
                     other.applyStatus({ poison: charges });
                 }
             }
         }
-        const death = { type: enemy.type, position: { x, y, z }, isElite: enemy.isElite, groupId, chunk, slot };
+        const death = { type: enemy.type, position: { x, y, z }, isElite: enemy.isElite, groupId, chunk, slot, isServant };
         this.deathListeners.forEach(listener => listener(death));
     }
 
@@ -195,7 +208,7 @@ export class EnemySystem {
     }
 
     checkDamageCollisions(projectile: Projectile): boolean {
-        for (const enemy of this.activeEnemies.keys()) {
+        for (const enemy of this.getTargets()) {
             if (enemy.checkDamageCollisions(projectile)) {
                 return true;
             }
@@ -207,13 +220,30 @@ export class EnemySystem {
         return [...this.activeEnemies.keys()].filter(enemy => !enemy.isDead);
     }
 
-    /** The closest living enemy among those accepted. */
-    findClosestEnemy(position: Position, maxDistance: number, isAccepted: (enemy: Enemy) => boolean): Enemy | null {
-        let closest: Enemy | null = null;
+    /** Everything that the player can hurt. */
+    private getTargets(): Array<Enemy | Boss> {
+        return this.boss?.isTargetable ? [this.boss, ...this.getLivingEnemies()] : this.getLivingEnemies();
+    }
+
+    get servantCount() {
+        return [...this.activeEnemies].filter(([enemy, { isServant }]) => isServant && !enemy.isDead).length;
+    }
+
+    killServants() {
+        for (const [enemy, { isServant }] of this.activeEnemies) {
+            if (isServant) {
+                enemy.die();
+            }
+        }
+    }
+
+    /** The closest living enemy, or the boss, among those accepted. */
+    findClosestEnemy(position: Position, maxDistance: number, isAccepted: (enemy: Enemy | Boss) => boolean): Enemy | Boss | null {
+        let closest: Enemy | Boss | null = null;
         let closestDistance = maxDistance;
-        for (const enemy of this.activeEnemies.keys()) {
+        for (const enemy of this.getTargets()) {
             const distance = Math.hypot(enemy.position.x - position.x, enemy.position.z - position.z);
-            if (!enemy.isDead && distance <= closestDistance && isAccepted(enemy)) {
+            if (distance <= closestDistance && isAccepted(enemy)) {
                 closest = enemy;
                 closestDistance = distance;
             }
@@ -223,7 +253,7 @@ export class EnemySystem {
 
     /** Hurts the enemies whose body touches a circle, except those of a list. */
     damageAround(position: Position, radius: number, damage: number, excluded: ReadonlySet<object>) {
-        for (const enemy of this.getLivingEnemies()) {
+        for (const enemy of this.getTargets()) {
             const distance = Math.hypot(enemy.position.x - position.x, enemy.position.z - position.z);
             if (distance <= radius + enemy.hitRadius && !excluded.has(enemy)) {
                 enemy.takeDamage(damage);

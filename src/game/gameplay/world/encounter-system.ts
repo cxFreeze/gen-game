@@ -64,6 +64,15 @@ export class EncounterSystem {
         return [...this.encounters.values()].map(encounter => this.getState(encounter));
     }
 
+    /** The boss is dead. */
+    clearLair() {
+        for (const encounter of this.encounters.values()) {
+            if (encounter.place.kind === 'lair') {
+                this.checkCleared(encounter);
+            }
+        }
+    }
+
     /** Fills the place of a loaded chunk. Returns false when the chunk holds no place. */
     loadChunk(chunk: string, space: ChunkSpace): boolean {
         const encounter = this.encounters.get(chunk);
@@ -162,7 +171,8 @@ export class EncounterSystem {
 
     private getState({ place, enemies, isCleared, rewardPosition }: Encounter): PlaceState {
         const status = place.isPeaceful ? 'peaceful' : isCleared ? 'cleared' : 'occupied';
-        // The boss of the lair is not in the world yet.
-        return { ...place, status, remainingEnemies: place.kind === 'lair' ? null : enemies.size, rewardPosition };
+        // The boss leads its own life.
+        const bossCount = place.kind === 'lair' && !isCleared ? 1 : 0;
+        return { ...place, status, remainingEnemies: enemies.size + bossCount, rewardPosition };
     }
 }

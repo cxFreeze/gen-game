@@ -425,14 +425,18 @@ function createEnemyFactory(scene) {
     source.material = new StandardMaterial('model', scene);
     const crown = MeshBuilder.CreateBox('crown', {}, scene);
     const characterView = loadTypeScript('../src/game/rendering/characters/character-view.ts', { '../../runtime/game-runtime': { GameRuntime: { scene } } });
+    const monsterView = loadTypeScript('../src/game/rendering/characters/monster-view.ts', {
+        '../../runtime/game-runtime': { GameRuntime: { scene } },
+        '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
+        './character-view': characterView,
+    });
     const { EnemyView } = loadTypeScript('../src/game/rendering/characters/enemy-view.ts', {
         '../../runtime/game-runtime': { GameRuntime: { scene } },
         '../assets/assets': {
             AssetManager: { getEnemyAsset: () => ({ mesh: source, scale: 10 }), getWorldAsset: () => ({ mesh: crown }) },
             projectileColors: { brute: new Color3(0.8, 0.1, 0.1) },
         },
-        '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
-        './character-view': characterView,
+        './monster-view': monsterView,
     });
     return (name, z = 0, appearance = {}) => new EnemyView(name, { type: 'brute', isElite: false, scale: 1, radius: 18, ...appearance }, { x: 0, y: 0, z }, { removeCharacter() {} });
 }
@@ -565,6 +569,69 @@ test('the health bar of an enemy that has recovered at home disappears', t => {
     assert.equal(scene.getMeshByName('char-1-health-bar'), null);
     enemy.showDamage(100, 80, 100);
     assert.ok(scene.getMeshByName('char-1-health-bar'), 'A new wound shows it again');
+});
+
+test('the boss is animated without moving its body, and its marks and its wall never block shots', t => {
+    const engine = new NullEngine();
+    engine.getDeltaTime = () => 16;
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const runtime = { GameRuntime: { scene } };
+    const source = MeshBuilder.CreateBox('model', { width: 7.7, height: 6, depth: 7.5 }, scene);
+    source.material = new StandardMaterial('model', scene);
+    const drop = MeshBuilder.CreateSphere('drop', {}, scene);
+    const assets = {
+        AssetManager: { getEnemyAsset: () => ({ mesh: source, scale: 10 }), getProjectile: () => drop },
+        projectileColors: { kingBlob: new Color3(0.7, 1, 0.3) },
+    };
+    const characterView = loadTypeScript('../src/game/rendering/characters/character-view.ts', { '../../runtime/game-runtime': runtime });
+    const { BossView } = loadTypeScript('../src/game/rendering/characters/boss-view.ts', {
+        '../../runtime/game-runtime': runtime,
+        '../assets/assets': assets,
+        '../effects/ground-marks-view': loadTypeScript('../src/game/rendering/effects/ground-marks-view.ts', { '../assets/assets': assets }),
+        './enemy-view': { statusTints: { burn: { r: 1, g: 0.4, b: 0, a: 0.5 } } },
+        './monster-view': loadTypeScript('../src/game/rendering/characters/monster-view.ts', {
+            '../../runtime/game-runtime': runtime,
+            '../lighting/lighting': { LightingManager: { getInstance: () => ({ shadowGenerator: { addShadowCaster() {} } }) } },
+            './character-view': characterView,
+        }),
+    });
+    const { ArenaWallView } = loadTypeScript('../src/game/rendering/effects/arena-wall-view.ts', { '../../runtime/game-runtime': runtime });
+    const meshCount = scene.meshes.length;
+    const boss = new BossView('char-king-blob', 38, { x: 0, y: 0, z: 0 }, { removeCharacter() {}, impacts: { play() {} } });
+    const visual = scene.getMeshByName('noproj-char-king-blob');
+    const resting = { motion: 'awake', motionProgress: 0, phase: 3, attack: null, volleyCount: 0, marks: [], status: null };
+    const marks = [0.2, 0.8].map(progress => ({ position: { x: 60, y: 0, z: 0 }, radius: 24, progress, hasDrop: true }));
+    const states = [
+        ...['asleep', 'waking', 'changing'].map(motion => ({ ...resting, motion, motionProgress: 0.4 })),
+        { ...resting, status: 'burn' },
+        ...['ring', 'fan', 'slam', 'spiral', 'summon', 'rain'].flatMap(kind => ['announce', 'execute'].flatMap(step => [0, 0.5, 1]
+            .map(progress => ({ ...resting, attack: { kind, step, progress }, marks })))),
+    ];
+    for (const state of states) {
+        for (let frame = 0; frame < 20; frame++) {
+            boss.present(state);
+            assert.ok(visual.scaling.asArray().every(scale => scale > 5 && scale < 15) && visual.position.y >= 0, JSON.stringify(state));
+        }
+        assert.deepEqual(boss.mesh.position.asArray(), [0, 0, 0]);
+    }
+    const wall = new ArenaWallView({ x: 0, y: 0, z: 0 }, 205);
+    const wallMesh = scene.getMeshByName('noproj-arena-wall');
+    for (let frame = 0; frame < 60; frame++) {
+        scene.onBeforeRenderObservable.notifyObservers(scene);
+    }
+    wallMesh.computeWorldMatrix(true);
+    const { minimumWorld, maximumWorld } = wallMesh.getBoundingInfo().boundingBox;
+    assert.ok(minimumWorld.y > -1 && maximumWorld.y > 30, 'The wall stands on the ground');
+    const obstacles = scene.meshes.filter(mesh => mesh.name.startsWith('noproj-') && (mesh.isPickable || mesh.checkCollisions));
+    assert.deepEqual(obstacles, []);
+    wall.lower();
+    for (let frame = 0; frame < 60; frame++) {
+        scene.onBeforeRenderObservable.notifyObservers(scene);
+    }
+    assert.equal(wallMesh.isDisposed(), true);
+    boss.dispose();
+    assert.equal(scene.meshes.length, meshCount, 'Everything is released');
 });
 
 test('impacts reuse their particle systems and leave the shared texture alone', t => {

@@ -7,6 +7,7 @@ import { DamageVignetteComponent } from '../damage-vignette/damage-vignette.comp
 import { DialogueBoxComponent } from '../dialogue/dialogue-box/dialogue-box.component';
 import { HealthBarComponent } from '../health-bar/health-bar.component';
 import { AnnouncementComponent } from '../hud/announcement/announcement.component';
+import { BossBarComponent } from '../hud/boss-bar/boss-bar.component';
 import { CrystalCounterComponent } from '../hud/crystal-counter/crystal-counter.component';
 import { InteractionPromptComponent } from '../hud/interaction-prompt/interaction-prompt.component';
 import { ItemBarComponent } from '../hud/item-bar/item-bar.component';
@@ -25,7 +26,7 @@ import { GameSessionService } from '../game-session.service';
     styleUrl: './game-overlay.component.scss',
     imports: [
         DebugPanelComponent, HealthBarComponent, ShieldBarComponent, RollGaugeComponent, DamageVignetteComponent,
-        CrystalCounterComponent, ItemBarComponent, InteractionPromptComponent, AnnouncementComponent,
+        CrystalCounterComponent, ItemBarComponent, InteractionPromptComponent, AnnouncementComponent, BossBarComponent,
         DialogueBoxComponent, WorldLabelsComponent,
     ],
     host: {

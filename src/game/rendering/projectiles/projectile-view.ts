@@ -29,6 +29,10 @@ export class ProjectileView implements ProjectileBody {
         this.mesh.scaling.setAll(radius * 2);
         this.mesh.position.set(origin.x, origin.y, origin.z);
 
+        if (infos.ignoresObstacles) {
+            this.obstacleDistance = Infinity;
+            return;
+        }
         // Rays stay near the ground, whatever the height of the weapon, so that low obstacles stop projectiles too.
         const shooter = new Vector3(shooterPosition.x, radius, shooterPosition.z);
         const start = new Vector3(origin.x, radius, origin.z);

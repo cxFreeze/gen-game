@@ -1,10 +1,10 @@
 import type { Position } from '../../math/position';
 import type { Faction } from '../combat/faction.interface';
 import type { StatusCharges } from '../combat/status-effects';
-import type { EnemyAsset } from '../world/asset-types.interface';
+import type { BossAsset, EnemyAsset } from '../world/asset-types.interface';
 
 /** Look of a projectile: the color of the enemy that shoots it, or the element that the player's items give it. */
-export type ProjectileStyle = 'player' | 'fire' | 'poison' | 'ice' | EnemyAsset;
+export type ProjectileStyle = 'player' | 'fire' | 'poison' | 'ice' | EnemyAsset | BossAsset;
 
 export interface ProjectileEffects extends StatusCharges {
     /** Enemies that it passes through. */
@@ -27,6 +27,8 @@ export interface ProjectileInfos {
     damage: number;
     range: number;
     radius: number;
+    /** Flies over open ground only: looking for obstacles would be a waste. */
+    ignoresObstacles?: boolean;
     /** What the player's items add to the projectile. */
     effects?: ProjectileEffects;
 }

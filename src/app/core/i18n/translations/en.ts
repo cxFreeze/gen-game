@@ -1,6 +1,7 @@
 /** Reference dictionary: every displayed text. `{name}` marks a parameter. */
 export const en = {
     'app.title': 'GEN-GAME',
+    'boss.king-blob.name': 'King Blob',
     'debug.addCrystals': '+100 crystals',
     'debug.backToVillage': 'Back to village',
     'debug.clearSave': 'Clear save',
@@ -77,11 +78,13 @@ export const en = {
     'dialogue.rusty.hamlets': 'Some hamlets are still quiet, with a chest left behind. In the others, the blobs moved in. No telling which from afar.',
     'dialogue.rusty.roads': 'Both big roads end in the same place, far east. Nobody came back to say what waits there.',
     'dialogue.rusty.shield': 'Blue shards make a shield. It breaks first, so the heart does not.',
+    'hud.bossHealth': 'Health of {name}',
     'hud.crystals': 'Crystals',
     'hud.health': 'Health',
     'hud.items': 'Items',
     'hud.placeCleared.camp': 'Camp cleared',
     'hud.placeCleared.hamlet': 'Hamlet cleared',
+    'hud.placeCleared.lair': 'Lair cleared',
     'hud.placeCleared.town': 'Town cleared',
     'hud.prompt.open': 'E — Open',
     'hud.prompt.talk': 'E — Talk',

@@ -19,6 +19,8 @@ export interface EnemyOptions {
     readonly isElite?: boolean;
     readonly healthMultiplier?: number;
     readonly projectileSpeedMultiplier?: number;
+    /** Whether the walls of the moment let the enemy through. */
+    readonly canMove?: (from: Position, to: Position, bodyRadius: number) => boolean;
     /** Called when the enemy enters combat. */
     readonly onCombatStarted?: () => void;
 }
@@ -64,7 +66,8 @@ export class Enemy extends Character implements EnemyBrainBody {
         this.rotation = Random.randomNumber(`rotY--${this.position.y}--${this.name}--${this.position.x}`) / 100 * Math.PI * 2;
 
         const behavior = enemyBehaviors[enemyType.behavior];
-        this.steering = new EnemySteering(this, this.position, Random.randomBool(`${this.name}-avoidance`, 0.5));
+        this.steering = new EnemySteering(this, this.position, Random.randomBool(`${this.name}-avoidance`, 0.5),
+            (from, to) => options.canMove?.(from, to, hitRadius) ?? true);
         this.attack = new EnemyAttack(enemyType, behavior, this.steering, { damage: stats.damage, fire: direction => this.fire(direction) });
         this.brain = new EnemyBrain(this, enemyType, behavior, this.steering, this.attack);
     }

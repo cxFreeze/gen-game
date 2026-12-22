@@ -1,5 +1,5 @@
 import type { NpcId } from '../../gameplay/npcs/npc.interface';
-import type { Biome3DAssetType, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { Biome3DAssetType, BossAsset, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import { BiomeType, ZoneType } from '../../gameplay/world/world-types';
 import type { Asset3DSettings } from './gg-asset';
 
@@ -13,7 +13,7 @@ const playerScale = 13;
 /** Where a loaded model is registered; models sharing a slot are variants picked at random when the world is filled. */
 export type ModelSlot =
     | { kind: 'world'; asset: WorldAsset }
-    | { kind: 'enemy'; asset: EnemyAsset }
+    | { kind: 'enemy'; asset: EnemyAsset | BossAsset }
     /** A villager, one model each. */
     | { kind: 'npc'; asset: NpcId }
     /** Held by a character: modeled in the units of the model that holds it. */
@@ -62,6 +62,7 @@ export const modelDefinitions: readonly ModelDefinition[] = [
     { name: 'spiker', file: 'enemies/spiker.glb', slot: { kind: 'enemy', asset: 'spiker' }, settings: { scale: 10 } },
     { name: 'lancer', file: 'enemies/lancer.glb', slot: { kind: 'enemy', asset: 'lancer' }, settings: { scale: 10 } },
     { name: 'brute', file: 'enemies/brute.glb', slot: { kind: 'enemy', asset: 'brute' }, settings: { scale: 10 } },
+    { name: 'king-blob', file: 'enemies/king-blob.glb', slot: { kind: 'enemy', asset: 'kingBlob' }, settings: { scale: 10 } },
     // In the units of the enemy models: it takes the scale of the elite that wears it.
     { name: 'elite-crown', file: 'enemies/elite-crown.glb', slot: { kind: 'world', asset: 'eliteCrown' }, settings: { ignoreCollisions: true, isPickable: false } },
 

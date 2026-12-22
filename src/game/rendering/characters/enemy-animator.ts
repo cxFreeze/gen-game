@@ -2,6 +2,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { EnemyAppearance, EnemyAttackPresentation, EnemyPresentation } from '../../gameplay/enemies/enemy-presentation.interface';
 import type { EnemyAsset } from '../../gameplay/world/asset-types.interface';
 import { Random } from '../../math/random';
+import { applyPose, createPose, poseKeys } from './body-pose';
 
 // Amounts are ratios of the shape at rest, heights and distances are world units (elites multiply them by their scale),
 // durations are seconds, frequencies are turns per second and angles are radians.
@@ -54,11 +55,6 @@ const landingSpring = { frequency: 2.5, damping: 9 };
 
 type AnimationMode = 'rest' | 'hop' | 'alert' | 'stunned' | 'windup' | 'release' | 'dash' | 'landing';
 
-const poseKeys = ['width', 'height', 'depth', 'lift', 'shift', 'pitch', 'roll'] as const;
-/** Scaling of the body on each axis, then its offsets and its angles. */
-type Pose = Record<typeof poseKeys[number], number>;
-
-const createPose = (): Pose => ({ width: 1, height: 1, depth: 1, lift: 0, shift: 0, pitch: 0, roll: 0 });
 const turn = Math.PI * 2;
 
 function isDash(attack: EnemyAttackPresentation) {
@@ -108,7 +104,7 @@ export class EnemyAnimator {
         for (const key of poseKeys) {
             this.pose[key] = this.target[key] + (this.start[key] - this.target[key]) * startWeight;
         }
-        this.applyPose();
+        applyPose(this.visual, this.pose, this.visualScale, this.size);
     }
 
     private getMode({ motion, attack }: EnemyPresentation): AnimationMode {
@@ -244,13 +240,5 @@ export class EnemyAnimator {
 
     private swell(size: number) {
         this.target.width = this.target.height = this.target.depth = size;
-    }
-
-    private applyPose() {
-        const { visual, visualScale, pose, size } = this;
-        visual.scaling.set(visualScale * pose.width, visualScale * pose.height, visualScale * pose.depth);
-        // Springs may go below the ground.
-        visual.position.set(pose.shift * size, Math.max(0, pose.lift) * size, 0);
-        visual.rotation.set(pose.pitch, 0, pose.roll);
     }
 }

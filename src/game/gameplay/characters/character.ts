@@ -25,6 +25,11 @@ interface ShotOptions {
     readonly damage?: number;
     readonly style?: ProjectileStyle;
     readonly effects?: ProjectileEffects;
+    /** World units per second. */
+    readonly speed?: number;
+    readonly range?: number;
+    readonly radius?: number;
+    readonly ignoresObstacles?: boolean;
 }
 
 export class Character {
@@ -139,18 +144,19 @@ export class Character {
 
     protected launchProjectile(direction: number, options: ShotOptions = {}) {
         const stats = this.getStats();
-        const { projectileSpeed, range } = stats;
-        const { damage = stats.damage, style = this.identity.projectileStyle, effects } = options;
+        const { damage = stats.damage, style = this.identity.projectileStyle, effects, range = stats.range, ignoresObstacles } = options;
+        const { speed = stats.projectileSpeed * 30, radius = projectileBaseRadius * Math.cbrt(damage) } = options;
         const { x, y, z } = this.body.position;
         this.projectiles.createProjectile({
             faction: this.identity.faction,
             style,
             shooterPosition: { x, y, z },
             direction,
-            speed: projectileSpeed,
+            speed: speed / 30,
             damage,
             range,
-            radius: projectileBaseRadius * Math.cbrt(damage),
+            radius,
+            ignoresObstacles,
             effects,
         }, this.body.name);
     }

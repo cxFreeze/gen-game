@@ -8,9 +8,12 @@ import type { NpcId } from '../gameplay/npcs/npc.interface';
 import type { ProjectileInfos } from '../gameplay/projectiles/projectile-trajectory';
 import type { Position } from '../math/position';
 import type { CharacterView } from './characters/character-view';
+import { BossView } from './characters/boss-view';
 import { EnemyView } from './characters/enemy-view';
+import { MonsterView } from './characters/monster-view';
 import { NpcView } from './characters/npc-view';
 import { PlayerView } from './characters/player-view';
+import { ArenaWallView } from './effects/arena-wall-view';
 import { ImpactEffects } from './effects/impact-effects';
 import { ChestView } from './loot/chest-view';
 import { PickupView } from './loot/pickup-view';
@@ -46,6 +49,16 @@ export class GamePresentation implements GameView {
         const view = new EnemyView(name, appearance, position, this);
         this.characters.set(name, view);
         return view;
+    }
+
+    createBoss(radius: number, position: Position): BossView {
+        const view = new BossView('char-king-blob', radius, position, this);
+        this.characters.set(view.name, view);
+        return view;
+    }
+
+    createArenaWall(center: Position, radius: number): ArenaWallView {
+        return new ArenaWallView(center, radius);
     }
 
     createNpc(id: NpcId, position: Position): NpcView {
@@ -93,7 +106,7 @@ export class GamePresentation implements GameView {
     /** Tells whether a circle on the ground touches the collider of an enemy that blocks the way. */
     isTouchingEnemy(position: Position, radius: number): boolean {
         for (const view of this.characters.values()) {
-            if (view instanceof EnemyView && view.mesh.checkCollisions
+            if (view instanceof MonsterView && view.mesh.checkCollisions
                 && Math.hypot(view.position.x - position.x, view.position.z - position.z) <= radius + view.radius) {
                 return true;
             }

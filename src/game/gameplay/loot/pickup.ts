@@ -20,6 +20,7 @@ export class Pickup {
         private readonly origin: Point2D,
         private readonly landing: Point2D,
         private readonly body: PickupBody,
+        private readonly isAttracted = false,
     ) {
         this.position = origin;
     }
@@ -51,7 +52,7 @@ export class Pickup {
         if (player && progress >= 1) {
             const distance = Math.hypot(player.x - this.x, player.y - this.y);
             isInReach = distance <= collectDistance;
-            if (this.flightSpeed === null && isCrystal(this.kind) && distance <= magnet.distance) {
+            if (this.flightSpeed === null && isCrystal(this.kind) && (this.isAttracted || distance <= magnet.distance)) {
                 this.flightSpeed = magnet.startSpeed;
             }
             if (this.flightSpeed !== null && !isInReach) {

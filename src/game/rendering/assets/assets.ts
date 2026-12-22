@@ -9,7 +9,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager.js';
-import type { BiomeAssetType, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
+import type { BiomeAssetType, BossAsset, EnemyAsset, PickupAsset, WeaponAsset, WorldAsset, ZoneAssetType } from '../../gameplay/world/asset-types.interface';
 import type { NpcId } from '../../gameplay/npcs/npc.interface';
 import type { ProjectileStyle } from '../../gameplay/projectiles/projectile-trajectory';
 import { worldConfig } from '../../gameplay/world/world-config';
@@ -37,7 +37,7 @@ type ZoneAssetCollection = {
 
 interface AssetLibrary {
     readonly worldAssets: Map<WorldAsset, GG3DAsset>;
-    readonly enemyAssets: Map<EnemyAsset, GG3DAsset>;
+    readonly enemyAssets: Map<EnemyAsset | BossAsset, GG3DAsset>;
     readonly npcAssets: Map<NpcId, GG3DAsset>;
     readonly weaponAssets: Map<WeaponAsset, GG3DAsset>;
     readonly pickupAssets: Map<PickupAsset, GG3DAsset>;
@@ -68,6 +68,8 @@ export const projectileColors: Readonly<Record<ProjectileStyle, Color3>> = {
     spiker: new Color3(1, 0.5, 0.05),
     lancer: new Color3(0.15, 0.45, 1),
     brute: new Color3(0.8, 0.1, 0.1),
+    // Brighter than its body, to stand out on the dark ground of the lair.
+    kingBlob: new Color3(0.75, 1, 0.3),
 };
 
 const groundTileSize = worldConfig.chunkSize / 2;
@@ -75,10 +77,10 @@ const groundTileSize = worldConfig.chunkSize / 2;
 export const townGroundTextureSize = 50;
 /** Width of the band where a round ground fades into the grass. */
 const groundFringe = 30;
-/** Roads are a lighter earth than the town grounds they cross, camps a darker, trampled one, and the lair a burnt one. */
+/** Roads are a lighter earth than the town grounds they cross, camps a darker, trampled one, and the lair a dark, cold one. */
 const roadTint = new Color3(1.2, 1.1, 0.95);
 const campTint = new Color3(0.8, 0.75, 0.7);
-const lairTint = new Color3(0.42, 0.36, 0.42);
+const lairTint = new Color3(0.2, 0.27, 0.62);
 
 export class AssetManager {
     private static library: AssetLibrary | undefined;
@@ -127,7 +129,7 @@ export class AssetManager {
         return this.getRequiredAsset(this.getLibrary().worldAssets, name);
     }
 
-    static getEnemyAsset(name: EnemyAsset): GG3DAsset {
+    static getEnemyAsset(name: EnemyAsset | BossAsset): GG3DAsset {
         return this.getRequiredAsset(this.getLibrary().enemyAssets, name);
     }
 
@@ -263,6 +265,7 @@ export class AssetManager {
                 spiker: this.createProjectile(scene, 'spiker'),
                 lancer: this.createProjectile(scene, 'lancer'),
                 brute: this.createProjectile(scene, 'brute'),
+                kingBlob: this.createProjectile(scene, 'kingBlob'),
             },
             flareTexture: new Texture(`${texturesPath}/flare.png`, scene),
             roadMaterial: this.createEarthMaterial(scene, 'road', roadTint, { zOffset: 5 }),

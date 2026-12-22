@@ -1,4 +1,7 @@
 import { Player, type PlayerCommands } from './player/player';
+import { BossFight } from './enemies/boss/boss-fight';
+import { bossConfig } from './enemies/boss/boss-config';
+import { isBossAttackKind } from './enemies/boss/boss-patterns';
 import { EnemySystem } from './enemies/enemy-system';
 import { ProjectileSystem } from './projectiles/projectile-system';
 import { WorldState } from './world/world-state';
@@ -23,7 +26,7 @@ import type { PlayerProfile } from './progression/player-profile.interface';
 import { getUpgradeModifiers, getUpgradeState, isUpgradeId, purchaseUpgrade, setUpgradeLevel, upgradeIds } from './progression/upgrade-definitions';
 import type { DebugPlaceTarget, GameCommand } from './ui/ui-command.interface';
 import type { StatModifier } from './player/player-stats.interface';
-import type { DebugSnapshot, GameEvent, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
+import type { DebugSnapshot, GameEvent, RunState, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
 import type { GameView } from './game-view.interface';
 
 // The runtime only knows this module, so it relays the data shared with the interface.
@@ -40,11 +43,15 @@ const rollChargeSteps = 20;
 /** The debug snapshot lists the pickups within this distance of the player. */
 const debugPickupDistance = 500;
 
+/** Time between the opening of the chest of the boss and the end of the run: its crystals reach the player meanwhile. */
+const victoryDelay = 2000;
+
 export class Game {
     readonly player;
     private readonly enemies;
     private readonly projectiles;
     private readonly encounters;
+    private readonly bossFight;
     private readonly world;
     private readonly loot;
     private readonly npcs;
@@ -56,6 +63,10 @@ export class Game {
     private readonly spawn = new WorldState();
     private readonly events: GameEvent[] = [];
     private gameTime = Date.now();
+    /** Milliseconds of play since the start of the run. */
+    private runTime = 0;
+    /** Time left before the end of a won run, or null. */
+    private victoryCountdown: number | null = null;
 
     constructor(view: GameView, private profile: PlayerProfile) {
         const layout = new WorldLayout();
@@ -71,10 +82,28 @@ export class Game {
         this.loot = new LootSystem(view, this.player, this.inventory, (x, y) => layout.getChunk(x, y), () => this.encounters.getPlaces(), {
             addCrystals: amount => this.addCrystals(amount),
             offerItems: (items, delay) => this.offers.add(items, delay),
-            onEvent: event => this.events.push(event),
+            onEvent: event => {
+                this.events.push(event);
+                if (event.type === 'chest-opened' && event.chest === 'boss') {
+                    this.win();
+                }
+            },
+        });
+        this.bossFight = new BossFight(view, this.player, this.enemies, this.projectiles, () => {
+            this.events.push({ type: 'boss-defeated' });
+            this.encounters.clearLair();
         });
         this.enemies.onEnemyDeath(death => this.loot.onEnemyDeath(death));
-        this.world = new World(layout, view, this.enemies, this.encounters, this.loot);
+        this.world = new World(layout, view, this.enemies, this.encounters, {
+            onChunkLoaded: chunk => {
+                this.loot.onChunkLoaded(chunk);
+                this.bossFight.onChunkLoaded(chunk);
+            },
+            onChunkUnloaded: chunk => {
+                this.loot.onChunkUnloaded(chunk);
+                this.bossFight.onChunkUnloaded(chunk);
+            },
+        });
         this.world.update(this.player.position, 0);
         this.npcs = new NpcSystem(view, {
             getProfile: () => this.profile,
@@ -88,14 +117,20 @@ export class Game {
 
     /** To call once the world is on screen. */
     onLoaded() {
+        this.runTime = 0;
         this.npcs.scheduleIntro();
     }
 
     update(commands: PlayerCommands, deltaTime: number) {
         this.gameTime += deltaTime;
+        this.runTime += deltaTime;
+        if (this.victoryCountdown !== null) {
+            this.victoryCountdown = Math.max(0, this.victoryCountdown - deltaTime);
+        }
         this.player.update(commands, deltaTime);
         this.projectiles.update(this.player, this.enemies, deltaTime);
         this.enemies.updateEnemies(deltaTime);
+        this.bossFight.update(deltaTime);
         this.world.update(this.player.position, deltaTime);
         const { x, z } = this.player.position;
         const canOpenChest = !this.npcs.canTalk && !this.npcs.conversation;
@@ -208,7 +243,42 @@ export class Game {
             case 'debugClearSave':
                 this.setUpgrades(createPlayerProfile());
                 break;
+            case 'debugStartBossFight':
+                this.bossFight.start();
+                break;
+            case 'debugSetBossHealth':
+                this.bossFight.setHealth(command.health ?? (command.ratio ?? NaN) * bossConfig.health);
+                break;
+            case 'debugForceBossAttack':
+                if (isBossAttackKind(command.attack)) {
+                    this.bossFight.forceNextAttack(command.attack);
+                }
+                break;
+            case 'debugKillBoss':
+                this.bossFight.kill();
+                break;
+            case 'debugAdvanceBossFight':
+                this.bossFight.advance(command.duration);
+                break;
         }
+    }
+
+    /** Saved at once; the run ends a little later. Only the chest that the boss leaves counts, not one from a command. */
+    private win() {
+        if (this.victoryCountdown !== null || !this.bossFight.isDefeated) {
+            return;
+        }
+        this.victoryCountdown = victoryDelay;
+        const { victories, bestVictoryTimeMs } = this.profile;
+        const time = Math.round(this.runTime);
+        this.profile = { ...this.profile, victories: victories + 1, bestVictoryTimeMs: Math.min(time, bestVictoryTimeMs ?? time) };
+    }
+
+    private getRunStatus(): RunState['status'] {
+        if (this.victoryCountdown !== null) {
+            return this.victoryCountdown > 0 ? 'playing' : 'victory';
+        }
+        return this.player.isDead ? 'dead' : 'playing';
     }
 
     private getPositionNearPlayer(distance: number, direction = 0): Point2D {
@@ -329,10 +399,10 @@ export class Game {
                 rollCharge: Math.floor(this.player.rollCharge * rollChargeSteps) / rollChargeSteps,
                 crystals: this.profile.crystals,
                 items: this.inventory.items,
-                boss: null,
+                boss: this.bossFight.getHud(),
                 prompt: this.getPrompt(),
             },
-            runState: { status: this.player.isDead ? 'dead' : 'playing' },
+            runState: { status: this.getRunStatus() },
             interaction: this.getInteraction(),
             profile: this.profile,
         };
@@ -364,6 +434,7 @@ export class Game {
             pickups: this.loot.getDebugPickups(debugPickupDistance),
             chests: this.loot.getDebugChests(),
             enemies: this.enemies.getDebugEnemies(),
+            boss: this.bossFight.getDebugState(),
             places: this.encounters.getPlaces().map(({ kind, x, y, region, status, remainingEnemies }) => ({ kind, x, y, region, status, remainingEnemies })),
             npcs: this.npcs.getDebugNpcs({ x, y: z }),
             interaction: this.getInteraction(),
@@ -390,6 +461,7 @@ export class Game {
         this.npcs.dispose();
         this.loot.dispose();
         this.encounters.dispose();
+        this.bossFight.dispose();
         this.projectiles.dispose();
         this.enemies.dispose();
         this.player.dispose();

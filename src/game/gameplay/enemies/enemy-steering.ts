@@ -34,7 +34,13 @@ export class EnemySteering {
     private requestedSpeed = 0;
     private readonly home: Position;
 
-    constructor(private readonly body: SteeredBody, home: Position, startsLeft: boolean) {
+    constructor(
+        private readonly body: SteeredBody,
+        home: Position,
+        startsLeft: boolean,
+        /** Whether the walls of the moment let the enemy through. */
+        private readonly canMove: (from: Position, to: Position) => boolean = () => true,
+    ) {
         this.home = { x: home.x, y: home.y, z: home.z };
         this.side = startsLeft ? 1 : -1;
     }
@@ -115,7 +121,7 @@ export class EnemySteering {
     }
 
     private isMoveAllowed(from: Position, to: Position) {
-        if (!isEnemyMoveAllowed({ x: from.x, y: from.z }, { x: to.x, y: to.z })) {
+        if (!isEnemyMoveAllowed({ x: from.x, y: from.z }, { x: to.x, y: to.z }) || !this.canMove(from, to)) {
             return false;
         }
         const homeDistance = distanceBetween(to, this.home);

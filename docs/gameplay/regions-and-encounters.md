@@ -33,7 +33,7 @@ Hoppers always come in groups of three, within 30 of the first one on each axis.
 - **Camps and occupied hamlets** share three models per region, each with a fixed part and a few extra enemies: 4 to 5 enemies in region 1, 6 to 7 in region 2, 7 to 9 in region 3, where 30% of the groups have an elite.
 - **Towns** hold 12 to 14 enemies in region 2, 14 to 16 in region 3, always with one elite. In region 3, two are Brutes. The others are drawn with the weights of the forest, one by one.
 - An elite is one of the enemies of the group, never a Brute.
-- The village, peaceful hamlets and the lair have no encounter.
+- The village, peaceful hamlets and the lair have no encounter. The lair has its [boss](boss.md).
 
 ## Placement
 
@@ -46,6 +46,8 @@ Positions are kept for the next loads. An enemy that finds no room in 200 tries 
 
 ## Clearing a place
 
+The lair is cleared by the death of the boss (`clearLair`). For the others:
+
 `EncounterSystem` listens to `EnemySystem.onEnemyDeath`. A place is cleared when no enemy of its encounter is left alive, wherever the last one dies. This happens once: `EnemySystem` remembers deaths by chunk and slot, so a chunk that loads again does not bring them back. The game then sends the `place-cleared` event (see `docs/technical/game-ui-contract.md`).
 
 `getPlaces()` returns the state of every place (`PlaceState`, `world/place.interface.ts`):
@@ -54,7 +56,7 @@ Positions are kept for the next loads. An enemy that finds no room in 200 tries 
 |---|---|
 | `kind`, `x`, `y`, `chunk`, `region` | What and where; the position is the center |
 | `status` | `peaceful`, `occupied` or `cleared` |
-| `remainingEnemies` | Enemies left alive; `null` for the lair until the boss exists |
+| `remainingEnemies` | Enemies left alive. The boss counts as one, its servants do not count |
 | `rewardPosition` | The free spot closest to the center, for a chest: the center itself in a camp or a hamlet, beside the statue in a town. `null` until the chunk has loaded once |
 
 The callback given to the constructor of `EncounterSystem` receives the same state when a place is cleared.

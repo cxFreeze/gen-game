@@ -23,15 +23,15 @@ export class CharacterView implements CharacterBody {
     private healthBar: CharacterHealthBar | undefined;
     /** Fixed height of the health bar, for a model that keeps changing shape; by default, it follows the model. */
     protected readonly healthBarHeight: number | undefined;
-    protected readonly deathColor: Color3 | undefined;
+    protected deathColor: Color3 | undefined;
     private readonly damageEffect;
     private readonly displacement = Vector3.Zero();
     private readonly sightRay = new Ray(Vector3.Zero(), Vector3.Zero());
     private readonly isSightObstacle = (candidate: AbstractMesh) => candidate !== this.mesh && !candidate.name.includes('projectile') && candidate.isPickable;
 
     /** The mesh moves, collides and is hit; the visual, by default the same mesh, shows the damage. */
-    constructor(readonly mesh: AbstractMesh, protected readonly presentation: GamePresentation, visual = mesh) {
-        this.damageEffect = new CharacterDamageEffect(visual);
+    constructor(readonly mesh: AbstractMesh, protected readonly presentation: GamePresentation, visual = mesh, flashColor?: Color4) {
+        this.damageEffect = new CharacterDamageEffect(visual, flashColor);
     }
 
     get name() {

@@ -17,8 +17,8 @@ export interface Place extends Point2D {
 
 export interface PlaceState extends Place {
     readonly status: PlaceStatus;
-    /** Null when the place has enemies that are not known yet. */
-    readonly remainingEnemies: number | null;
+    /** The boss counts as one, its servants do not count. */
+    readonly remainingEnemies: number;
     /** A free spot near the center, for a reward. Null until the chunk of the place has loaded once. */
     readonly rewardPosition: Point2D | null;
 }

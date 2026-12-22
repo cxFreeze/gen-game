@@ -97,12 +97,17 @@ export class ProjectileSystem {
             !projectile.hitTargets.has(enemy) && isReachable(enemy.position))?.position ?? null;
     }
 
+    /** Makes every projectile vanish, without an impact. */
+    clear() {
+        this.projectiles.forEach(projectile => projectile.dispose());
+        this.projectiles = [];
+    }
+
     countByFaction(faction: Faction) {
         return this.projectiles.filter(projectile => projectile.faction === faction).length;
     }
 
     dispose() {
-        this.projectiles.forEach(projectile => projectile.dispose());
-        this.projectiles = [];
+        this.clear();
     }
 }

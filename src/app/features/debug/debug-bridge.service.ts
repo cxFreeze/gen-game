@@ -14,6 +14,7 @@ export interface DebugBridgeSnapshot {
     readonly chests: DebugSnapshot['chests'];
     readonly enemyCount: number;
     readonly enemies: DebugSnapshot['enemies'];
+    readonly boss: DebugSnapshot['boss'] | null;
     readonly places: DebugSnapshot['places'];
     readonly npcs: DebugSnapshot['npcs'];
     readonly interaction: DebugSnapshot['interaction'];
@@ -62,6 +63,7 @@ export class DebugBridgeService {
             chests: game?.chests ?? [],
             enemyCount: game?.enemies.length ?? 0,
             enemies: game?.enemies ?? [],
+            boss: game?.boss ?? null,
             places: game?.places ?? [],
             npcs: game?.npcs ?? [],
             interaction: game?.interaction ?? null,

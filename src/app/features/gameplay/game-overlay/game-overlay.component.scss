@@ -31,6 +31,14 @@ gg-crystal-counter {
     right: var(--size-300);
 }
 
+gg-boss-bar {
+    position: absolute;
+    top: var(--size-300);
+    left: 50%;
+    width: min(45%, 36rem);
+    transform: translateX(-50%);
+}
+
 gg-announcement {
     position: absolute;
     top: 15%;

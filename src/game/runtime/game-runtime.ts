@@ -35,7 +35,7 @@ export class GameRuntime {
     private static isPausedByPanel = false;
     private static isPaused = false;
     private static areInputsSuspendedByCommand = false;
-    /** A conversation or a shop takes the keys while the world keeps running. */
+    /** A conversation, a shop or a victory takes the keys while the world keeps running. */
     private static areInputsSuspendedByPanel = false;
     private static areInputsSuspended = false;
 
@@ -119,7 +119,7 @@ export class GameRuntime {
         const panel = snapshot.interaction?.kind;
         this.isPausedByPanel = panel === 'item';
         this.updatePause();
-        this.areInputsSuspendedByPanel = panel === 'dialogue' || panel === 'shop';
+        this.areInputsSuspendedByPanel = panel === 'dialogue' || panel === 'shop' || snapshot.runState.status === 'victory';
         this.updateInputSuspension();
     }
 

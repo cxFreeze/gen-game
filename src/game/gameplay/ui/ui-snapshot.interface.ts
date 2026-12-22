@@ -1,4 +1,6 @@
 import type { Faction } from '../combat/faction.interface';
+import type { BossPhase } from '../enemies/boss/boss-config';
+import type { BossAttackKind } from '../enemies/boss/boss-presentation.interface';
 import type { EnemyAttackPhase } from '../enemies/enemy-attack';
 import type { EnemyState } from '../enemies/enemy-brain';
 import type { ItemId, ItemRarity } from '../items/item-definitions';
@@ -20,9 +22,11 @@ export interface HudItem {
 }
 
 export interface HudBoss {
-    readonly id: string;
+    readonly id: 'king-blob';
     /** Remaining health, from 0 to 1. */
     readonly healthRatio: number;
+    /** The phases of the fight change at these ratios. */
+    readonly phaseThresholds: readonly number[];
 }
 
 /** Identifiers only: the interface chooses and translates the text. */
@@ -117,8 +121,7 @@ export interface DebugPlace {
     readonly y: number;
     readonly region: Region;
     readonly status: PlaceStatus;
-    /** Null when unknown: the lair has no boss yet. */
-    readonly remainingEnemies: number | null;
+    readonly remainingEnemies: number;
 }
 
 export interface DebugEnemy {
@@ -137,6 +140,30 @@ export interface DebugEnemy {
     readonly spawnY: number;
     /** Charges of burn and poison, and state of the cold. */
     readonly effects: { readonly burn: number, readonly poison: number, readonly isChilled: boolean, readonly isFrozen: boolean };
+}
+
+export interface DebugBossAttack {
+    readonly kind: BossAttackKind;
+    readonly step: 'announce' | 'execute';
+}
+
+/** The boss of the lair. Before its chunk loads, and asleep, it has all its health. */
+export interface DebugBoss {
+    readonly state: 'asleep' | 'fighting' | 'dead';
+    readonly phase: BossPhase;
+    readonly health: number;
+    readonly maxHealth: number;
+    /** Null between two attacks. */
+    readonly attack: DebugBossAttack | null;
+    readonly isEnraged: boolean;
+    /** In the air, it cannot be hit. */
+    readonly isAirborne: boolean;
+    /** Milliseconds since the start of the fight. */
+    readonly fightTime: number;
+    readonly servantCount: number;
+    readonly x: number;
+    readonly y: number;
+    readonly effects: DebugEnemy['effects'];
 }
 
 export interface DebugPickup {
@@ -198,6 +225,7 @@ export interface DebugSnapshot {
     /** Every chest that has appeared since the start of the run. */
     readonly chests: readonly DebugChest[];
     readonly enemies: readonly DebugEnemy[];
+    readonly boss: DebugBoss;
     readonly places: readonly DebugPlace[];
     readonly npcs: readonly DebugNpc[];
     readonly interaction: UiInteraction | null;

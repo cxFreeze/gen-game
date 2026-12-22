@@ -10,7 +10,7 @@ import { groundMarkAlphaIndex } from '../world/soft-edge';
 
 const markColor = new Color3(1, 0.08, 0.05);
 /** Above the highest road. */
-const markHeight = 1.2;
+export const markHeight = 1.2;
 
 // Opacities go from 0 to 1, sizes are world units.
 const snipeLine = { width: 2.2, lockedWidth: 4, opacity: 0.4, lockedOpacity: 0.95 };
@@ -22,6 +22,54 @@ const leapDisc = { startOpacity: 0.15, endOpacity: 0.45 };
 const burstRing = { startRadius: 1.2, endRadius: 2.6, startOpacity: 0.35, endOpacity: 0.85, thickness: 0.09 };
 
 const circleSegments = 40;
+const materialByScene = new WeakMap<Scene, StandardMaterial>();
+
+/** The material of every mark. The scene owns it, and the opacity of a mark is the visibility of its mesh. */
+function getMarkMaterial(scene: Scene): StandardMaterial {
+    const existingMaterial = materialByScene.get(scene);
+    if (existingMaterial) {
+        return existingMaterial;
+    }
+    const material = new StandardMaterial('telegraph-material', scene);
+    material.disableLighting = true;
+    material.emissiveColor = markColor;
+    material.backFaceCulling = false;
+    materialByScene.set(scene, material);
+    return material;
+}
+
+/** A flat mark, over the ground and under everything else. Rays of shots and sight ignore the prefix of its name. */
+export function createMarkMesh(name: string, scene: Scene, shape: VertexData, isUpdatable = false): Mesh {
+    const mesh = new Mesh(`noproj-telegraph-${name}`, scene);
+    shape.applyToMesh(mesh, isUpdatable);
+    mesh.material = getMarkMaterial(scene);
+    mesh.alphaIndex = groundMarkAlphaIndex;
+    mesh.isPickable = false;
+    return mesh;
+}
+
+/** A flat circle of radius 1, open up to its inner radius. */
+export function createCircleShape(innerRadius: number): VertexData {
+    const positions: number[] = [];
+    const indices: number[] = [];
+    for (let segment = 0; segment < circleSegments; segment++) {
+        const angle = 2 * Math.PI * segment / circleSegments;
+        const [x, z] = [Math.sin(angle), Math.cos(angle)];
+        positions.push(x * innerRadius, 0, z * innerRadius, x, 0, z);
+        const inner = segment * 2;
+        const nextInner = (segment + 1) % circleSegments * 2;
+        indices.push(inner, inner + 1, nextInner + 1, inner, nextInner + 1, nextInner);
+    }
+    return createFlatShape(positions, indices);
+}
+
+function createFlatShape(positions: number[] | Float32Array, indices: number[]): VertexData {
+    const shape = new VertexData();
+    shape.positions = positions;
+    shape.indices = indices;
+    shape.normals = Array.from({ length: positions.length / 3 }, () => [0, 1, 0]).flat();
+    return shape;
+}
 
 type MarkedAttack = Exclude<EnemyAttackKind, 'shot' | 'fan'>;
 
@@ -34,7 +82,6 @@ function isMarked(kind: EnemyAttackKind): kind is MarkedAttack {
  * Its mesh is created by the first marked attack, then hidden and shown again.
  */
 export class TelegraphView {
-    private static readonly materialByScene = new WeakMap<Scene, StandardMaterial>();
     private mesh: Mesh | undefined;
     private meshKind: MarkedAttack | undefined;
     /** Ends of the two parts of a lane, in lengths of the lane. */
@@ -95,70 +142,28 @@ export class TelegraphView {
             return this.mesh;
         }
         this.mesh?.dispose();
-        // Rays of shots and sight ignore this prefix.
-        const mesh = new Mesh(`noproj-telegraph-${this.name}`, this.scene);
-        this.createShape(kind).applyToMesh(mesh, kind === 'charge');
+        const mesh = createMarkMesh(this.name, this.scene, this.createShape(kind), kind === 'charge');
         mesh.hasVertexAlpha = kind === 'charge';
-        mesh.material = this.getMaterial();
-        mesh.alphaIndex = groundMarkAlphaIndex;
-        mesh.isPickable = false;
         this.mesh = mesh;
         this.meshKind = kind;
         return mesh;
     }
 
-    private getMaterial() {
-        const existingMaterial = TelegraphView.materialByScene.get(this.scene);
-        if (existingMaterial) {
-            return existingMaterial;
-        }
-        // The scene owns this material. The opacity of a mark is the visibility of its mesh.
-        const material = new StandardMaterial('telegraph-material', this.scene);
-        material.disableLighting = true;
-        material.emissiveColor = markColor;
-        material.backFaceCulling = false;
-        TelegraphView.materialByScene.set(this.scene, material);
-        return material;
-    }
-
     private createShape(kind: MarkedAttack): VertexData {
         switch (kind) {
             case 'snipe':
-                return this.createFlatShape([-0.5, 0, 0, 0.5, 0, 0, 0.5, 0, 1, -0.5, 0, 1], [0, 1, 2, 0, 2, 3]);
+                return createFlatShape([-0.5, 0, 0, 0.5, 0, 0, 0.5, 0, 1, -0.5, 0, 1], [0, 1, 2, 0, 2, 3]);
             case 'charge': {
                 this.setLaneFill(0);
-                const lane = this.createFlatShape(this.lanePositions, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+                const lane = createFlatShape(this.lanePositions, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
                 lane.colors = [1, emptyLaneRatio].flatMap(opacity => Array.from({ length: 4 }, () => [1, 1, 1, opacity]).flat());
                 return lane;
             }
             case 'leap':
-                return this.createCircle(0);
+                return createCircleShape(0);
             case 'ring':
-                return this.createCircle(1 - burstRing.thickness);
+                return createCircleShape(1 - burstRing.thickness);
         }
-    }
-
-    /** A flat circle of radius 1, open up to its inner radius. */
-    private createCircle(innerRadius: number): VertexData {
-        const positions: number[] = [];
-        const indices: number[] = [];
-        for (let segment = 0; segment < circleSegments; segment++) {
-            const angle = 2 * Math.PI * segment / circleSegments;
-            const [x, z] = [Math.sin(angle), Math.cos(angle)];
-            positions.push(x * innerRadius, 0, z * innerRadius, x, 0, z);
-            const inner = segment * 2;
-            const nextInner = (segment + 1) % circleSegments * 2;
-            indices.push(inner, inner + 1, nextInner + 1, inner, nextInner + 1, nextInner);
-        }
-        return this.createFlatShape(positions, indices);
-    }
-
-    private createFlatShape(positions: number[] | Float32Array, indices: number[]): VertexData {
-        const shape = new VertexData();
-        shape.positions = positions;
-        shape.indices = indices;
-        shape.normals = Array.from({ length: positions.length / 3 }, () => [0, 1, 0]).flat();
-        return shape;
     }
 
     /** Fills the lane from the enemy to its end as the attack gets ready. */

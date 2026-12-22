@@ -2,6 +2,7 @@ import type { Translations } from './en';
 
 export const fr: Translations = {
     'app.title': 'GEN-GAME',
+    'boss.king-blob.name': 'Roi Blob',
     'debug.addCrystals': '+100 cristaux',
     'debug.backToVillage': 'Retour au village',
     'debug.clearSave': 'Effacer la sauvegarde',
@@ -78,11 +79,13 @@ export const fr: Translations = {
     'dialogue.rusty.hamlets': 'Certains hameaux sont encore calmes, avec un coffre laissé là. Dans les autres, les blobs se sont installés. De loin, impossible de savoir.',
     'dialogue.rusty.roads': 'Les deux grandes routes finissent au même endroit, tout à l\'est. Personne n\'est revenu dire ce qui y attend.',
     'dialogue.rusty.shield': 'Les éclats bleus font un bouclier. Il casse d\'abord, et le cœur tient.',
+    'hud.bossHealth': 'Vie : {name}',
     'hud.crystals': 'Cristaux',
     'hud.health': 'Vie',
     'hud.items': 'Objets',
     'hud.placeCleared.camp': 'Camp nettoyé',
     'hud.placeCleared.hamlet': 'Hameau nettoyé',
+    'hud.placeCleared.lair': 'Repaire nettoyé',
     'hud.placeCleared.town': 'Ville nettoyée',
     'hud.prompt.open': 'E — Ouvrir',
     'hud.prompt.talk': 'E — Parler',

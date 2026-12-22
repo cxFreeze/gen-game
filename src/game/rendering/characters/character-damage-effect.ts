@@ -7,7 +7,7 @@ import { hitFlashKind } from './hit-flash-plugin';
 
 const flashDuration = 0.22;
 /** The alpha is the strength of the color. */
-const flashColor = new Color4(1, 0.1, 0.06, 0.8);
+const defaultFlashColor = new Color4(1, 0.1, 0.06, 0.8);
 const noTint = new Color4(0, 0, 0, 0);
 
 /**
@@ -20,9 +20,9 @@ export class CharacterDamageEffect {
     private readonly color: Color4 | undefined;
     private renderObserver: Nullable<Observer<Scene>> = null;
     private elapsed = 0;
-    private tint = noTint;
+    private readonly tint = noTint.clone();
 
-    constructor(mesh: AbstractMesh) {
+    constructor(mesh: AbstractMesh, private readonly flashColor = defaultFlashColor) {
         this.scene = mesh.getScene();
         if (mesh.instancedBuffers?.[hitFlashKind] !== undefined) {
             // A new instance shares the color of its source.
@@ -50,10 +50,11 @@ export class CharacterDamageEffect {
     /** A flash in progress fades to the new tint. */
     setTint(tint: Color4 | null) {
         const next = tint ?? noTint;
-        if (next === this.tint) {
+        if (next.equals(this.tint)) {
             return;
         }
-        this.tint = next;
+        // Copied: the color of the caller may keep changing.
+        this.tint.copyFrom(next);
         if (!this.renderObserver) {
             this.show(0);
         }
@@ -61,7 +62,7 @@ export class CharacterDamageEffect {
 
     /** Mixes the flash with the tint. */
     private show(flash: number) {
-        const { color, tint } = this;
+        const { color, tint, flashColor } = this;
         if (!color) {
             return;
         }

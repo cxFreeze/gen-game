@@ -428,7 +428,7 @@ test('each death is announced once, with its origin', () => {
     const { x, z } = enemy.body.position;
     hit(enemy.body, 1000);
     play(200);
-    assert.deepEqual(JSON.parse(JSON.stringify(deaths)), [{ type: 'hopper', position: { x, y: 0, z }, isElite: true, groupId: 'camp', chunk: 'field', slot: 'a' }]);
+    assert.deepEqual(JSON.parse(JSON.stringify(deaths)), [{ type: 'hopper', position: { x, y: 0, z }, isElite: true, groupId: 'camp', chunk: 'field', slot: 'a', isServant: false }]);
     // The dead enemy of a reloaded chunk is remembered in silence.
     enemies.deleteEnemyChunk('field');
     enemies.spawnEnemy({ type: 'hopper', position: { x, y: 0, z }, chunk: 'field', slot: 'a' });

@@ -1,7 +1,5 @@
 import { Color4 } from '@babylonjs/core/Maths/math.color.js';
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { EnemyAppearance, EnemyBody, EnemyPresentation } from '../../gameplay/enemies/enemy-presentation.interface';
 import type { StatusKind } from '../../gameplay/combat/status-effects';
 import type { EnemyAsset } from '../../gameplay/world/asset-types.interface';
@@ -10,22 +8,11 @@ import { GameRuntime } from '../../runtime/game-runtime';
 import { AssetManager, projectileColors } from '../assets/assets';
 import { TelegraphView } from '../effects/telegraph-view';
 import type { GamePresentation } from '../game-presentation';
-import { LightingManager } from '../lighting/lighting';
-import { CharacterView, enemyCollisionGroup, playerCollisionGroup } from './character-view';
 import { EnemyAnimator } from './enemy-animator';
-import { HitFlashPlugin } from './hit-flash-plugin';
-
-const colliderHeight = 10;
-const shotHeight = 6;
-/** Part of the radius that stops against the scenery, so that big enemies can walk between trees. */
-const collisionRadiusRatio = 0.7;
-/** Height of the health bar, as a ratio of the height of the model at rest. */
-const healthBarHeightRatio = 1.2;
-/** A longer frame counts as this many seconds in the animations. */
-const maxFrameTime = 0.1;
+import { maxFrameTime, MonsterView } from './monster-view';
 
 /** Color of an enemy under an effect; the alpha is the strength of the tint. */
-const statusTints: Readonly<Record<StatusKind, Color4>> = {
+export const statusTints: Readonly<Record<StatusKind, Color4>> = {
     freeze: new Color4(0.6, 0.9, 1, 0.75),
     burn: new Color4(1, 0.42, 0.02, 0.5),
     poison: new Color4(0.25, 0.8, 0.1, 0.5),
@@ -52,58 +39,20 @@ const crownPlacements: Readonly<Record<EnemyAsset, CrownPlacement>> = {
     brute: { height: 2.85, forward: -0.1, scale: 1.6 },
 };
 
-/**
- * An invisible cylinder that moves, collides and blocks the view, with the model as its child.
- * Only the visual is animated: nothing in the game depends on its shape.
- */
-export class EnemyView extends CharacterView implements EnemyBody {
-    readonly radius: number;
-    protected override readonly healthBarHeight: number;
-    protected override readonly deathColor;
+/** An enemy of the world, with its animations, its tints and the mark of its attacks. */
+export class EnemyView extends MonsterView implements EnemyBody {
     private readonly animator: EnemyAnimator;
     private readonly telegraph: TelegraphView;
 
     constructor(name: string, readonly appearance: EnemyAppearance, position: Position, presentation: GamePresentation) {
         const { type, radius, scale, isElite } = appearance;
-        const collider = MeshBuilder.CreateCylinder(name, { height: colliderHeight, diameter: radius * 2, tessellation: 12 }, GameRuntime.scene);
-        // The origin is on the ground, like that of the models.
-        collider.bakeTransformIntoVertices(Matrix.Translation(0, colliderHeight / 2, 0));
-        collider.isVisible = false;
-        collider.isPickable = true;
-        collider.checkCollisions = true;
-        collider.collisionGroup = enemyCollisionGroup;
-        collider.collisionMask = ~(enemyCollisionGroup | playerCollisionGroup);
-        // Kept just above the ground, whose tiles would otherwise be obstacles.
-        collider.ellipsoid = new Vector3(radius * collisionRadiusRatio, 4, radius * collisionRadiusRatio);
-        collider.ellipsoidOffset = new Vector3(0, 5, 0);
-        collider.position.set(position.x, position.y, position.z);
-
         const asset = AssetManager.getEnemyAsset(type);
-        HitFlashPlugin.enable(asset.mesh);
-        const visual = asset.mesh.createInstance(`noproj-${name}`);
-        const visualScale = asset.scale * scale;
-        // glTF nodes come with a quaternion, which would take over any rotation set in code.
-        visual.rotationQuaternion = null;
-        visual.parent = collider;
-        visual.position.setAll(0);
-        visual.scaling.setAll(visualScale);
-        visual.receiveShadows = true;
-        // Rays and collisions only know the collider.
-        visual.isPickable = false;
-        visual.checkCollisions = false;
+        super(name, { asset, radius, scale, color: projectileColors[type] }, position, presentation);
         if (isElite) {
-            EnemyView.addCrown(name, type, visual);
+            EnemyView.addCrown(name, type, this.visual);
+            this.healthBarHeight = this.measureHealthBarHeight();
         }
-        LightingManager.getInstance().shadowGenerator.addShadowCaster(visual);
-        collider.computeWorldMatrix(true);
-        visual.computeWorldMatrix(true);
-
-        super(collider, presentation, visual);
-        this.radius = radius;
-        // Measured once: the bar must not follow the hops.
-        this.healthBarHeight = (visual.getHierarchyBoundingVectors().max.y - position.y) * healthBarHeightRatio;
-        this.deathColor = projectileColors[type];
-        this.animator = new EnemyAnimator(visual, visualScale, name, appearance);
+        this.animator = new EnemyAnimator(this.visual, asset.scale * scale, name, appearance);
         this.telegraph = new TelegraphView(name, GameRuntime.scene);
     }
 
@@ -118,12 +67,6 @@ export class EnemyView extends CharacterView implements EnemyBody {
         crown.receiveShadows = true;
         crown.isPickable = false;
         crown.checkCollisions = false;
-    }
-
-    /** Projectiles leave from the edge of the body. */
-    override getShotOrigin(direction: number): Position {
-        const { x, z } = this.mesh.position;
-        return { x: x + this.radius * Math.sin(direction), y: shotHeight, z: z + this.radius * Math.cos(direction) };
     }
 
     present(state: EnemyPresentation) {

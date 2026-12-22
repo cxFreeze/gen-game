@@ -13,7 +13,7 @@ import type { ChunkListener } from '../world/world';
 import { Chest } from './chest';
 import { lootConfig } from './loot-config';
 import type { ChestKind, PickupKind } from './loot.interface';
-import { ChestLootTable, drawEnemyLoot, rarityWeights } from './loot-tables';
+import { ChestLootTable, drawEnemyLoot, drawServantLoot, rarityWeights } from './loot-tables';
 import { isCrystal } from './pickup';
 import { PickupSystem } from './pickup-system';
 
@@ -106,6 +106,9 @@ export class LootSystem implements ChunkListener {
         if (status !== 'cleared') {
             return null;
         }
+        if (kind === 'lair') {
+            return 'boss';
+        }
         return kind === 'town' ? 'gold' : 'iron';
     }
 
@@ -136,7 +139,7 @@ export class LootSystem implements ChunkListener {
         const { pickups, itemCount } = this.chestLoot.draw(chest.kind, itemIds.some(isAvailable));
         // With all its hearts, the player has no use for a container.
         this.pickups.scatter(pickups.flatMap(kind => kind === 'heart-container' && this.hasAllHearts ? ['heart', 'heart'] : [kind]),
-            chest, lootConfig.chestScatter);
+            chest, lootConfig.chestScatter, chest.kind === 'boss');
         if (itemCount > 0) {
             const weights = chest.kind === 'gold' ? rarityWeights.gold : rarityWeights.iron;
             this.listener.offerItems(drawItems(weights, itemCount, isAvailable, this.random), lootConfig.chest.itemDelay);
@@ -144,9 +147,9 @@ export class LootSystem implements ChunkListener {
         this.listener.onEvent({ type: 'chest-opened', chest: chest.kind });
     }
 
-    onEnemyDeath({ type, isElite, position }: EnemyDeath) {
+    onEnemyDeath({ type, isElite, isServant, position }: EnemyDeath) {
         const { heartChance, lifeSteal } = this.player.stats;
-        const loot = drawEnemyLoot({ type, isElite, playerHealth: this.player.health, heartChance }, this.random);
+        const loot = isServant ? drawServantLoot(heartChance, this.random) : drawEnemyLoot({ type, isElite, playerHealth: this.player.health, heartChance }, this.random);
         this.pickups.scatter(loot, { x: position.x, y: position.z }, lootConfig.enemyScatter);
         if (lifeSteal > 0 && ++this.lifeStealKills >= playerConfig.lifeStealInterval) {
             this.lifeStealKills = 0;

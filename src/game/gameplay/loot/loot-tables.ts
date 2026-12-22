@@ -8,6 +8,8 @@ export const enemyLoot = {
     eliteCrystals: 3,
     halfHeartChance: 0.08,
     heartChance: 0.03,
+    /** A servant of the boss drops nothing else. */
+    servantHeartChance: 0.15,
     /** Factor on the chances of hearts, when the player has this much health or less. */
     lowHealth: { health: 10, multiplier: 2 },
 };
@@ -66,6 +68,10 @@ export function drawEnemyLoot({ type, isElite, playerHealth, heartChance }: Enem
         loot.push(random() < 0.5 ? 'heart' : 'shield-shard');
     }
     return loot;
+}
+
+export function drawServantLoot(heartChance: number, random: RandomSource): PickupKind[] {
+    return random() < enemyLoot.servantHeartChance * heartChance ? ['heart'] : [];
 }
 
 /** Draws what the chests hold, and remembers the iron chests of the run to guarantee their items. */
