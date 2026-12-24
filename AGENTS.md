@@ -7,7 +7,9 @@ GenGame is a 3D game with Angular UI
 
 ## Behavior
 
-- the development server with hot reload (`npm start`) may be started to test the app in the browser; never run `ng build` and never modify `dist/`
+- to test the game, start the development server with live reload (`npm start`, or the `gen-game` configuration of `.claude/launch.json`) and try the changes in the browser; this is allowed without asking first
+- never run `ng build` and never modify `dist/`
+- do not create branches: develop and commit directly on `main`
 - only create tests if relevent to the working of the game, never for implementation details
 - keep relevent infos (technical & game related) in a docs folder structure under /gengame
 
