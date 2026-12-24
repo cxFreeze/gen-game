@@ -43,6 +43,10 @@ A mark is visible during the `windup` phase only.
 
 An instance of `enemies/elite-crown.glb`, child of the visual, so it follows its animations. The model is an open ring: its base sinks a little into the head. `crownPlacements` in `enemy-view.ts` gives its height, forward shift and scale per type, in the units of the enemy model.
 
+## Shot origin
+
+A shot leaves from the edge of the body, at a fixed height. A type whose model has a muzzle lists it in `muzzles` in `enemy-view.ts`, in the units of its model: the Lancer, a narwhal, shoots from the tip of its horn. The mark of its shot starts under its body and runs under the horn. A change of the model requires a check of this value, and of the crown.
+
 ## Colors and impacts
 
 - The death cloud of an enemy has the color of its projectiles (`projectileColors` in `assets.ts`).

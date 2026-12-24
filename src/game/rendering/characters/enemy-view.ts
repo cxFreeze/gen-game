@@ -28,21 +28,32 @@ interface CrownPlacement {
 
 /** The crown is an open ring: its base sinks a little into the head, so that nothing shows under it. */
 const crownPlacements: Readonly<Record<EnemyAsset, CrownPlacement>> = {
-    blob: { height: 1.02, forward: 0, scale: 1.3 },
+    blob: { height: 1, forward: 0, scale: 1.3 },
     hopper: { height: 0.72, forward: 0, scale: 0.75 },
     spitter: { height: 1.96, forward: 0, scale: 1.1 },
     // Between the spikes.
     spiker: { height: 1.66, forward: 0, scale: 1.1 },
-    // Around the pointed head, which sticks out of it.
-    lancer: { height: 2.8, forward: 0, scale: 0.9 },
+    // Behind the brow.
+    lancer: { height: 1.24, forward: -0.08, scale: 1 },
     // Over the top of the shell.
     brute: { height: 2.85, forward: -0.1, scale: 1.6 },
+};
+
+/**
+ * Where the shots of a type leave, in the units of its model: ahead of its center and above the ground.
+ * The other types shoot from the edge of their body.
+ */
+const muzzles: Partial<Record<EnemyAsset, { readonly forward: number, readonly height: number }>> = {
+    // The tip of its horn.
+    lancer: { forward: 2.9, height: 1 },
 };
 
 /** An enemy of the world, with its animations, its tints and the mark of its attacks. */
 export class EnemyView extends MonsterView implements EnemyBody {
     private readonly animator: EnemyAnimator;
     private readonly telegraph: TelegraphView;
+    /** World units per unit of the model. */
+    private readonly modelScale: number;
 
     constructor(name: string, readonly appearance: EnemyAppearance, position: Position, presentation: GamePresentation) {
         const { type, radius, scale, isElite } = appearance;
@@ -52,7 +63,8 @@ export class EnemyView extends MonsterView implements EnemyBody {
             EnemyView.addCrown(name, type, this.visual);
             this.healthBarHeight = this.measureHealthBarHeight();
         }
-        this.animator = new EnemyAnimator(this.visual, asset.scale * scale, name, appearance);
+        this.modelScale = asset.scale * scale;
+        this.animator = new EnemyAnimator(this.visual, this.modelScale, name, appearance);
         this.telegraph = new TelegraphView(name, GameRuntime.scene);
     }
 
@@ -67,6 +79,16 @@ export class EnemyView extends MonsterView implements EnemyBody {
         crown.receiveShadows = true;
         crown.isPickable = false;
         crown.checkCollisions = false;
+    }
+
+    override getShotOrigin(direction: number): Position {
+        const muzzle = muzzles[this.appearance.type];
+        if (!muzzle) {
+            return super.getShotOrigin(direction);
+        }
+        const { x, z } = this.mesh.position;
+        const reach = muzzle.forward * this.modelScale;
+        return { x: x + reach * Math.sin(direction), y: muzzle.height * this.modelScale, z: z + reach * Math.cos(direction) };
     }
 
     present(state: EnemyPresentation) {
