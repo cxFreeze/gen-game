@@ -7,7 +7,7 @@ const elementCanisters: Partial<Record<ItemId, RifleAccessory>> = {
     'frost-rounds': 'ice-canister',
 };
 
-/** What the items held, in the order they were first obtained, add to the rifle. It only has room for the canister of the newest element. */
+/** What the items held, in the order they were obtained, add to the rifle. It only has room for the canister of the newest element. */
 export function getRifleAccessories(items: readonly ItemId[]): RifleAccessory[] {
     const accessories: RifleAccessory[] = [];
     if (items.includes('twin-barrel')) {

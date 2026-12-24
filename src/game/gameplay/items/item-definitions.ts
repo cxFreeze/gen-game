@@ -1,42 +1,33 @@
 import type { StatModifier } from '../player/player-stats.interface';
 
-export type ItemRarity = 'common' | 'rare' | 'epic';
-
 export type ItemId =
     | 'heavy-slugs' | 'oiled-bolt' | 'long-barrel' | 'hollow-points' | 'light-stock' | 'lucky-clover'
-    | 'twin-barrel' | 'piercing-rounds' | 'ember-rounds' | 'venom-rounds' | 'frost-rounds' | 'ricochet' | 'swivel-harness' | 'vampire-beak'
-    | 'explosive-tips' | 'homing-feathers' | 'aegis-core' | 'overclock';
-
-export interface ItemDefinition {
-    readonly rarity: ItemRarity;
-    /** Copies that can be held during a run. */
-    readonly maxCount: number;
-    /** What each copy does. */
-    readonly modifiers: readonly StatModifier[];
-}
+    | 'twin-barrel' | 'piercing-rounds' | 'ember-rounds' | 'venom-rounds' | 'frost-rounds' | 'ricochet' | 'swivel-harness' | 'first-aid-kit'
+    | 'explosive-tips' | 'homing-feathers' | 'reinforced-plate' | 'overclock';
 
 const degrees = Math.PI / 180;
 
-/** Powerful items: they last for the run. */
-export const itemDefinitions: Readonly<Record<ItemId, ItemDefinition>> = {
-    'heavy-slugs': { rarity: 'common', maxCount: 5, modifiers: [{ stat: 'damage', add: 3 }] },
-    'oiled-bolt': { rarity: 'common', maxCount: 5, modifiers: [{ stat: 'fireRate', multiply: 1.2 }] },
-    'long-barrel': { rarity: 'common', maxCount: 3, modifiers: [{ stat: 'range', multiply: 1.25 }, { stat: 'projectileSpeed', multiply: 1.2 }] },
-    'hollow-points': { rarity: 'common', maxCount: 4, modifiers: [{ stat: 'criticalChance', add: 0.12 }] },
-    'light-stock': { rarity: 'common', maxCount: 3, modifiers: [{ stat: 'speed', multiply: 1.08 }, { stat: 'rollCooldown', multiply: 0.88 }] },
-    'lucky-clover': { rarity: 'common', maxCount: 3, modifiers: [{ stat: 'crystalGain', add: 0.25 }, { stat: 'heartChance', multiply: 1.5 }] },
-    'twin-barrel': { rarity: 'rare', maxCount: 3, modifiers: [{ stat: 'projectileCount', add: 1 }] },
-    'piercing-rounds': { rarity: 'rare', maxCount: 3, modifiers: [{ stat: 'piercing', add: 1 }] },
-    'ember-rounds': { rarity: 'rare', maxCount: 3, modifiers: [{ stat: 'burn', add: 1 }] },
-    'venom-rounds': { rarity: 'rare', maxCount: 3, modifiers: [{ stat: 'poison', add: 1 }] },
-    'frost-rounds': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'frost', add: 1 }] },
-    'ricochet': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'ricochets', add: 1 }] },
-    'swivel-harness': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'firingSpeed', add: 0.15 }] },
-    'vampire-beak': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'lifeSteal', add: 5 }] },
-    'explosive-tips': { rarity: 'epic', maxCount: 2, modifiers: [{ stat: 'explosionDamage', add: 0.5 }] },
-    'homing-feathers': { rarity: 'epic', maxCount: 2, modifiers: [{ stat: 'homing', add: 60 * degrees }] },
-    'aegis-core': { rarity: 'epic', maxCount: 3, modifiers: [{ stat: 'shieldCapacity', add: 10 }] },
-    'overclock': { rarity: 'epic', maxCount: 2, modifiers: [{ stat: 'fireRate', multiply: 1.5 }, { stat: 'damage', multiply: 0.85 }] },
+/** Powerful items: what each one does. They are unique, only bring gains, and last for the run. */
+export const itemDefinitions: Readonly<Record<ItemId, readonly StatModifier[]>> = {
+    'heavy-slugs': [{ stat: 'damage', add: 4 }],
+    'oiled-bolt': [{ stat: 'fireRate', multiply: 1.25 }],
+    'long-barrel': [{ stat: 'range', multiply: 1.25 }, { stat: 'projectileSpeed', multiply: 1.2 }],
+    'hollow-points': [{ stat: 'criticalChance', add: 0.2 }],
+    // The roll recharges 15% faster.
+    'light-stock': [{ stat: 'speed', multiply: 1.1 }, { stat: 'rollCooldown', multiply: 1 / 1.15 }],
+    'lucky-clover': [{ stat: 'crystalGain', add: 0.25 }, { stat: 'heartChance', multiply: 1.5 }],
+    'twin-barrel': [{ stat: 'projectileCount', add: 1 }],
+    'piercing-rounds': [{ stat: 'piercing', add: 2 }],
+    'ember-rounds': [{ stat: 'burn', add: 1 }],
+    'venom-rounds': [{ stat: 'poison', add: 1 }],
+    'frost-rounds': [{ stat: 'frost', add: 1 }],
+    'ricochet': [{ stat: 'ricochets', add: 1 }],
+    'swivel-harness': [{ stat: 'firingSpeed', add: 0.3 }],
+    'first-aid-kit': [{ stat: 'recoveryChance', add: 0.05 }],
+    'explosive-tips': [{ stat: 'explosionDamage', add: 0.5 }],
+    'homing-feathers': [{ stat: 'homing', add: 60 * degrees }],
+    'reinforced-plate': [{ stat: 'shieldCapacity', add: 10 }],
+    'overclock': [{ stat: 'doubleShotChance', add: 0.2 }],
 };
 
 export function isItemId(id: string): id is ItemId {

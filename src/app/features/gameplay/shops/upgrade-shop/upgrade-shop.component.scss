@@ -72,7 +72,7 @@ h2 {
 .dot {
     width: var(--size-100);
     height: var(--size-100);
-    border: 1px solid var(--rarity-common);
+    border: 1px solid var(--neutral-lighter);
 
     &.is-done {
         background: #e53945;

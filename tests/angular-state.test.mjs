@@ -181,11 +181,11 @@ test('the HUD reaches Angular without duplicate updates and releases its subscri
     publishUiSnapshot(createUiSnapshot({ health: 3, maxHealth: 6 }));
     assert.deepEqual(getHealth(), [3, 6]);
     const snapshot = createUiSnapshot({ health: 3, maxHealth: 6 });
-    publishUiSnapshot({ ...snapshot, hud: { ...snapshot.hud, items: [{ id: 'long-barrel', count: 1 }] } });
-    publishUiSnapshot({ ...snapshot, hud: { ...snapshot.hud, items: [{ id: 'long-barrel', count: 1 }] } });
+    publishUiSnapshot({ ...snapshot, hud: { ...snapshot.hud, items: [{ id: 'long-barrel' }] } });
+    publishUiSnapshot({ ...snapshot, hud: { ...snapshot.hud, items: [{ id: 'long-barrel' }] } });
     assert.equal(updates.length, 4);
-    publishUiSnapshot({ ...snapshot, hud: { ...snapshot.hud, items: [{ id: 'long-barrel', count: 2 }] } });
-    assert.equal(engine.hud().items[0].count, 2, 'A change inside a list is published');
+    publishUiSnapshot({ ...snapshot, hud: { ...snapshot.hud, items: [{ id: 'overclock' }] } });
+    assert.equal(engine.hud().items[0].id, 'overclock', 'A change inside a list is published');
     resetUiSnapshot();
     assert.deepEqual(getHealth(), [0, 0]);
     publishUiSnapshot(createUiSnapshot({ health: 5, maxHealth: 5 }));

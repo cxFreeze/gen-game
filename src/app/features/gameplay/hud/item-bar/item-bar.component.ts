@@ -2,7 +2,6 @@ import { Component, inject, input } from '@angular/core';
 import type { HudItem } from '../../../../core/game-runtime/game-runtime.service';
 import { TranslationService } from '../../../../core/i18n/translation.service';
 import { IconComponent } from '../../../../shared/icon/icon.component';
-import { rarityColors } from '../../item-display';
 
 /** The items of the run, in the order they were obtained. */
 @Component({
@@ -14,11 +13,8 @@ import { rarityColors } from '../../item-display';
     },
     template: `
         @for (item of items(); track item.id) {
-            <div class="item" role="listitem" [style.border-color]="rarityColors[item.rarity]" [attr.aria-label]="i18n.t(\`item.\${item.id}.name\`) + ' ×' + item.count">
+            <div class="item" role="listitem" [attr.aria-label]="i18n.t(\`item.\${item.id}.name\`)">
                 <gg-icon [name]="item.id" />
-                @if (item.count > 1) {
-                    <span class="count">{{ item.count }}</span>
-                }
             </div>
         }
     `,
@@ -26,6 +22,5 @@ import { rarityColors } from '../../item-display';
 })
 export class ItemBarComponent {
     protected readonly i18n = inject(TranslationService);
-    protected readonly rarityColors = rarityColors;
     readonly items = input.required<readonly HudItem[]>();
 }

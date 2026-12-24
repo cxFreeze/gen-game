@@ -3,7 +3,6 @@ import { GameRuntimeService } from '../../../../core/game-runtime/game-runtime.s
 import { TranslationService } from '../../../../core/i18n/translation.service';
 import { ButtonDirective } from '../../../../shared/button/button.directive';
 import { IconComponent } from '../../../../shared/icon/icon.component';
-import { rarityColors } from '../../item-display';
 
 /** The offer of the armorer: one free item to take. The game closes the armory once it is chosen. */
 @Component({
@@ -15,7 +14,6 @@ import { rarityColors } from '../../item-display';
 export class ArmoryComponent {
     protected readonly i18n = inject(TranslationService);
     private readonly gameRuntime = inject(GameRuntimeService);
-    protected readonly rarityColors = rarityColors;
     protected readonly offer = computed(() => {
         const interaction = this.gameRuntime.interaction();
         return interaction?.kind === 'shop' && interaction.service === 'armory' ? interaction : null;

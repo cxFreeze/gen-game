@@ -24,4 +24,4 @@ Purchases are checked by the game (`Game.send`), which publishes the costs, the 
 
 ## Armorer: one item per run
 
-`src/game/gameplay/progression/armory-offer.ts`. Three different common items, drawn from the seed when the run starts, so that nothing done during the run changes them. The player takes one at most, for free: it is the starting modifier of the run. An item already held at its maximum cannot be taken.
+`src/game/gameplay/progression/armory-offer.ts`. Three different items, the first ones of an order drawn from the seed when the run starts. An item already held is never offered: the next one of the order takes its place. The player takes one at most, for free: it is the starting modifier of the run.

@@ -1,5 +1,4 @@
 import { Random, type RandomSource } from '../../math/random';
-import type { RarityWeights } from '../items/item-draw';
 import type { EnemyAsset } from '../world/asset-types.interface';
 import type { ChestKind, PickupKind } from './loot.interface';
 
@@ -13,13 +12,6 @@ export const enemyLoot = {
     /** Factor on the chances of hearts, when the player has this much health or less. */
     lowHealth: { health: 10, multiplier: 2 },
 };
-
-/** Chances of each rarity, by origin of the item. */
-export const rarityWeights = {
-    iron: { common: 60, rare: 33, epic: 7 },
-    gold: { common: 25, rare: 55, epic: 20 },
-    armory: { common: 100 },
-} satisfies Record<string, RarityWeights>;
 
 /** An iron chest always holds an item after this many iron chests without any, and when it is the first of the run. */
 const maxIronChestsWithoutItem = 2;
@@ -81,7 +73,7 @@ export class ChestLootTable {
 
     constructor(private readonly random: RandomSource) {}
 
-    /** `hasItems` is false when the player already holds every item. */
+    /** `hasItems` is false when every item is already held or offered. */
     draw(chest: ChestKind, hasItems: boolean): ChestLoot {
         switch (chest) {
             case 'wood':

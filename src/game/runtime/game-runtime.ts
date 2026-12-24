@@ -16,7 +16,7 @@ import { publishDebugStats, publishGameEvent, publishUiSnapshot, publishWorldAnc
 
 export { createPlayerProfile } from '../gameplay/game';
 export type {
-    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunSnapshot, UiCommand, UiInteraction, UpgradeShopInteraction,
+    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, PlayerProfile, RunSnapshot, UiCommand, UiInteraction, UpgradeShopInteraction,
 } from '../gameplay/game';
 export type { WorldAnchor } from '../rendering/ui/world-anchor.interface';
 

@@ -13,13 +13,15 @@ import type { ChunkListener } from '../world/world';
 import { Chest } from './chest';
 import { lootConfig } from './loot-config';
 import type { ChestKind, PickupKind } from './loot.interface';
-import { ChestLootTable, drawEnemyLoot, drawServantLoot, rarityWeights } from './loot-tables';
+import { ChestLootTable, drawEnemyLoot, drawServantLoot } from './loot-tables';
 import { isCrystal } from './pickup';
 import { PickupSystem } from './pickup-system';
 
 /** What the loot changes outside of itself. */
 export interface LootListener {
     addCrystals(amount: number): void;
+    /** An item is unique: it is offered only once at a time, and never when it is held. */
+    canOfferItem(item: ItemId): boolean;
     /** Offers items, one of them to take, after a delay. */
     offerItems(items: readonly ItemId[], delay: number): void;
     onEvent(event: GameEvent): void;
@@ -34,7 +36,6 @@ export class LootSystem implements ChunkListener {
     private readonly loadedChunks = new Set<string>();
     /** Parts of a crystal earned by the bonuses, until they make a whole one. */
     private crystalFraction = 0;
-    private lifeStealKills = 0;
     private promptedChest: Chest | null = null;
 
     constructor(
@@ -135,7 +136,7 @@ export class LootSystem implements ChunkListener {
             return;
         }
         this.promptedChest = null;
-        const isAvailable = (item: ItemId) => this.inventory.canAdd(item);
+        const isAvailable = (item: ItemId) => this.listener.canOfferItem(item);
         const { pickups, itemCount } = this.chestLoot.draw(chest.kind, itemIds.some(isAvailable));
         // With all its hearts, the player has no use for a container.
         const isBossChest = chest.kind === 'boss';
@@ -146,19 +147,17 @@ export class LootSystem implements ChunkListener {
         this.pickups.scatter(pickups.flatMap(kind => kind === 'heart-container' && this.hasAllHearts ? ['heart', 'heart'] : [kind]),
             chest, lootConfig.chestScatter, isBossChest);
         if (itemCount > 0) {
-            const weights = chest.kind === 'gold' ? rarityWeights.gold : rarityWeights.iron;
-            this.listener.offerItems(drawItems(weights, itemCount, isAvailable, this.random), lootConfig.chest.itemDelay);
+            this.listener.offerItems(drawItems(itemCount, isAvailable, this.random), lootConfig.chest.itemDelay);
         }
         this.listener.onEvent({ type: 'chest-opened', chest: chest.kind });
     }
 
     onEnemyDeath({ type, isElite, isServant, position }: EnemyDeath) {
-        const { heartChance, lifeSteal } = this.player.stats;
+        const { heartChance, recoveryChance } = this.player.stats;
         const loot = isServant ? drawServantLoot(heartChance, this.random) : drawEnemyLoot({ type, isElite, playerHealth: this.player.health, heartChance }, this.random);
         this.pickups.scatter(loot, { x: position.x, y: position.z }, lootConfig.enemyScatter);
-        if (lifeSteal > 0 && ++this.lifeStealKills >= playerConfig.lifeStealInterval) {
-            this.lifeStealKills = 0;
-            this.player.heal(lifeSteal);
+        if (recoveryChance > 0 && this.random() < recoveryChance) {
+            this.player.heal(playerConfig.recoveryHealth);
         }
     }
 

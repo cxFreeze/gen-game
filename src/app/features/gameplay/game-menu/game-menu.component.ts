@@ -9,7 +9,6 @@ import { LanguageSelectorComponent } from '../../../shared/language-selector/lan
 import { DialogContext } from '../../../shared/services/dialog-context';
 import { DialogService } from '../../../shared/services/dialog.service';
 import { ControlsListComponent } from '../controls-list/controls-list.component';
-import { rarityColors } from '../item-display';
 
 /** The pause menu. */
 @Component({
@@ -24,7 +23,6 @@ export class GameMenuComponent {
     private readonly dialogs = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
     protected readonly hud = inject(GameRuntimeService).hud;
-    protected readonly rarityColors = rarityColors;
     readonly resume = output<void>();
     /** Both leave the run, once confirmed. */
     readonly abandon = output<void>();

@@ -24,7 +24,8 @@ const { StatusEffects } = load('gameplay/combat/status-effects');
 const { Inventory } = load('gameplay/items/inventory');
 const { drawItems } = load('gameplay/items/item-draw');
 const { itemDefinitions, itemIds } = load('gameplay/items/item-definitions');
-const { ChestLootTable, drawEnemyLoot, enemyLoot, rarityWeights } = load('gameplay/loot/loot-tables');
+const { ChestLootTable, drawEnemyLoot, enemyLoot } = load('gameplay/loot/loot-tables');
+const { LootSystem } = load('gameplay/loot/loot-system');
 const { createPlayerProfile } = load('gameplay/progression/player-profile');
 
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -207,49 +208,53 @@ test('chests respect their proportions and the guarantees of the iron ones', () 
     assert.equal(iron.draw('iron', false).itemCount, 0, 'Nothing is offered once every item is held');
 });
 
-test('items are drawn by rarity, all different, and never beyond their maximum', () => {
+test('items are drawn with the same chance, all different, among the available ones', () => {
     const random = Random.createSource('items');
-    const counts = { common: 0, rare: 0, epic: 0 };
-    const count = 20000;
+    const counts = Object.fromEntries(itemIds.map(item => [item, 0]));
+    const count = 36000;
     for (let index = 0; index < count; index++) {
-        const [item] = drawItems(rarityWeights.iron, 1, () => true, random);
-        counts[itemDefinitions[item].rarity]++;
+        counts[drawItems(1, () => true, random)[0]]++;
     }
-    almost(counts.common / count, 0.6, 'common', 0.015);
-    almost(counts.rare / count, 0.33, 'rare', 0.015);
-    almost(counts.epic / count, 0.07, 'epic', 0.01);
+    itemIds.forEach(item => almost(counts[item] / count, 1 / 18, item, 0.006));
     for (let index = 0; index < 500; index++) {
-        assert.equal(new Set(drawItems(rarityWeights.gold, 3, () => true, random)).size, 3);
+        assert.equal(new Set(drawItems(3, () => true, random)).size, 3);
     }
-    assert.deepEqual(plain(drawItems(rarityWeights.gold, 3, item => item === 'overclock', random)), ['overclock']);
-    assert.deepEqual(plain(drawItems(rarityWeights.armory, 1, item => item === 'overclock', random)), [], 'The armory only has common items');
+    assert.deepEqual(plain(drawItems(3, item => item === 'overclock', random)), ['overclock']);
+    assert.deepEqual(plain(drawItems(3, () => false, random)), []);
 });
 
-test('the 18 items stack up to their maximum, and the statistics keep their limits', () => {
+test('the 18 items are held once each, and the statistics keep their limits', () => {
     const inventory = new Inventory(() => {});
     assert.equal(itemIds.length, 18);
     for (const item of itemIds) {
-        const { maxCount } = itemDefinitions[item];
-        for (let copy = 0; copy < maxCount; copy++) {
-            assert.equal(inventory.add(item), true);
-        }
-        assert.equal(inventory.canAdd(item), false);
+        assert.equal(inventory.has(item), false);
+        assert.equal(inventory.add(item), true);
+        assert.equal(inventory.has(item), true);
         assert.equal(inventory.add(item), false);
-        assert.equal(inventory.getCount(item), maxCount);
     }
+    assert.deepEqual(plain(inventory.items.map(({ id }) => id)), plain(itemIds));
     for (let index = 0; index < 20; index++) {
         inventory.addHeartContainer();
     }
-    const stats = computePlayerStats(playerConfig.stats, inventory.modifiers);
-    const { limits } = playerConfig;
-    assert.equal(stats.health, limits.maxHealth);
-    assert.equal(stats.projectileCount, 4);
-    assert.ok(stats.fireRate <= limits.maxFireRate);
-    almost(stats.damage, 25 * 0.85 * 0.85, 'damage');
-    almost(stats.criticalChance, 0.48, 'critical chance');
-    assert.equal(stats.shieldCapacity, 30);
-    assert.equal(stats.piercing, 3);
-    almost(stats.homing, 120 * Math.PI / 180, 'homing');
+    const base = playerConfig.stats;
+    const stats = computePlayerStats(base, inventory.modifiers);
+    assert.equal(stats.health, playerConfig.limits.maxHealth);
+    assert.equal(stats.damage, 14);
+    assert.equal(stats.projectileCount, 2);
+    assert.equal(stats.firingSpeed, 1, 'Firing no longer slows the player down');
+    assert.equal(stats.shieldCapacity, 10);
+    assert.equal(stats.piercing, 2);
+    almost(stats.criticalChance, 0.2, 'critical chance');
+    almost(base.rollCooldown / stats.rollCooldown, 1.15, 'speed of the recharge of the roll');
+});
+
+test('no item takes anything from the player', () => {
+    for (const item of itemIds) {
+        for (const { stat, add = 0, multiply = 1 } of itemDefinitions[item]) {
+            assert.ok(add >= 0, `${item}: ${stat}`);
+            assert.ok(stat === 'rollCooldown' ? multiply <= 1 : multiply >= 1, `${item}: ${stat}`);
+        }
+    }
 });
 
 test('burn, poison and cold do what is announced', () => {
@@ -319,24 +324,36 @@ test('shots give their effects, which hurt over time and spread when the enemy d
 });
 
 test('a shot spreads its projectiles, weaker one by one, and can be critical', () => {
-    const { shoot } = createField(['twin-barrel', 'twin-barrel']);
+    const { shoot } = createField(['twin-barrel']);
     const shots = shoot();
-    assert.equal(shots.length, 3);
+    assert.equal(shots.length, 2);
     const spread = 8 * Math.PI / 180;
     shots.forEach(({ infos }, index) => {
-        almost(infos.direction, (index - 1) * spread, 'direction');
-        almost(infos.damage, 5.5, 'damage');
+        almost(infos.direction, (index - 0.5) * spread, 'direction');
+        almost(infos.damage, 7, 'damage');
     });
-    assert.equal(createField(['hollow-points'], () => 0.11).shoot()[0].infos.damage, 20);
-    assert.equal(createField(['hollow-points'], () => 0.13).shoot()[0].infos.damage, 10);
+    assert.equal(createField(['hollow-points'], () => 0.19).shoot()[0].infos.damage, 20);
+    assert.equal(createField(['hollow-points'], () => 0.21).shoot()[0].infos.damage, 10);
 });
 
-test('a piercing projectile hits one more enemy, and each one once', () => {
+test('a shot can leave twice, with every projectile, for a single firing cooldown', () => {
+    const { player, view, shoot } = createField(['overclock', 'twin-barrel'], () => 0.19);
+    const shots = shoot();
+    assert.equal(shots.length, 4);
+    assert.equal(new Set(shots.map(({ infos }) => infos.direction)).size, 4, 'Every projectile can be seen');
+    shots.forEach(({ infos }) => almost(infos.damage, 7, 'damage'));
+    player.update({ aimDirection: 0, isFiring: true }, frame);
+    assert.equal(view.projectiles.length, 0);
+    assert.equal(createField(['overclock'], () => 0.21).shoot().length, 1);
+    assert.equal(createField([], () => 0).shoot().length, 1);
+});
+
+test('a piercing projectile hits two more enemies, and each one once', () => {
     const { spawn, shoot, fly } = createField(['piercing-rounds']);
-    const line = [60, 110, 160].map(z => spawn(0, z));
+    const line = [60, 100, 140, 180].map(z => spawn(0, z));
     const [body] = shoot();
     fly(2000);
-    assert.deepEqual(line.map(lost), [10, 10, 0]);
+    assert.deepEqual(line.map(lost), [10, 10, 10, 0]);
     assert.equal(body.isDisposed, true);
 });
 
@@ -404,27 +421,24 @@ test('a homing projectile turns to a close enemy, no faster than its limit', () 
     assert.ok(turn <= 3.01 * Math.PI / 180, `${turn} in one turn of 50 ms`);
 });
 
-test('homing turns at 60 degrees per second, twice as fast with two copies', () => {
-    for (const copies of [1, 2]) {
-        const field = createField(Array(copies).fill('homing-feathers'));
-        // On the side: the turn does not catch up with its direction.
-        field.spawn(90, 110);
-        const [body] = field.shoot();
-        const duration = 15 * frame;
-        field.fly(duration);
-        const before = { ...body.position };
-        field.fly(frame);
-        const direction = Math.atan2(body.position.x - before.x, body.position.z - before.z);
-        const expected = copies * 60 * (duration + frame) / 1000;
-        almost(direction * 180 / Math.PI, expected, `${copies} copies`, copies * 3 + 0.5);
-    }
+test('homing turns at 60 degrees per second', () => {
+    const field = createField(['homing-feathers']);
+    // On the side: the turn does not catch up with its direction.
+    field.spawn(90, 110);
+    const [body] = field.shoot();
+    const duration = 15 * frame;
+    field.fly(duration);
+    const before = { ...body.position };
+    field.fly(frame);
+    const direction = Math.atan2(body.position.x - before.x, body.position.z - before.z);
+    almost(direction * 180 / Math.PI, 60 * (duration + frame) / 1000, 'direction', 3.5);
 });
 
 test('the rifle shows what the items add to it, with the newest element only', () => {
     const getAccessories = (...items) => plain(createField(items).inventory.rifleAccessories);
     assert.deepEqual(getAccessories('heavy-slugs'), []);
     assert.deepEqual(getAccessories('ember-rounds', 'long-barrel', 'frost-rounds', 'twin-barrel'), ['second-barrel', 'scope', 'ice-canister']);
-    assert.deepEqual(getAccessories('venom-rounds', 'venom-rounds'), ['poison-canister']);
+    assert.deepEqual(getAccessories('venom-rounds'), ['poison-canister']);
 });
 
 test('a crystal flies to the player and goes to the profile at once', () => {
@@ -484,7 +498,7 @@ test('a chest opens once with the key, then offers its items until one is taken'
     game.send({ type: 'takeItem', index: 1 });
     assert.equal(ui().interaction, null);
     const item = interaction.items[1].id;
-    assert.deepEqual(plain(ui().hud.items), [{ id: item, count: 1, rarity: itemDefinitions[item].rarity }]);
+    assert.deepEqual(plain(ui().hud.items), [{ id: item }]);
     assert.deepEqual(plain(game.takeEvents()), [{ type: 'item-obtained', item }]);
 
     goTo({ x: -3000, y: -3000 });
@@ -513,6 +527,71 @@ test('the items of a chest can be left: they are lost, and the chest stays open'
     wait(1000, { interactPressed: true });
     assert.equal(chest.openings, 1);
     assert.equal(ui().interaction, null);
+});
+
+test('an item is never offered twice, by two chests in a row nor once held', () => {
+    const { game, wait, goTo, ui } = createGame();
+    goTo({ x: 3000, y: 3000 });
+    for (let chest = 0; chest < 5; chest++) {
+        game.send({ type: 'debugSpawnChest', chest: 'gold', distance: 200 });
+    }
+    wait(1000);
+    for (let chest = 0; chest < 5; chest++) {
+        game.send({ type: 'debugOpenChest' });
+    }
+    const offered = [];
+    for (let offer = 0; offer < 5; offer++) {
+        wait(1000);
+        const ids = ui().interaction.items.map(({ id }) => id);
+        assert.equal(ids.length, 3);
+        offered.push(...ids);
+        game.send({ type: 'takeItem', index: 0 });
+    }
+    assert.equal(new Set(offered).size, 15);
+
+    // An item obtained elsewhere leaves the offer that waits.
+    game.send({ type: 'debugSpawnChest', chest: 'gold', distance: 200 });
+    wait(1000);
+    game.send({ type: 'debugOpenChest' });
+    wait(1000);
+    const [first, ...others] = ui().interaction.items.map(({ id }) => id);
+    assert.equal(ui().hud.items.some(({ id }) => id === first), false);
+    game.send({ type: 'debugGiveItem', item: first });
+    assert.deepEqual(plain(ui().interaction.items.map(({ id }) => id)), plain(others));
+    game.send({ type: 'declineItem' });
+
+    for (let index = 0; index < 18; index++) {
+        game.send({ type: 'debugGiveRandomItem' });
+    }
+    assert.equal(new Set(ui().hud.items.map(({ id }) => id)).size, 18);
+    assert.equal(ui().hud.items.length, 18);
+    for (const chest of ['gold', 'iron']) {
+        game.send({ type: 'debugSpawnChest', chest, distance: 200 });
+        wait(1000);
+        game.send({ type: 'debugOpenChest' });
+        wait(1000);
+        assert.equal(ui().interaction, null, 'Nothing is left to offer');
+    }
+});
+
+test('with a first-aid kit, some of the defeated enemies restore half a heart', () => {
+    const defeat = (items, count) => {
+        const { view, player, inventory } = createField(items);
+        const loot = new LootSystem(view, player, inventory, () => 'field', () => [], { addCrystals() {}, canOfferItem: () => true, offerItems() {}, onEvent() {} });
+        let recoveries = 0;
+        for (let index = 0; index < count; index++) {
+            player.takeDamage(10);
+            const { health } = player;
+            loot.onEnemyDeath({ type: 'blob', isElite: false, isServant: false, position: far });
+            assert.ok(player.health === health || player.health === health + 5);
+            recoveries += player.health > health ? 1 : 0;
+            player.heal(100);
+            player.update({ aimDirection: 0 }, 1000);
+        }
+        return recoveries / count;
+    };
+    almost(defeat(['first-aid-kit'], 8000), 0.05, 'chance', 0.01);
+    assert.equal(defeat([], 200), 0);
 });
 
 test('a peaceful hamlet has a wooden chest, and a cleared camp an iron one that holds an item', () => {
@@ -545,10 +624,13 @@ test('debug commands refuse what they do not know', () => {
     game.send({ type: 'debugSpawnChest', chest: 'silver' });
     game.send({ type: 'debugAddCrystals', amount: 100 });
     game.send({ type: 'debugGiveRandomItem' });
-    game.send({ type: 'debugGiveItem', item: 'aegis-core' });
+    game.send({ type: 'debugGiveItem', item: 'reinforced-plate' });
     wait();
     assert.equal(ui().profile.crystals, 100);
-    assert.equal(ui().hud.items.reduce((sum, { count }) => sum + count, 0), 2);
+    const { length } = ui().hud.items;
+    assert.ok(ui().hud.items.some(({ id }) => id === 'reinforced-plate'));
+    game.send({ type: 'debugGiveItem', item: 'reinforced-plate' });
+    assert.equal(ui().hud.items.length, length, 'An item is held once');
     assert.ok(debug().player.stats.shieldCapacity >= 10);
     assert.equal(debug().pickups.length, 0);
 });

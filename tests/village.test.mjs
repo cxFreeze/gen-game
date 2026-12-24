@@ -241,7 +241,7 @@ test('the wizard opens his shop after his line', () => {
     assert.equal(ui().interaction, null, 'Leaving the line does not open the shop');
 });
 
-test('the armorer gives one common item per run, free, from an offer that only depends on the seed', () => {
+test('the armorer gives one item per run, free, from an offer that only depends on the seed', () => {
     const { ui, talk, send, debug } = createGame({ seed: 'armory', profile: { crystals: 7 } });
     const { items } = debug().armory;
     assert.equal(new Set(items).size, 3);
@@ -250,7 +250,7 @@ test('the armorer gives one common item per run, free, from an offer that only d
 
     assert.equal(talk('berta').dialogue, 'berta.offer');
     send({ type: 'continueInteraction' });
-    assert.ok(ui().interaction.items.every(({ rarity, canChoose }) => rarity === 'common' && canChoose), 'No crystal is needed');
+    assert.deepEqual(plain(ui().interaction.items), plain(items.map(id => ({ id }))));
     for (const index of [-1, 3, 0.5, NaN]) {
         send({ type: 'chooseArmoryItem', index });
     }
@@ -265,6 +265,19 @@ test('the armorer gives one common item per run, free, from an offer that only d
     send({ type: 'continueInteraction' });
     assert.equal(ui().interaction, null);
     assert.equal(talk('berta').dialogue, 'berta.fitted');
+});
+
+test('the armorer replaces an item already held by the next one of the offer', () => {
+    const { ui, talk, send, debug } = createGame({ seed: 'armory' });
+    const [first, second, third] = debug().armory.items;
+    send({ type: 'debugGiveItem', item: first });
+    const { items } = debug().armory;
+    assert.deepEqual(plain(items.slice(0, 2)), [second, third]);
+    assert.equal(new Set([first, ...items]).size, 4);
+    talk('berta');
+    send({ type: 'continueInteraction' });
+    send({ type: 'chooseArmoryItem', index: 0 });
+    assert.deepEqual(plain(ui().hud.items.map(({ id }) => id)), [first, second]);
 });
 
 test('a villager stops the player but not the shots, and its label follows it on screen', t => {

@@ -26,7 +26,9 @@ A `StatModifier` is one effect on one statistic: `{ stat: 'damage', multiply: 1.
 
 ## Shots
 
-`Player.fire` sends every projectile of a shot in a fan, 8° apart. With 1, 2, 3 or 4 projectiles, each deals ×1, ×0.7, ×0.55 or ×0.45 of the damage. Each one can be critical on its own (×2 damage).
+`Player.fire` sends every projectile of a shot in a fan, 8° apart. With 1, 2, 3 or 4 projectiles, each deals ×1, ×0.7, ×0.55 or ×0.45 of the damage. Each one can be a critical hit on its own (×2 damage).
+
+With `doubleShotChance`, the whole shot can leave a second time at once, turned by 4° (`doubleShotAngle`) so that every projectile can be seen. The firing cooldown is used once.
 
 A projectile carries its effects (`ProjectileEffects`), taken from the statistics when it leaves. On each hit:
 
@@ -77,4 +79,4 @@ The shield has two kinds of points:
 - **Temporary**: added at once, 40 at most, never restored.
 - **Regenerated**: up to the `shieldCapacity` statistic. After 5 s without damage, 5 points come back, then 5 more every 1.5 s.
 
-Shield shards give temporary points, and the Aegis Core a capacity (see [loot-and-items.md](loot-and-items.md)).
+Shield shards give temporary points, and the `reinforced-plate` item a capacity (see [loot-and-items.md](loot-and-items.md)).

@@ -161,8 +161,17 @@ export class Player extends Character {
         super.moveBy(target.x - position.x, target.y - position.z, next => arena.contains({ x: next.x, y: next.z }, playerMargin - wallTolerance));
     }
 
-    /** Every projectile of the shot, spread like a fan around the aim. */
+    /** A shot, which sometimes leaves a second time at once, a little to the side. */
     protected override fire(direction: number) {
+        const { doubleShotChance } = this.stats;
+        this.launchShot(direction);
+        if (doubleShotChance > 0 && this.random() < doubleShotChance) {
+            this.launchShot(direction + playerConfig.shot.doubleShotAngle);
+        }
+    }
+
+    /** Every projectile of the shot, spread like a fan around the direction. */
+    private launchShot(direction: number) {
         const { projectileCount, criticalChance, damage, piercing, ricochets, explosionDamage, homing, burn, poison, frost } = this.stats;
         const { spread, damageRatios, criticalDamage } = playerConfig.shot;
         const effects = { piercing, ricochets, explosionDamage, homing, burn, poison, frost };

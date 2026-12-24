@@ -44,41 +44,46 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 - It opens with the interaction key within 35, or by walking on it (12). It cannot open during its first 0.5 s.
 - An open chest disappears and never comes back during the run. A closed one comes back with its chunk.
 - **Guarantees**: the first iron chest of the run holds an item, and so does the one after two iron chests without any.
-- When every item is at its maximum, crystals replace the item.
+- When every item is held, crystals replace the item of an iron chest, and a gold chest only gives its crystals and its heart container.
 - The content comes out first. The panel of the item opens 0.7 s later.
 
 ## Items
 
-`item-definitions.ts` describes each item as `StatModifier`s, one set per copy. `Inventory` counts the copies and gives all the modifiers to `Player.setStatModifiers`. Nothing else knows what an item does. Items last for the run and are not saved.
+`item-definitions.ts` describes each item as a list of `StatModifier`s. `Inventory` keeps the items held and gives all the modifiers to `Player.setStatModifiers`. Nothing else knows what an item does. Items last for the run and are not saved.
 
-| Item | Rarity | Each copy | Maximum |
-|---|---|---|---|
-| `heavy-slugs` | Common | +3 damage | 5 |
-| `oiled-bolt` | Common | Fire rate ×1.2 | 5 |
-| `long-barrel` | Common | Range ×1.25, projectile speed ×1.2 | 3 |
-| `hollow-points` | Common | +12% critical chance | 4 |
-| `light-stock` | Common | Speed ×1.08, roll cooldown ×0.88 | 3 |
-| `lucky-clover` | Common | +25% crystals, chance of hearts ×1.5 | 3 |
-| `twin-barrel` | Rare | +1 projectile per shot | 3 |
-| `piercing-rounds` | Rare | +1 enemy pierced | 3 |
-| `ember-rounds` | Rare | +1 charge of burn per hit | 3 |
-| `venom-rounds` | Rare | +1 charge of poison per hit | 3 |
-| `frost-rounds` | Rare | +1 cold hit per hit | 2 |
-| `ricochet` | Rare | +1 ricochet | 2 |
-| `swivel-harness` | Rare | +15 points of speed kept while firing (70% → 85% → 100%) | 2 |
-| `vampire-beak` | Rare | 5 health every 20 enemies defeated | 2 |
-| `explosive-tips` | Epic | Explosion of 50% of the damage | 2 |
-| `homing-feathers` | Epic | Projectiles turn 60° per second | 2 |
-| `aegis-core` | Epic | +10 shield capacity | 3 |
-| `overclock` | Epic | Fire rate ×1.5, damage ×0.85 | 2 |
+- An item is unique: it is held or not, and never offered again once it is held.
+- An item only brings gains: no modifier takes anything from the player, and no text announces a loss.
+- Every item has the same chance to be drawn.
+- Names and effects refer to equipment, not to creatures or legends.
+
+| Item | Effect |
+|---|---|
+| `heavy-slugs` | +4 damage |
+| `oiled-bolt` | Fire rate ×1.25 |
+| `long-barrel` | Range ×1.25, projectile speed ×1.2 |
+| `hollow-points` | +20% critical chance |
+| `light-stock` | Speed ×1.1, roll recharged 15% faster (cooldown ÷ 1.15) |
+| `lucky-clover` | +25% crystals, chance of hearts ×1.5 |
+| `twin-barrel` | +1 projectile per shot |
+| `piercing-rounds` | +2 enemies pierced |
+| `ember-rounds` | 1 charge of burn per hit |
+| `venom-rounds` | 1 charge of poison per hit |
+| `frost-rounds` | 1 cold hit per hit |
+| `ricochet` | 1 ricochet, at 70% of the damage |
+| `swivel-harness` | +30 points of speed kept while firing (70% → 100%) |
+| `first-aid-kit` | Each enemy defeated has a 5% chance to restore 5 health |
+| `explosive-tips` | Explosion of 50% of the damage |
+| `homing-feathers` | Projectiles turn 60° per second |
+| `reinforced-plate` | +10 shield capacity |
+| `overclock` | Each shot has a 20% chance to leave twice |
 
 `getRifleAccessories` (`items/rifle-accessories.ts`) tells what the items add to the look of the rifle: a second barrel for `twin-barrel`, a scope for `long-barrel`, and a canister for the last element obtained. See [player-rig.md](../rendering/player-rig.md).
 
 What the projectiles do is in [player-combat.md](player-combat.md), burn, poison and cold in [enemies.md](enemies.md).
 
-`drawItems(weights, count, isAvailable, random)` draws a rarity, then an item among those available, without repeating any. `rarityWeights` holds the chances: iron 60/33/7, gold 25/55/20, armory only common.
+`drawItems(count, isAvailable, random)` draws different items among those available, each with the same chance. `Game.canOfferItem` tells which ones are: neither held, nor waiting in the offer of another chest. The armorer follows the same rule (see [progression.md](progression.md)).
 
-`ItemOffers` queues the choices: one panel at a time, one item taken from each. The player may also leave the items of a panel (`declineItem`): they are lost, nothing replaces them, and the chest counts as having given its item. The choices are dropped when the player dies.
+`ItemOffers` queues the choices: one panel at a time, one item taken from each. The player may also leave the items of a panel (`declineItem`): they are lost, nothing replaces them, and the chest counts as having given its item. An item obtained elsewhere leaves the offers that wait. The choices are dropped when the player dies.
 
 ## Adding an item
 

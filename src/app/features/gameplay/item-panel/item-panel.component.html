@@ -2,12 +2,10 @@
 <h1 tabindex="-1" autofocus>{{ i18n.t(items().length > 1 ? 'itemPanel.choice' : 'itemPanel.found') }}</h1>
 <div class="items">
     @for (item of items(); track item.id) {
-        <article [style.border-color]="rarityColors[item.rarity]">
+        <article>
             <gg-icon [name]="item.id" />
             <h2>{{ i18n.t(`item.${item.id}.name`) }}</h2>
-            <div class="rarity" [style.color]="rarityColors[item.rarity]">{{ i18n.t(`rarity.${item.rarity}`) }}</div>
             <p>{{ i18n.t(`item.${item.id}.effect`) }}</p>
-            <div class="count">{{ i18n.t('itemPanel.count', { count: item.count, max: item.maxCount }) }}</div>
             <button gg-button type="button" [attr.aria-label]="i18n.t('itemPanel.takeLabel', { item: i18n.t(`item.${item.id}.name`) })" (click)="take($index)">
                 {{ i18n.t('itemPanel.take') }}
             </button>

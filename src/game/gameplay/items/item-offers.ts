@@ -1,7 +1,7 @@
 import type { ItemId } from './item-definitions';
 
 interface ItemOffer {
-    readonly items: readonly ItemId[];
+    items: readonly ItemId[];
     /** Milliseconds before the offer is shown. */
     delay: number;
 }
@@ -20,6 +20,17 @@ export class ItemOffers {
         if (items.length > 0) {
             this.offers.push({ items, delay });
         }
+    }
+
+    /** The item is in an offer that waits for a choice. */
+    has(item: ItemId) {
+        return this.offers.some(({ items }) => items.includes(item));
+    }
+
+    /** Takes an item obtained elsewhere out of the offers. */
+    remove(item: ItemId) {
+        this.offers.forEach(offer => offer.items = offer.items.filter(candidate => candidate !== item));
+        this.offers = this.offers.filter(({ items }) => items.length > 0);
     }
 
     update(deltaTime: number) {

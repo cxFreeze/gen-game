@@ -7,7 +7,7 @@ import { MenuRuntime } from '../../../game/runtime/menu-runtime';
 
 export type { GameStats } from '../../../game/runtime/game-stats.interface';
 export type {
-    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, PlayerProfile, RunSnapshot, UiCommand, UiInteraction, UpgradeShopInteraction, WorldAnchor,
+    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, PlayerProfile, RunSnapshot, UiCommand, UiInteraction, UpgradeShopInteraction, WorldAnchor,
 } from '../../../game/runtime/game-runtime';
 export { createPlayerProfile } from '../../../game/runtime/game-runtime';
 

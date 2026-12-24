@@ -4,29 +4,25 @@ import { getRifleAccessories } from './rifle-accessories';
 
 const heartContainerHealth = 10;
 
-/** What the player holds until the end of the run: the items and the heart containers. */
+/** What the player holds until the end of the run: the items, each of them once, and the heart containers. */
 export class Inventory {
-    /** In the order they were first obtained. */
-    private readonly counts = new Map<ItemId, number>();
+    /** In the order they were obtained. */
+    private readonly heldItems = new Set<ItemId>();
     private heartContainers = 0;
 
     /** `onChanged` is called when the modifiers have changed. */
     constructor(private readonly onChanged: () => void) {}
 
-    getCount(item: ItemId) {
-        return this.counts.get(item) ?? 0;
+    has(item: ItemId) {
+        return this.heldItems.has(item);
     }
 
-    canAdd(item: ItemId) {
-        return this.getCount(item) < itemDefinitions[item].maxCount;
-    }
-
-    /** Returns false when every copy is already held. */
+    /** Returns false when the item is already held. */
     add(item: ItemId): boolean {
-        if (!this.canAdd(item)) {
+        if (this.has(item)) {
             return false;
         }
-        this.counts.set(item, this.getCount(item) + 1);
+        this.heldItems.add(item);
         this.onChanged();
         return true;
     }
@@ -38,20 +34,17 @@ export class Inventory {
     }
 
     get items() {
-        return [...this.counts].map(([id, count]) => ({ id, count, rarity: itemDefinitions[id].rarity }));
+        return [...this.heldItems].map(id => ({ id }));
     }
 
     get rifleAccessories() {
-        return getRifleAccessories([...this.counts.keys()]);
+        return getRifleAccessories([...this.heldItems]);
     }
 
     get modifiers(): StatModifier[] {
-        const modifiers: StatModifier[] = [{ stat: 'health', add: this.heartContainers * heartContainerHealth }];
-        for (const [id, count] of this.counts) {
-            for (let copy = 0; copy < count; copy++) {
-                modifiers.push(...itemDefinitions[id].modifiers);
-            }
-        }
-        return modifiers;
+        return [
+            { stat: 'health', add: this.heartContainers * heartContainerHealth },
+            ...[...this.heldItems].flatMap(item => itemDefinitions[item]),
+        ];
     }
 }

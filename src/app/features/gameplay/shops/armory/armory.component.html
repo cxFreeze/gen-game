@@ -4,11 +4,11 @@
     <div class="rule">{{ i18n.t('shop.armory.rule') }}</div>
     <div class="items">
         @for (item of offer.items; track item.id) {
-            <article [style.border-color]="rarityColors[item.rarity]">
+            <article>
                 <gg-icon [name]="item.id" />
                 <h2>{{ i18n.t(`item.${item.id}.name`) }}</h2>
                 <p>{{ i18n.t(`item.${item.id}.effect`) }}</p>
-                <button gg-button type="button" [disabled]="!item.canChoose" (click)="choose($index)"
+                <button gg-button type="button" (click)="choose($index)"
                     [attr.aria-label]="i18n.t('itemPanel.takeLabel', { item: i18n.t(`item.${item.id}.name`) })">
                     {{ i18n.t('itemPanel.take') }}
                 </button>

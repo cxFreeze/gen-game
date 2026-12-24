@@ -29,12 +29,12 @@ h2 {
 
 article {
     display: grid;
-    grid-template-rows: auto auto auto 1fr auto auto;
+    grid-template-rows: auto auto 1fr auto;
     justify-items: center;
     gap: var(--size-100);
     width: 15rem;
     padding: var(--size-250);
-    border: var(--size-025) solid;
+    border: var(--size-025) solid var(--border-color);
     border-radius: var(--size-100);
 }
 
@@ -42,15 +42,6 @@ gg-icon {
     --icon-size: var(--size-1000);
 }
 
-.rarity {
-    text-transform: uppercase;
-}
-
 p {
     margin: 0;
-}
-
-.count {
-    color: var(--neutral-light);
-    font-size: var(--size-175);
 }

@@ -15,6 +15,7 @@ export const playerConfig = {
         shieldCapacity: 0,
         projectileCount: 1,
         criticalChance: 0,
+        doubleShotChance: 0,
         piercing: 0,
         ricochets: 0,
         explosionDamage: 0,
@@ -24,7 +25,7 @@ export const playerConfig = {
         frost: 0,
         crystalGain: 1,
         heartChance: 1,
-        lifeSteal: 0,
+        recoveryChance: 0,
     } satisfies PlayerStats,
     /** Limits that no upgrade or item can exceed. */
     limits: {
@@ -41,9 +42,11 @@ export const playerConfig = {
         /** Damage of each projectile, for shots of 1, 2, 3 then 4 projectiles. */
         damageRatios: [1, 0.7, 0.55, 0.45],
         criticalDamage: 2,
+        /** Angle between a shot and its repetition: half the spread, so that every projectile can be seen. */
+        doubleShotAngle: 4 * Math.PI / 180,
     },
-    /** Enemies to defeat for each life steal. */
-    lifeStealInterval: 20,
+    /** Health restored by a defeated enemy, when the draw succeeds. */
+    recoveryHealth: 5,
     hitRadius: 6,
     /** Turn speeds of the body, in radians per second: toward the movement, and toward the aim. */
     movingTurnSpeed: 8,

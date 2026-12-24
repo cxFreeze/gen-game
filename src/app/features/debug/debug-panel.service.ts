@@ -7,11 +7,11 @@ type EnemyType = typeof enemyTypes[number];
 /** The places to teleport to, in the order of the buttons. */
 const placeTargets = ['camp', 'occupiedHamlet', 'peacefulHamlet', 'town', 'lair'] as const;
 type PlaceTarget = typeof placeTargets[number];
-/** The items that can be given, from the most common to the rarest. */
+/** The items that can be given. */
 const itemIds = [
     'heavy-slugs', 'oiled-bolt', 'long-barrel', 'hollow-points', 'light-stock', 'lucky-clover',
-    'twin-barrel', 'piercing-rounds', 'ember-rounds', 'venom-rounds', 'frost-rounds', 'ricochet', 'swivel-harness', 'vampire-beak',
-    'explosive-tips', 'homing-feathers', 'aegis-core', 'overclock',
+    'twin-barrel', 'piercing-rounds', 'ember-rounds', 'venom-rounds', 'frost-rounds', 'ricochet', 'swivel-harness', 'first-aid-kit',
+    'explosive-tips', 'homing-feathers', 'reinforced-plate', 'overclock',
 ] satisfies ReadonlyArray<HudItem['id']>;
 /** The villagers to teleport to. */
 const npcIds = ['barnaby', 'ozric', 'berta', 'fred', 'pip', 'rusty'] satisfies ReadonlyArray<WorldAnchor['npc']>;

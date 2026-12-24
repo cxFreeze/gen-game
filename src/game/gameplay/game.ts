@@ -14,11 +14,10 @@ import { distance2D, type Point2D } from '../math/geometry';
 import { Random } from '../math/random';
 import { RunState } from './run/run-state';
 import { Inventory } from './items/inventory';
-import { isItemId, itemDefinitions, type ItemId } from './items/item-definitions';
+import { isItemId, type ItemId } from './items/item-definitions';
 import { drawItems } from './items/item-draw';
 import { ItemOffers } from './items/item-offers';
 import { LootSystem } from './loot/loot-system';
-import { rarityWeights } from './loot/loot-tables';
 import { isChestKind, isPickupKind } from './loot/loot-config';
 import { NpcSystem } from './npcs/npc-system';
 import { ArmoryOffer } from './progression/armory-offer';
@@ -36,7 +35,7 @@ export { createPlayerProfile };
 export type { PlayerProfile };
 export type { UiCommand } from './ui/ui-command.interface';
 export type {
-    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, OfferedItem, RunSnapshot, UiInteraction, UiSnapshot, UpgradeShopInteraction,
+    ArmoryInteraction, DebugSnapshot, DialogueInteraction, GameEvent, HudItem, HudSnapshot, RunSnapshot, UiInteraction, UiSnapshot, UpgradeShopInteraction,
 } from './ui/ui-snapshot.interface';
 
 /** The roll gauge is published in steps rather than on every frame. */
@@ -90,6 +89,7 @@ export class Game {
                 this.run.recordCrystals(amount);
                 this.addCrystals(amount);
             },
+            canOfferItem: item => this.canOfferItem(item),
             offerItems: (items, delay) => this.offers.add(items, delay),
             onEvent: event => {
                 this.events.push(event);
@@ -121,7 +121,7 @@ export class Game {
         this.world.update(this.player.position, 0);
         this.npcs = new NpcSystem(view, {
             getProfile: () => this.profile,
-            hasArmoryOffer: () => !this.armory.hasChosen,
+            hasArmoryOffer: () => this.getArmoryItems().length > 0,
             onIntroSeen: () => this.profile = { ...this.profile, hasSeenIntro: true },
         });
         this.applyModifiers();
@@ -223,7 +223,7 @@ export class Game {
                 this.giveItem(isItemId(command.item) ? command.item : null);
                 break;
             case 'debugGiveRandomItem': {
-                const [item = null] = drawItems(rarityWeights.gold, 1, id => this.inventory.canAdd(id), this.debugRandom);
+                const [item = null] = drawItems(1, id => !this.inventory.has(id), this.debugRandom);
                 this.giveItem(item);
                 break;
             }
@@ -311,8 +311,18 @@ export class Game {
 
     private giveItem(item: ItemId | null) {
         if (item && this.inventory.add(item)) {
+            this.offers.remove(item);
             this.events.push({ type: 'item-obtained', item });
         }
+    }
+
+    /** An item is unique: neither held, nor waiting in the offer of a chest. */
+    private canOfferItem(item: ItemId) {
+        return !this.inventory.has(item) && !this.offers.has(item);
+    }
+
+    private getArmoryItems() {
+        return this.armory.getItems(item => this.canOfferItem(item));
     }
 
     private addCrystals(amount: number) {
@@ -334,7 +344,7 @@ export class Game {
     }
 
     private chooseArmoryItem(index: number) {
-        const item = this.armory.choose(index, id => this.inventory.canAdd(id));
+        const item = this.armory.choose(index, id => this.canOfferItem(id));
         if (item) {
             this.giveItem(item);
             this.npcs.onArmoryItemChosen();
@@ -351,13 +361,7 @@ export class Game {
         if (!items) {
             return this.getConversation();
         }
-        return {
-            kind: 'item',
-            items: items.map(id => {
-                const { rarity, maxCount } = itemDefinitions[id];
-                return { id, rarity, count: this.inventory.getCount(id), maxCount };
-            }),
-        };
+        return { kind: 'item', items: items.map(id => ({ id })) };
     }
 
     private getConversation(): UiInteraction | null {
@@ -372,16 +376,7 @@ export class Game {
         if (service === 'upgrades') {
             return { kind: 'shop', npc, service, upgrades: this.getUpgradeStates() };
         }
-        return {
-            kind: 'shop',
-            npc,
-            service,
-            items: this.armory.items.map(id => ({
-                id,
-                rarity: itemDefinitions[id].rarity,
-                canChoose: this.armory.canChoose(id, item => this.inventory.canAdd(item)),
-            })),
-        };
+        return { kind: 'shop', npc, service, items: this.getArmoryItems().map(id => ({ id })) };
     }
 
     private getUpgradeStates() {
@@ -461,7 +456,7 @@ export class Game {
             npcs: this.npcs.getDebugNpcs({ x, y: z }),
             interaction: this.getInteraction(),
             upgrades: this.getUpgradeStates(),
-            armory: { items: this.armory.items, hasChosen: this.armory.hasChosen },
+            armory: { items: this.getArmoryItems(), hasChosen: this.armory.hasChosen },
             hasSeenIntro: this.profile.hasSeenIntro,
         };
     }

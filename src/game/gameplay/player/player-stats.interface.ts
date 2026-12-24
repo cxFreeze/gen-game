@@ -10,8 +10,10 @@ export interface PlayerStats extends CharacterStats {
     shieldCapacity: number;
     /** Projectiles that leave with each shot. */
     projectileCount: number;
-    /** Chance, from 0 to 1, that a projectile deals double damage. */
+    /** Chance, from 0 to 1, that a projectile is a critical hit. */
     criticalChance: number;
+    /** Chance, from 0 to 1, that a shot leaves twice. */
+    doubleShotChance: number;
     /** Enemies that a projectile passes through before it stops. */
     piercing: number;
     /** Times a projectile bounces to another enemy. */
@@ -27,8 +29,8 @@ export interface PlayerStats extends CharacterStats {
     /** Factors on the crystals collected and on the chances of finding hearts. */
     crystalGain: number;
     heartChance: number;
-    /** Health restored each time enough enemies are defeated. */
-    lifeSteal: number;
+    /** Chance, from 0 to 1, that a defeated enemy restores a little health. */
+    recoveryChance: number;
 }
 
 /** One effect on one statistic. Upgrades and items each produce a list of them. */
@@ -36,6 +38,6 @@ export interface StatModifier {
     readonly stat: keyof PlayerStats;
     /** Fixed bonus, applied before every multiplier. */
     readonly add?: number;
-    /** Factor: 1.2 for +20%, 0.88 for -12%. */
+    /** Factor: 1.2 for +20%, 0.8 for -20%. */
     readonly multiply?: number;
 }

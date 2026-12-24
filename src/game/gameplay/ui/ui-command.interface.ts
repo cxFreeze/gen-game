@@ -29,7 +29,7 @@ export type DebugCommand =
     | { readonly type: 'debugKillEnemies', readonly radius: number }
     /** Takes every enemy away without killing it. */
     | { readonly type: 'debugRemoveEnemies' }
-    /** Puts an item in the inventory, without a panel. Nothing happens when every copy is already held. */
+    /** Puts an item in the inventory, without a panel. Nothing happens when it is already held. */
     | { readonly type: 'debugGiveItem', readonly item: ItemId }
     | { readonly type: 'debugGiveRandomItem' }
     | { readonly type: 'debugAddCrystals', readonly amount: number }

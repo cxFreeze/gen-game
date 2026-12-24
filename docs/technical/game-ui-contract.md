@@ -17,7 +17,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 |---|---|---|
 | `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt | Zeros and empty values |
 | `runState$` | `status`: `playing`, `dead`, or `victory`; `summary`: `null` while playing, otherwise `day`, `duration` (ms), `enemiesDefeated`, `placesCleared`, `crystalsEarned`, `items`, `isNewRecord` (a victory faster than all those before; the best time itself is in the profile) | `playing`, `null` |
-| `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
+| `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`) | `null` |
 | `profile$` | Profile to save | `null` |
 | `worldAnchors$` | Labels of the NPCs on screen: `npc`, and `x`, `y` as fractions of the canvas from its top left corner. Not a signal: it can change on every frame | Empty |
 | `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies or the boss dies (`place`: `town`, `hamlet`, `camp` or `lair`; the position is its center; the interface does not show it); `{ type: 'boss-defeated' }`; `{ type: 'item-obtained', item }`; `{ type: 'chest-opened', chest }` | — |
@@ -25,7 +25,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 - The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
 - `rollCharge` is 0 during a roll, then rises in steps of 0.05 and reaches 1 when the next roll is ready.
-- `items` lists the items of the run (`id`, `rarity`, `count`) in the order they were obtained. `prompt` is `talk` close to an NPC, `open` next to a closed chest, and `null` during a conversation.
+- `items` lists the items of the run (`id`) in the order they were obtained, each of them once. `prompt` is `talk` close to an NPC, `open` next to a closed chest, and `null` during a conversation.
 - While `interaction$` holds an `item`, the runtime pauses the simulation. The pause of the user is separate.
 - `profile$` emits at each crystal collected, so that it is saved at once.
 - While it holds a `dialogue` or a `shop`, the runtime suspends the player's commands and the simulation keeps running.
@@ -38,7 +38,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 |---|---|
 | `dialogue` | `npc`, `dialogue` (identifier of what is said), `params` (`day`), `service` that opens afterwards: `upgrades`, `armory` or `null` |
 | `shop`, `service: 'upgrades'` | `npc`, `upgrades`: for each one `id`, `level`, `maxLevel`, `effect` and `nextEffect` (named values for the text), `step` (`done`, `total`, or `null`), `cost`, `canPurchase`. `nextEffect` and `cost` are `null` at the maximum level |
-| `shop`, `service: 'armory'` | `npc`, `items` (`id`, `rarity`, `canChoose`) |
+| `shop`, `service: 'armory'` | `npc`, `items` (`id`), one to take |
 | `item` | `items` to choose from |
 
 The game starts with `GameRuntime.start(canvas, { profile })`.
@@ -55,7 +55,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'continueInteraction' }` | The last page has been read: opens the service of the NPC, or ends the conversation. |
 | `{ type: 'endInteraction' }` | Leaves the conversation or the shop at once. Closing the introduction of the mayor marks it as seen. |
 | `{ type: 'purchaseUpgrade', id }` | Buys a level of an upgrade. Refused without enough crystals or at the maximum level. |
-| `{ type: 'chooseArmoryItem', index }` | Takes one of the items of the armorer, for free. Refused once an item is chosen, or when the item is held at its maximum. |
+| `{ type: 'chooseArmoryItem', index }` | Takes one of the items of the armorer, for free. Refused once an item is chosen. |
 | `{ type: 'abandonRun' }` | Ends the run as a death does, without delay. `GameSessionService.abandonRun` sends it, then the interface starts a new session or goes to the main menu. |
 | `{ type: 'debugTeleportToNpc', npc }` | Moves the player in front of an NPC, close enough to talk. |
 | `{ type: 'debugResetIntro' }` | Sets `hasSeenIntro` to false: the introduction plays at the next start, or when talking to the mayor. |
@@ -72,8 +72,8 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'debugSpawnEnemyNearPlayer', enemy, isElite?, distance, direction? }` | Same, from the player. The direction is a world angle in radians, 0 (top of the screen) by default. |
 | `{ type: 'debugKillEnemies', radius }` | Kills the enemies within this distance of the player. |
 | `{ type: 'debugRemoveEnemies' }` | Removes every enemy without killing it. Those of the world come back when their chunk loads again. |
-| `{ type: 'debugGiveItem', item }` | Puts an item in the inventory, without a panel. Nothing happens when its maximum is reached. |
-| `{ type: 'debugGiveRandomItem' }` | Same with a random item, drawn as in a gold chest. |
+| `{ type: 'debugGiveItem', item }` | Puts an item in the inventory, without a panel. Nothing happens when it is already held. |
+| `{ type: 'debugGiveRandomItem' }` | Same with a random item, among those not held. |
 | `{ type: 'debugAddCrystals', amount }` | Adds crystals to the profile. |
 | `{ type: 'debugSpawnPickup', pickup, distance?, direction? }` | Drops a pickup near the player, 80 away by default. |
 | `{ type: 'debugSpawnChest', chest, distance?, direction? }` | Puts a chest near the player, 50 away by default. It opens after 0.5 s at the earliest. |
@@ -126,7 +126,7 @@ ggDebug.snapshot();
 //     stats: { damage: 10, fireRate: 2, projectileCount: 1, firingSpeed: 0.7, … },
 //   },
 //   crystals: 120,
-//   items: [{ id: 'twin-barrel', count: 1, rarity: 'rare' }],
+//   items: [{ id: 'twin-barrel' }],
 //   pickups: [{ kind: 'crystal-5', x: 5020, y: 310 }],
 //   chests: [{ kind: 'wood', x: 5500, y: 900, isOpen: false, isVisible: true }],
 //   enemyCount: 1,
@@ -171,6 +171,7 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 - `player.stats` gives every final statistic (`PlayerStats`): speeds in world units per second, `homing` in degrees, durations in milliseconds.
 - `pickups` lists those within 500 of the player. `chests` lists every chest that has appeared since the start of the run; `isVisible` means closed and in a loaded chunk.
 - `pickup` in the commands is `crystal-1`, `crystal-5`, `crystal-20`, `half-heart`, `heart`, `shield-shard` or `heart-container`; `chest` is `wood`, `iron`, `gold` or `boss`; `item` is an identifier of [loot-and-items.md](../gameplay/loot-and-items.md).
+- `armory.items` lists what the armorer would offer now: nothing once an item is chosen.
 - `player.region` and the `region` of a place are 1, 2 or 3.
 - `places` lists every place of the world: `kind` is `village`, `town`, `hamlet`, `camp` or `lair`; `status` is `peaceful`, `occupied` or `cleared`. `remainingEnemies` is known before the place loads. In the lair, the boss counts as one enemy.
 - `enemy` in the spawn commands is `blob`, `hopper`, `spitter`, `spiker`, `lancer` or `brute`.

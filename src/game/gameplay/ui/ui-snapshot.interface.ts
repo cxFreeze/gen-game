@@ -3,7 +3,7 @@ import type { BossPhase } from '../enemies/boss/boss-config';
 import type { BossAttackKind } from '../enemies/boss/boss-presentation.interface';
 import type { EnemyAttackPhase } from '../enemies/enemy-attack';
 import type { EnemyState } from '../enemies/enemy-brain';
-import type { ItemId, ItemRarity } from '../items/item-definitions';
+import type { ItemId } from '../items/item-definitions';
 import type { ChestKind, PickupKind } from '../loot/loot.interface';
 import type { DialogueId } from '../npcs/dialogues';
 import type { NpcId, NpcService } from '../npcs/npc.interface';
@@ -14,11 +14,9 @@ import type { EnemyAsset } from '../world/asset-types.interface';
 import type { PlaceKind, PlaceStatus } from '../world/place.interface';
 import type { Region } from '../world/regions';
 
-/** An item carried during the run. */
+/** An item, carried or offered. */
 export interface HudItem {
     readonly id: ItemId;
-    readonly rarity: ItemRarity;
-    readonly count: number;
 }
 
 export interface HudBoss {
@@ -75,7 +73,7 @@ export type UiInteraction =
     | UpgradeShopInteraction
     | ArmoryInteraction
     /** One of these items to take, with `takeItem`. The simulation is paused meanwhile. */
-    | { readonly kind: 'item', readonly items: readonly OfferedItem[] };
+    | { readonly kind: 'item', readonly items: readonly HudItem[] };
 
 /** What an NPC says: its pages belong to the interface. The simulation keeps running. */
 export interface DialogueInteraction {
@@ -100,22 +98,7 @@ export interface ArmoryInteraction {
     readonly npc: NpcId;
     readonly service: 'armory';
     /** One to take, free, with `chooseArmoryItem`. */
-    readonly items: readonly ArmoryItem[];
-}
-
-export interface ArmoryItem {
-    readonly id: ItemId;
-    readonly rarity: ItemRarity;
-    /** False once an item is chosen, or when this one is held at its maximum. */
-    readonly canChoose: boolean;
-}
-
-export interface OfferedItem {
-    readonly id: ItemId;
-    readonly rarity: ItemRarity;
-    /** Copies already held, and the most that can be. */
-    readonly count: number;
-    readonly maxCount: number;
+    readonly items: readonly HudItem[];
 }
 
 /** Something that happened once, as opposed to a lasting state. */
@@ -252,6 +235,7 @@ export interface DebugSnapshot {
     readonly npcs: readonly DebugNpc[];
     readonly interaction: UiInteraction | null;
     readonly upgrades: readonly UpgradeState[];
+    /** The items the armorer would offer now: none once one is chosen. */
     readonly armory: { readonly items: readonly ItemId[], readonly hasChosen: boolean };
     readonly hasSeenIntro: boolean;
 }

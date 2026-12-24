@@ -19,12 +19,7 @@
                     <li>
                         <gg-icon [name]="item.id" />
                         <div>
-                            <div [style.color]="rarityColors[item.rarity]">
-                                {{ i18n.t(`item.${item.id}.name`) }}
-                                @if (item.count > 1) {
-                                    ×{{ item.count }}
-                                }
-                            </div>
+                            <div>{{ i18n.t(`item.${item.id}.name`) }}</div>
                             <div class="effect">{{ i18n.t(`item.${item.id}.effect`) }}</div>
                         </div>
                     </li>

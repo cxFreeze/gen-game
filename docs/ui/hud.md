@@ -12,7 +12,7 @@
 | Boss name, health, and a notch at each phase | Top center, during the fight | `hud/boss-bar` |
 | Item obtained | Upper center, 2.5 s each, one after the other | `hud/announcement` |
 | `E — Talk`, `E — Open` | Bottom center | `hud/interaction-prompt` |
-| Items of the run, with their count | Bottom left | `hud/item-bar` |
+| Items of the run | Bottom left | `hud/item-bar` |
 | Red edges after a hit | Whole screen | `damage-vignette` |
 | Name and role of the NPCs | Above their heads | `world-labels` |
 
