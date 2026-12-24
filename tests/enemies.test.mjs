@@ -157,29 +157,38 @@ test('an enemy entering combat calls the close members of its group only', () =>
     assert.deepEqual([caller, close, distant, stranger].map(enemy => enemy.state.state), ['alert', 'alert', 'idle', 'idle']);
 });
 
-test('beyond its leash an enemy goes home without attacking, then recovers all its health', () => {
+test('an enemy follows the player however far from its spawn point, and only forgets a player far from itself', () => {
     const { player, spawn, play, hit, shots } = createField();
     const enemy = spawn('blob', 0, 150);
     const home = { ...enemy.body.position };
     hit(enemy.body, 10);
     const { health } = enemy.state;
-    let farthest = 0;
-    play(28000, () => {
+    play(40000, () => {
         // The player stays just ahead.
-        if (enemy.state.state === 'engage') {
-            player.position = { ...enemy.body.position, x: enemy.body.position.x - 190 };
-        }
-        farthest = Math.max(farthest, distance(enemy.body.position, home));
+        player.position = { ...enemy.body.position, x: enemy.body.position.x - 190 };
     });
+    assert.equal(enemy.state.state, 'engage');
+    assert.ok(distance(enemy.body.position, home) > 700, `only went ${distance(enemy.body.position, home)} away`);
+    assert.equal(enemy.state.health, health);
+
+    // The player runs away: the enemy forgets it, heals at once, and walks home without attacking.
+    const far = { ...enemy.body.position };
+    player.position = { x: far.x - 3000, y: 0, z: far.z };
+    play(enemyConfig.lostDelay + 500);
     assert.equal(enemy.state.state, 'return');
-    assert.ok(farthest > 400 && farthest < enemyConfig.leashDistance + 5, `went ${farthest} away`);
-    assert.equal(enemy.state.health, health, 'It only recovers at home');
+    assert.equal(enemy.state.health, enemy.state.maxHealth, 'It recovers as soon as it gives up');
+    assert.ok(distance(enemy.body.position, home) > 600, 'It is still far from home');
     const shotCount = shots.length;
-    player.position = { x: home.x - 3000, y: 0, z: home.z };
-    play(30000);
-    assert.equal(shots.length, shotCount);
+
+    // On its way home, it fights again a player who comes back.
+    player.position = { ...enemy.body.position, x: enemy.body.position.x - 100 };
+    play(enemyConfig.alertDuration + 500);
+    assert.equal(enemy.state.state, 'engage');
+
+    player.position = { x: far.x - 5000, y: 0, z: far.z };
+    play(60000);
+    assert.ok(shots.length >= shotCount);
     assert.ok(['idle', 'wander'].includes(enemy.state.state));
-    assert.equal(enemy.state.health, enemy.state.maxHealth);
     assert.ok(distance(enemy.body.position, home) <= EnemyTypes.blob.wanderRadius);
 });
 

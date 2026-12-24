@@ -16,8 +16,6 @@ export const enemyConfig = {
     /** Beyond this many times its detection range for `lostDelay`, an enemy forgets the player. */
     lostRatio: 1.8,
     lostDelay: 4000,
-    /** Farthest a chasing enemy goes from its spawn point. */
-    leashDistance: 500,
     /** An enemy that enters combat calls the members of its group within this distance. */
     groupAlertDistance: 150,
     /** Close enough to the spawn point to be home. */

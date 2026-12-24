@@ -33,7 +33,7 @@ export interface EnemyFrameTime {
 const ground = ({ x, z }: Position) => ({ x, y: z });
 const directionTo = (from: Position, to: Position) => Math.atan2(to.x - from.x, to.z - from.z);
 
-/** Decides what an enemy does: idle ⇄ wander → alert → engage → return → idle. */
+/** Decides what an enemy does: idle ⇄ wander → alert → engage → return → idle. A fight can start again on the way home. */
 export class EnemyBrain {
     private currentState: EnemyState = 'idle';
     private stateTime = 0;
@@ -81,6 +81,7 @@ export class EnemyBrain {
         switch (this.currentState) {
             case 'idle':
             case 'wander':
+            case 'return':
                 if (this.shouldEnterCombat(target, isProvoked)) {
                     this.enter('alert', enemyConfig.alertDuration);
                     this.body.onCombatStarted();
@@ -89,8 +90,11 @@ export class EnemyBrain {
                 else if (this.currentState === 'idle') {
                     this.updateIdle(target, time);
                 }
-                else {
+                else if (this.currentState === 'wander') {
                     this.updateWander(target, time);
+                }
+                else {
+                    this.updateReturn(target, time);
                 }
                 break;
             case 'alert':
@@ -98,9 +102,6 @@ export class EnemyBrain {
                 break;
             case 'engage':
                 this.updateEngage(target, surroundAngle, time);
-                break;
-            case 'return':
-                this.updateReturn(target, time);
                 break;
         }
     }
@@ -164,9 +165,9 @@ export class EnemyBrain {
         if (isAtSafeZoneLimit(ground(this.body.position))) {
             return true;
         }
+        // Only the distance to the player counts, never the distance to the spawn point.
         return !this.attack.isCommitted && (target.isDead
             || isInSafeZone(ground(target.position))
-            || distanceBetween(this.body.position, this.home) > enemyConfig.leashDistance
             || this.lostTime >= enemyConfig.lostDelay);
     }
 
@@ -204,6 +205,8 @@ export class EnemyBrain {
     private updateEngage(target: EnemyTarget, surroundAngle: number | null, time: EnemyFrameTime) {
         if (this.shouldLeaveCombat(target, time.elapsed)) {
             this.attack.cancel();
+            // Forgetting the player heals at once, wherever the enemy is.
+            this.body.recover();
             const distance = distanceBetween(this.body.position, this.home);
             this.enter('return', distance / Math.max(1, this.body.speed) * 1000 * enemyConfig.maxReturnRatio);
             return;
@@ -233,7 +236,6 @@ export class EnemyBrain {
     private updateReturn(target: EnemyTarget, time: EnemyFrameTime) {
         this.walkTo(this.home, this.body.speed, target, time);
         if (distanceBetween(this.body.position, this.home) <= enemyConfig.homeDistance || this.stateTime >= this.stateDuration) {
-            this.body.recover();
             this.rest();
         }
     }

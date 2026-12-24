@@ -27,17 +27,17 @@ Speeds are in world units per second. The cooldown starts with the strike, or at
 
 ## States
 
-`EnemyBrain` runs one state at a time: `idle` ⇄ `wander` → `alert` → `engage` → `return` → `idle`.
+`EnemyBrain` runs one state at a time: `idle` ⇄ `wander` → `alert` → `engage` → `return` → `idle`. A fight can also start again from `return`.
 
 - **`idle`**: still for 3 to 7 s. Then 40% chance to walk, otherwise another rest.
 - **`wander`**: walks, at 60% of its speed, to a point within the wander radius of its spawn point. It never leaves that radius.
 - **`alert`**: turns to the player for 0.4 s.
 - **`engage`**: the behavior of the type.
-- **`return`**: walks home without attacking and ignores everything, then recovers all its health, which hides its health bar. An enemy that cannot get home in three times the expected duration settles where it is.
+- **`return`**: recovers all its health at once, which hides its health bar, then walks home without attacking. It enters combat again like a resting enemy. An enemy that cannot get home in three times the expected duration settles where it is.
 
 **Enters combat** when the player is seen within the detection range, is within 60% of it even unseen, hurts the enemy, or when a member of its group enters combat within 150.
 
-**Leaves combat** when the player is dead or in the safe zone, when the enemy is more than 500 from its spawn point or reaches the safe zone, or after 4 s with the player beyond 1.8 × the detection range. A dash that has started runs to its end first, except at the safe zone.
+**Leaves combat** when the player is dead or in the safe zone, when the enemy reaches the safe zone, or after 4 s with the player beyond 1.8 × the detection range. The distance to its spawn point never counts: an enemy follows the player as far as it goes. A dash that has started runs to its end first, except at the safe zone.
 
 Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 
@@ -101,7 +101,7 @@ Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 Gameplay describes, rendering draws (`enemy-presentation.interface.ts`).
 
 - `EnemyAppearance`, given once to `GameView.createEnemy`: `type`, `isElite`, `scale` (1 or 1.4), `radius` (`scale` included).
-- `EnemyBody.showRecovery`, called when an enemy that returned home gets all its health back: its health bar disappears.
+- `EnemyBody.showRecovery`, called when an enemy forgets the player and gets all its health back: its health bar disappears.
 - `EnemyPresentation`, given to `EnemyBody.present` on every frame of a living enemy: `motion`, `motionProgress`, `movementSpeed`, `status` (the effect to show, or `null`), and `attack` (`kind`, `phase`, `progress`, `direction`, `isDirectionLocked`, `length`). The meaning of each field is documented in the file.
 
 `EnemyView` (`rendering/characters/enemy-view.ts`) is a `MonsterView`, like the boss: an invisible cylinder with the model as its child. The cylinder moves, collides, blocks the view and gives the hit radius; the model is only decoration. Against the scenery, it uses 70% of its radius, so that big enemies can walk between trees. The animations, the ground announcements and the elite crown are described in [enemy-animation.md](../rendering/enemy-animation.md).

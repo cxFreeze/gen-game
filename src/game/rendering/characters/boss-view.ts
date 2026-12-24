@@ -8,6 +8,7 @@ import { GroundMarksView } from '../effects/ground-marks-view';
 import type { GamePresentation } from '../game-presentation';
 import { BossAnimator } from './boss-animator';
 import { statusTints } from './enemy-view';
+import { JellyPlugin } from './jelly-plugin';
 import { maxFrameTime, MonsterView } from './monster-view';
 
 interface PhaseLook {
@@ -44,6 +45,8 @@ export class BossView extends MonsterView implements BossBody {
 
     constructor(name: string, radius: number, position: Position, presentation: GamePresentation) {
         const asset = AssetManager.getEnemyAsset('kingBlob');
+        // Before the instance is created.
+        JellyPlugin.enable(asset.mesh);
         super(name, { asset, radius, scale: 1, color: phaseLooks[1].color, flashColor }, position, presentation);
         this.animator = new BossAnimator(this.visual, asset.scale);
         this.marks = new GroundMarksView(name, GameRuntime.scene);
@@ -73,6 +76,14 @@ export class BossView extends MonsterView implements BossBody {
             }
         }
         this.setTint(this.tint);
+    }
+
+    /** A shot shakes the body; an effect that burns or poisons does not. */
+    override showDamage(previousHealth: number, currentHealth: number, maxHealth: number, isOverTime = false) {
+        if (!isOverTime && currentHealth < previousHealth) {
+            this.animator.hit();
+        }
+        super.showDamage(previousHealth, currentHealth, maxHealth, isOverTime);
     }
 
     setAirborne(isAirborne: boolean) {

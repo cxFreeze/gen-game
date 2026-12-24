@@ -595,7 +595,7 @@ test('an attack is announced on the ground during its windup only, and never blo
     enemy.dispose();
 });
 
-test('the health bar of an enemy that has recovered at home disappears', t => {
+test('the health bar of an enemy that has recovered disappears', t => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     t.after(() => engine.dispose());

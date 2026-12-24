@@ -52,7 +52,10 @@ An instance of `enemies/elite-crown.glb`, child of the visual, so it follows its
 
 `BossView` (`characters/boss-view.ts`) shares its body with the enemies (`MonsterView`) and gets a `BossPresentation` on every frame.
 
-- **Shape** (`boss-animator.ts`): slumped and breathing slowly when asleep, short jump when waking, trembling at a change of phase, then one shape per attack. The body follows its target shape smoothly, except in a jump. Each volley makes it swell.
+- **Shape** (`boss-animator.ts`): slumped and breathing slowly when asleep, short jump when waking, trembling at a change of phase, then one shape per attack, each with a preparation and a release: it gathers itself and swells before a ring, leans back then throws itself forward for a fan, spins tilted like a top, springs up when its servants come out.
+- **Jelly**: no shape is set directly. Each one is a target that the body reaches through a damped spring, so it goes past it and wobbles (`shapeSpring`). Only a jump follows its own curve, and the wobble starts at the landing.
+- **Lean** (`jelly-plugin.ts`): a material plugin moves the vertices sideways, more and more toward the top, by a value given per instance. The base stays still and the body bends, which scaling and rotating a rigid mesh cannot do. At rest the top slowly circles around the base; a softer spring (`leanSpring`) keeps it a little late.
+- **Kicks**: a shot received flattens the body and pushes its top back, a volley sent pushes it back too, and a landing shakes it. They change the speed of the springs, within limits, so a fast rifle does not shake the body apart. Damage over time does not kick.
 - **Color**: the model is dark green (phase 1). A pulsing tint turns it yellow-green (phase 2), then red (phase 3). It replaces 60% of the color at most, so that the crown and the teeth stay readable. An effect such as burn is mixed with it.
 - **Circles** (`effects/ground-marks-view.ts`): landing of a jump and drops of the rain. The edge shows the whole area, and a disc fills it until the impact. The meshes are reused; the material is the one of the other marks. A falling drop is an instance of its projectile.
 - **Wall** (`effects/arena-wall-view.ts`): a translucent ring that rises in 0.6 s and falls in 0.8 s. It is only a picture: gameplay stops the player and the enemies.
