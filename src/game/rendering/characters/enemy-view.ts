@@ -34,7 +34,7 @@ const crownPlacements: Readonly<Record<EnemyAsset, CrownPlacement>> = {
     // Between the spikes.
     spiker: { height: 1.66, forward: 0, scale: 1.1 },
     // Behind the brow.
-    lancer: { height: 1.24, forward: -0.08, scale: 1 },
+    lancer: { height: 1.24, forward: -0.12, scale: 1 },
     // Over the top of the shell.
     brute: { height: 2.85, forward: -0.1, scale: 1.6 },
 };

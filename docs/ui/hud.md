@@ -10,13 +10,14 @@
 | Roll charge | Under the hearts | `hud/roll-gauge` |
 | Crystals | Top right, under the FPS counter | `hud/crystal-counter` |
 | Boss name, health, and a notch at each phase | Top center, during the fight | `hud/boss-bar` |
-| Place cleared, item obtained | Upper center, 2.5 s each, one after the other | `hud/announcement` |
+| Item obtained | Upper center, 2.5 s each, one after the other | `hud/announcement` |
 | `E — Talk`, `E — Open` | Bottom center | `hud/interaction-prompt` |
 | Items of the run, with their count | Bottom left | `hud/item-bar` |
 | Red edges after a hit | Whole screen | `damage-vignette` |
 | Name and role of the NPCs | Above their heads | `world-labels` |
 
 - The keys are not on the HUD: they are listed in the pause menu.
+- A cleared place is not announced: its chest appears, and that is enough.
 - Nothing on screen points to a direction: no arrow, no compass, no map.
 - Labels never speak to the player: see [translation.md](translation.md).
 

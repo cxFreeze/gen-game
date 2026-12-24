@@ -34,7 +34,7 @@ export class Player extends Character {
     private hasMoved = false;
     private isPassing = false;
     private aimDirection = 0;
-    /** Milliseconds left of the aiming stance: the body faces the aim and walks at its firing speed. */
+    /** Milliseconds left of the aiming stance, in which the body faces the aim. */
     private aimHold = 0;
     /** Milliseconds of invulnerability left after a hit. */
     private hitProtection = 0;
@@ -97,10 +97,11 @@ export class Player extends Character {
         this.hitProtection = Math.max(0, this.hitProtection - deltaTime);
         this.shield.update(deltaTime, this.stats.shieldCapacity);
 
-        // Releasing the trigger between two shots must not give the full speed back.
+        // The stance lasts a moment after the trigger, so that the body does not swing between two shots.
         this.aimHold = commands.isFiring ? playerConfig.aimHold : Math.max(0, this.aimHold - deltaTime);
         const isAiming = this.aimHold > 0;
-        const movementSpeed = this.stats.speed * 30 * (isAiming ? this.stats.firingSpeed : 1);
+        // The speed only depends on the trigger: it comes back the moment it is released.
+        const movementSpeed = this.stats.speed * 30 * (commands.isFiring ? this.stats.firingSpeed : 1);
         const movement = getPlayerMovement(commands, movementSpeed, deltaTime);
         const movementDirection = movement && getDirectionRotation(movement.direction);
         if (commands.rollPressed && this.roll.start(movementDirection ?? this.rotation)) {

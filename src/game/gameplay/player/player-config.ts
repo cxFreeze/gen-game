@@ -10,7 +10,7 @@ export const playerConfig = {
         fireRate: 2,
         projectileSpeed: 10,
         range: 250,
-        firingSpeed: 0.6,
+        firingSpeed: 0.7,
         rollCooldown: 1100,
         shieldCapacity: 0,
         projectileCount: 1,
@@ -48,7 +48,7 @@ export const playerConfig = {
     /** Turn speeds of the body, in radians per second: toward the movement, and toward the aim. */
     movingTurnSpeed: 8,
     aimTurnSpeed: 540 * Math.PI / 180,
-    /** After the trigger is released, the player keeps facing its aim, and its firing speed, for this long. */
+    /** After the trigger is released, the player keeps facing its aim for this long. Its speed comes back at once. */
     aimHold: 400,
     roll: {
         distance: 65,

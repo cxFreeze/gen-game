@@ -43,7 +43,8 @@ A projectile is orange with burn, green with poison and light blue with cold. Wi
 
 A shot leaves in the direction of the aim, whatever the direction of the body.
 
-- **Aiming stance**: while the trigger is held, and 0.4 s after (`aimHold`), the player walks at its `firingSpeed` (60% of its speed) and its body turns toward the aim, at 540° per second at most. It can therefore walk backward or sideways. The 0.4 s keep a player who taps the trigger from walking at full speed.
+- **Speed**: while the trigger is held, the player walks at its `firingSpeed` (70% of its speed). The full speed comes back the moment the trigger is released.
+- **Aiming stance**: while the trigger is held, and 0.4 s after (`aimHold`), the body turns toward the aim, at 540° per second at most. The player can therefore walk backward or sideways. The 0.4 s keep the body from swinging between two shots.
 - Otherwise: a moving body turns toward the movement, a still one toward the aim.
 - The roll is never slowed down.
 

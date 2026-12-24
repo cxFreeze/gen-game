@@ -380,10 +380,6 @@ test('the death of the boss opens the arena and leaves a chest, whose opening wi
     assert.deepEqual([...events].map(({ type }) => type).sort(), ['boss-defeated', 'place-cleared']);
     const { place } = events.find(({ type }) => type === 'place-cleared');
     assert.equal(place, 'lair');
-    for (const language of ['en', 'fr']) {
-        const dictionary = loadTypeScript(`../src/app/core/i18n/translations/${language}.ts`)[language];
-        assert.ok(dictionary[`hud.placeCleared.${place}`], `The announcement exists in ${language}`);
-    }
     assert.equal(view.walls[0].isUp, false);
     assert.equal(game.getUiSnapshot().hud.boss, null);
     assert.equal(debug().chests.filter(({ kind }) => kind === 'boss').length, 1);

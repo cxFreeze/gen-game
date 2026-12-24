@@ -65,7 +65,7 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 | `venom-rounds` | Rare | +1 charge of poison per hit | 3 |
 | `frost-rounds` | Rare | +1 cold hit per hit | 2 |
 | `ricochet` | Rare | +1 ricochet | 2 |
-| `swivel-harness` | Rare | +20 points of speed kept while firing (60% → 80% → 100%) | 2 |
+| `swivel-harness` | Rare | +15 points of speed kept while firing (70% → 85% → 100%) | 2 |
 | `vampire-beak` | Rare | 5 health every 20 enemies defeated | 2 |
 | `explosive-tips` | Epic | Explosion of 50% of the damage | 2 |
 | `homing-feathers` | Epic | Projectiles turn 60° per second | 2 |

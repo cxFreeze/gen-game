@@ -62,7 +62,8 @@ export const projectileColors: Readonly<Record<ProjectileStyle, Color3>> = {
     fire: new Color3(1, 0.4, 0.05),
     poison: new Color3(0.45, 1, 0.15),
     ice: new Color3(0.55, 0.88, 1),
-    blob: new Color3(0.3, 0.9, 0.2),
+    // The lime of its body.
+    blob: new Color3(0.7, 0.95, 0.1),
     hopper: new Color3(1, 0.8, 0.1),
     spitter: new Color3(0.7, 0.25, 1),
     spiker: new Color3(1, 0.5, 0.05),

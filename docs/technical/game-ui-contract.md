@@ -20,7 +20,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
 | `profile$` | Profile to save | `null` |
 | `worldAnchors$` | Labels of the NPCs on screen: `npc`, and `x`, `y` as fractions of the canvas from its top left corner. Not a signal: it can change on every frame | Empty |
-| `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies or the boss dies (`place`: `town`, `hamlet`, `camp` or `lair`; the position is its center); `{ type: 'boss-defeated' }`; `{ type: 'item-obtained', item }`; `{ type: 'chest-opened', chest }` | — |
+| `gameEvent$` | One-time events: `{ type: 'place-cleared', place, x, y }` when the last enemy of a place dies or the boss dies (`place`: `town`, `hamlet`, `camp` or `lair`; the position is its center; the interface does not show it); `{ type: 'boss-defeated' }`; `{ type: 'item-obtained', item }`; `{ type: 'chest-opened', chest }` | — |
 
 - The runtime reads the snapshot on every frame and after every command. Each stream emits only when the content of its data has changed.
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
@@ -123,7 +123,7 @@ ggDebug.snapshot();
 //     shield: { points: 0, capacity: 0 },
 //     projectiles: { player: 1, enemy: 0 },
 //     region: 1,
-//     stats: { damage: 10, fireRate: 2, projectileCount: 1, firingSpeed: 0.6, … },
+//     stats: { damage: 10, fireRate: 2, projectileCount: 1, firingSpeed: 0.7, … },
 //   },
 //   crystals: 120,
 //   items: [{ id: 'twin-barrel', count: 1, rarity: 'rare' }],

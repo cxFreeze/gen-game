@@ -22,7 +22,7 @@ export interface PlayerPresentation {
     readonly hasMoved: boolean;
     /** Null when the player does not walk. */
     readonly movementDirection: number | null;
-    /** World units per second, slower while aiming. */
+    /** World units per second, slower while the trigger is held. */
     readonly movementSpeed: number;
     readonly isRolling: boolean;
     /** Seconds. */

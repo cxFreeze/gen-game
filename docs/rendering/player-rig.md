@@ -57,7 +57,7 @@ The `Roll` animation is played once, at the speed that makes it last as long as 
 
 ## Running
 
-The speed of the `Running` animation follows the real speed of the player, slower in the aiming stance. When the body faces away from the movement by more than 100°, the animation plays backward, until the angle is below 80° again.
+The speed of the `Running` animation follows the real speed of the player, slower while the trigger is held. When the body faces away from the movement by more than 100°, the animation plays backward, until the angle is below 80° again.
 
 ## Passing through enemies
 

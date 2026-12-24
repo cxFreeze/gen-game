@@ -110,14 +110,18 @@ test('firing slows the player down and turns its body to the aim, until a moment
     assert.ok(Math.abs(firing.player.rotation - aimDirection) < 1e-9, 'The player walks backward, facing its aim');
     assert.deepEqual([firing.body.presentation.movementDirection, firing.body.presentation.isAiming], [0, true]);
 
-    firing.play({ forwardPressed: true, aimDirection }, playerConfig.aimHold - frame);
-    assert.equal(firing.body.presentation.isAiming, true, 'Tapping the trigger does not give the full speed back');
+    // The speed comes back with the first frame without the trigger; the body keeps facing the aim a moment longer.
+    const { z } = firing.player.position;
+    firing.play({ forwardPressed: true, aimDirection });
+    assert.ok(Math.abs(firing.player.position.z - z - playerConfig.stats.speed * 30 * frame / 1000) < 1e-9);
+    firing.play({ forwardPressed: true, aimDirection }, playerConfig.aimHold - 2 * frame);
+    assert.equal(firing.body.presentation.isAiming, true, 'The body does not swing between two shots');
     firing.play({ forwardPressed: true, aimDirection }, 800);
     assert.equal(firing.body.presentation.isAiming, false);
     assert.ok(Math.abs(firing.player.rotation) < 1e-9, 'The body faces the movement again');
 
-    const harness = { stat: 'firingSpeed', add: 0.2 };
-    assert.ok(Math.abs(walk({ isFiring: true }, [harness]).player.position.z / distance - 0.8) < 1e-9);
+    const harness = { stat: 'firingSpeed', add: 0.15 };
+    assert.ok(Math.abs(walk({ isFiring: true }, [harness]).player.position.z / distance - 0.85) < 1e-9);
     assert.ok(Math.abs(walk({ isFiring: true }, [harness, harness, harness]).player.position.z / distance - 1) < 1e-9, 'Firing never speeds up');
 });
 
