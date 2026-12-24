@@ -6,12 +6,15 @@
     width: min(68rem, calc(100vw - var(--size-400) * 2));
     padding: var(--size-400);
     text-align: center;
+    // The accented letters come from another font, which must not make their line higher.
+    line-height: 1.5;
 }
 
 h1,
 h2 {
     margin: 0;
     font-family: stayPixel;
+    line-height: 1.2;
 }
 
 h1 {
@@ -42,27 +45,18 @@ section {
 
 .items {
     height: 16rem;
+    // Room for the focus outline of the icons.
+    padding: var(--size-050);
     overflow-y: auto;
 }
 
-ul {
+gg-item-bar {
+    --icon-size: var(--size-500);
+
     display: grid;
-    gap: var(--size-200);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    text-align: left;
-}
-
-li {
-    display: flex;
-    align-items: center;
-    gap: var(--size-150);
-}
-
-.effect {
-    color: var(--neutral-light);
-    font-size: var(--size-175);
+    // An icon, its padding and its border.
+    grid-template-columns: repeat(auto-fill, 3.25rem);
+    justify-content: center;
 }
 
 @media (max-width: 48rem) {

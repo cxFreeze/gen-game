@@ -1,0 +1,19 @@
+// Fixed sizes: the window is the same in every language.
+:host {
+    display: grid;
+    gap: var(--size-300);
+    width: min(calc(100vw - var(--size-400) * 2 - var(--size-200)), 28rem);
+    padding: var(--size-400);
+}
+
+h1 {
+    margin: 0;
+    font-family: stayPixel;
+    font-size: var(--size-500);
+    line-height: 1.2;
+}
+
+button {
+    justify-self: center;
+    width: 10rem;
+}

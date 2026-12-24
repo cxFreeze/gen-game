@@ -12,7 +12,17 @@ const emptyDebugStats: Readonly<GameStats> = {
     meshCount: 0,
     polygonCount: 0,
 };
-const emptyHud: HudSnapshot = { health: 0, maxHealth: 0, shield: 0, rollCharge: 1, crystals: 0, items: [], boss: null, prompt: null };
+const emptyHud: HudSnapshot = {
+    health: 0,
+    maxHealth: 0,
+    shield: 0,
+    rollCharge: 1,
+    crystals: 0,
+    items: [],
+    stats: { damage: 0, fireRate: 0, speed: 0, range: 0, criticalChance: 0, shieldCapacity: 0 },
+    boss: null,
+    prompt: null,
+};
 const initialRunState: RunSnapshot = { status: 'playing', summary: null };
 
 const debugStats = new BehaviorSubject<Readonly<GameStats>>(emptyDebugStats);

@@ -3,11 +3,12 @@ import { GameRuntimeService } from '../../../../core/game-runtime/game-runtime.s
 import { TranslationService } from '../../../../core/i18n/translation.service';
 import { ButtonDirective } from '../../../../shared/button/button.directive';
 import { IconComponent } from '../../../../shared/icon/icon.component';
+import { KeywordTextComponent } from '../../../../shared/keyword-text/keyword-text.component';
 
 /** The offer of the armorer: one free item to take. The game closes the armory once it is chosen. */
 @Component({
     selector: 'gg-armory',
-    imports: [ButtonDirective, IconComponent],
+    imports: [ButtonDirective, IconComponent, KeywordTextComponent],
     templateUrl: './armory.component.html',
     styleUrl: './armory.component.scss',
 })

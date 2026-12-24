@@ -47,11 +47,11 @@ function createMenu(path, name) {
         '../../../core/i18n/translation.service': { TranslationService: class {} },
         '../../../shared/button/button.directive': { ButtonDirective: class {} },
         '../../../shared/confirmation/confirmation.component': { ConfirmationComponent: class {} },
-        '../../../shared/icon/icon.component': { IconComponent: class {} },
         '../../../shared/language-selector/language-selector.component': { LanguageSelectorComponent: class {} },
         '../../../shared/services/dialog-context': { DialogContext: contextToken },
         '../../../shared/services/dialog.service': { DialogService: dialogsToken },
-        '../controls-list/controls-list.component': { ControlsListComponent: class {} },
+        '../character-statistics/character-statistics.component': { CharacterStatisticsComponent: class {} },
+        '../controls-dialog/controls-dialog.component': { ControlsDialogComponent: class {} },
         '../hud/item-bar/item-bar.component': { ItemBarComponent: class {} },
     });
     const menu = new module[name]();

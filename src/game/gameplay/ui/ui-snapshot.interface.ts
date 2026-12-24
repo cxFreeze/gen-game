@@ -27,6 +27,21 @@ export interface HudBoss {
     readonly phaseThresholds: readonly number[];
 }
 
+/** Final statistics of the player, upgrades and items included. The maximum health is beside the health. */
+export interface HudStats {
+    readonly damage: number;
+    /** Shots per second. */
+    readonly fireRate: number;
+    /** World units per second, without the slowdown of the shots. */
+    readonly speed: number;
+    /** World units. */
+    readonly range: number;
+    /** From 0 to 1. */
+    readonly criticalChance: number;
+    /** Shield points that come back by themselves. */
+    readonly shieldCapacity: number;
+}
+
 /** Identifiers only: the interface chooses and translates the text. */
 export interface HudSnapshot {
     readonly health: number;
@@ -37,6 +52,7 @@ export interface HudSnapshot {
     readonly rollCharge: number;
     readonly crystals: number;
     readonly items: readonly HudItem[];
+    readonly stats: HudStats;
     readonly boss: HudBoss | null;
     /** What the interaction key would do here. */
     readonly prompt: 'talk' | 'open' | null;

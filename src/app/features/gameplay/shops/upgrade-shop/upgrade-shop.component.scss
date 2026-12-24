@@ -38,7 +38,7 @@ h2 {
 
 .upgrade {
     display: grid;
-    grid-template-columns: auto 11rem 1fr 4.5rem 7rem;
+    grid-template-columns: auto 11rem 1fr 7rem;
     align-items: center;
     gap: var(--size-200);
 }
@@ -80,24 +80,35 @@ h2 {
 }
 
 .price {
+    --button-font-size: var(--size-250);
+    --button-padding-x: var(--size-100);
+
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
     gap: var(--size-075);
-    font-size: var(--size-250);
     white-space: nowrap;
 
     gg-icon {
-        --icon-size: var(--size-200);
+        --icon-size: var(--size-250);
     }
 
-    &.is-missing {
-        color: var(--missing-color);
+    // Out of reach: the price must stay readable, unlike the label of an ordinary disabled button.
+    &:disabled {
+        --button-text-color: var(--missing-color);
+        --button-background-color: var(--neutral-darker);
+        --button-hover-color: var(--neutral-darker);
+        --button-active-color: var(--neutral-darker);
+        --button-border-color: var(--neutral-dark);
+        --button-shadow-color: var(--neutral-darker);
+
+        opacity: 1;
+        // The text turns red at once: the background must not lag behind it.
+        transition: none;
     }
 }
 
 .max-level {
-    grid-column: span 2;
     color: var(--accent-color);
     text-align: center;
 }

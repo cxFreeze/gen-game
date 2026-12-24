@@ -15,7 +15,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 
 | Stream | Content | Without a session |
 |---|---|---|
-| `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt | Zeros and empty values |
+| `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, `stats`, boss, prompt | Zeros and empty values |
 | `runState$` | `status`: `playing`, `dead`, or `victory`; `summary`: `null` while playing, otherwise `day`, `duration` (ms), `enemiesDefeated`, `placesCleared`, `crystalsEarned`, `items`, `isNewRecord` (a victory faster than all those before; the best time itself is in the profile) | `playing`, `null` |
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`) | `null` |
 | `profile$` | Profile to save | `null` |
@@ -26,6 +26,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 - `profile$` and `gameEvent$` are also available as observables on `GameRuntimeService`. Use them when every value matters: a signal only keeps the last of several values set in a row.
 - `rollCharge` is 0 during a roll, then rises in steps of 0.05 and reaches 1 when the next roll is ready.
 - `items` lists the items of the run (`id`) in the order they were obtained, each of them once. `prompt` is `talk` close to an NPC, `open` next to a closed chest, and `null` during a conversation.
+- `stats` gives the final statistics of the player, upgrades and items included: `damage`, `fireRate` (shots per second), `speed` (world units per second, without the slowdown of the shots), `range` (world units), `criticalChance` (0 to 1) and `shieldCapacity` (points). The maximum health is `maxHealth`.
 - While `interaction$` holds an `item`, the runtime pauses the simulation. The pause of the user is separate.
 - `profile$` emits at each crystal collected, so that it is saved at once.
 - While it holds a `dialogue` or a `shop`, the runtime suspends the player's commands and the simulation keeps running.

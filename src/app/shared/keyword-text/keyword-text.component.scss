@@ -1,0 +1,12 @@
+.keyword {
+    color: var(--accent-color);
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+    white-space: nowrap;
+    cursor: help;
+
+    &:focus-visible {
+        outline: var(--size-025) solid var(--focus-color);
+        outline-offset: var(--size-025);
+    }
+}

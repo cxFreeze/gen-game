@@ -17,9 +17,14 @@ function createTranslation(browserLanguage, localStorage) {
 test('every text exists in both languages with the same parameters', () => {
     assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
     const getParams = text => (text.match(/\{\w+\}/g) ?? []).sort();
+    const getKeywords = text => Array.from(text.matchAll(/\[([^:\]]*)/g), ([, id]) => id).sort();
     for (const [key, text] of Object.entries(en)) {
         assert.ok(text.trim() && fr[key].trim(), `${key} is empty`);
         assert.deepEqual(getParams(fr[key]), getParams(text), key);
+        assert.deepEqual(getKeywords(fr[key]), getKeywords(text), `keywords of ${key}`);
+        for (const keyword of getKeywords(text)) {
+            assert.ok(en[`keyword.${keyword}`], `${key}: ${keyword} is not explained`);
+        }
     }
 });
 
@@ -35,6 +40,16 @@ test('the language follows the browser until one is chosen, then is remembered',
     assert.equal(service.t('debug.fps', { fps: 60 }), '60 fps');
     assert.equal(document.documentElement.lang, 'en');
     assert.equal(createTranslation('fr-FR', localStorage).service.language(), 'en');
+});
+
+test('the keywords of a text are plain words, or parts with their explanation', () => {
+    const { service } = createTranslation('en', undefined);
+    assert.equal(service.t('item.hollow-points.effect'), '+20% critical hit chance');
+    assert.deepEqual(JSON.parse(JSON.stringify(service.getParts('item.hollow-points.effect'))), [
+        { text: '+20% ', explanation: null },
+        { text: 'critical hit', explanation: 'keyword.critical-hit' },
+        { text: ' chance', explanation: null },
+    ]);
 });
 
 test('languages work without storage', () => {

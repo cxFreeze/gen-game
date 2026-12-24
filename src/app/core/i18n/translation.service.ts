@@ -5,6 +5,21 @@ import { fr } from './translations/fr';
 
 export type Language = 'en' | 'fr';
 
+export interface TextPart {
+    readonly text: string;
+    /** For a keyword: the text that explains it. */
+    readonly explanation: TranslationKey | null;
+}
+
+type TextParams = Readonly<Record<string, string | number>>;
+
+/** `[id:words]` */
+const keywordPattern = /\[([\w-]+):([^\]]+)\]/g;
+
+function isTranslationKey(key: string): key is TranslationKey {
+    return Object.hasOwn(en, key);
+}
+
 const settingsKey = 'gen-game.settings';
 const dictionaries: Readonly<Record<Language, Translations>> = { en, fr };
 
@@ -31,8 +46,29 @@ export class TranslationService {
         writeStoredObject(settingsKey, { ...readStoredObject(settingsKey), language });
     }
 
-    /** Reads the language signal, so a template using it follows language changes. */
-    t(key: TranslationKey, params: Readonly<Record<string, string | number>> = {}) {
+    /** Reads the language signal, so a template using it follows language changes. Keywords are left as plain words. */
+    t(key: TranslationKey, params: TextParams = {}) {
+        return this.getText(key, params).replace(keywordPattern, '$2');
+    }
+
+    /** The same text, cut around its keywords. */
+    getParts(key: TranslationKey, params: TextParams = {}): TextPart[] {
+        const text = this.getText(key, params);
+        const parts: TextPart[] = [];
+        let end = 0;
+        for (const { 0: mark, 1: id, 2: words, index } of text.matchAll(keywordPattern)) {
+            const explanation = `keyword.${id}`;
+            parts.push(
+                { text: text.slice(end, index), explanation: null },
+                { text: words, explanation: isTranslationKey(explanation) ? explanation : null },
+            );
+            end = index + mark.length;
+        }
+        parts.push({ text: text.slice(end), explanation: null });
+        return parts.filter(part => part.text !== '');
+    }
+
+    private getText(key: TranslationKey, params: TextParams) {
         return dictionaries[this.language()][key]
             .replace(/\{(\w+)\}/g, (placeholder, name: string) => String(params[name] ?? placeholder));
     }

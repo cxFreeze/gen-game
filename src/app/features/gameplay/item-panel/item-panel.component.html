@@ -5,7 +5,7 @@
         <article>
             <gg-icon [name]="item.id" />
             <h2>{{ i18n.t(`item.${item.id}.name`) }}</h2>
-            <p>{{ i18n.t(`item.${item.id}.effect`) }}</p>
+            <p><gg-keyword-text [key]="`item.${item.id}.effect`" /></p>
             <button gg-button type="button" [attr.aria-label]="i18n.t('itemPanel.takeLabel', { item: i18n.t(`item.${item.id}.name`) })" (click)="take($index)">
                 {{ i18n.t('itemPanel.take') }}
             </button>

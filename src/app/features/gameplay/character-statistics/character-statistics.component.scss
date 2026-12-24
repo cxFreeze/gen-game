@@ -1,0 +1,30 @@
+:host {
+    display: block;
+    font-family: stayPixel;
+}
+
+dl {
+    display: grid;
+    gap: var(--size-050);
+    margin: 0;
+}
+
+dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--size-150);
+    // Fixed, whatever the fonts of the letters.
+    height: var(--size-400);
+    border-bottom: 1px solid var(--neutral-dark);
+    white-space: nowrap;
+}
+
+dt {
+    color: var(--neutral-light);
+    text-align: left;
+}
+
+dd {
+    margin: 0;
+}

@@ -4,16 +4,17 @@ import { GameRuntimeService } from '../../../core/game-runtime/game-runtime.serv
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { ButtonDirective } from '../../../shared/button/button.directive';
 import { ConfirmationComponent } from '../../../shared/confirmation/confirmation.component';
-import { IconComponent } from '../../../shared/icon/icon.component';
 import { LanguageSelectorComponent } from '../../../shared/language-selector/language-selector.component';
 import { DialogContext } from '../../../shared/services/dialog-context';
 import { DialogService } from '../../../shared/services/dialog.service';
-import { ControlsListComponent } from '../controls-list/controls-list.component';
+import { CharacterStatisticsComponent } from '../character-statistics/character-statistics.component';
+import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
+import { ItemBarComponent } from '../hud/item-bar/item-bar.component';
 
 /** The pause menu. */
 @Component({
     selector: 'gg-game-menu',
-    imports: [ButtonDirective, ControlsListComponent, IconComponent, LanguageSelectorComponent],
+    imports: [ButtonDirective, CharacterStatisticsComponent, ItemBarComponent, LanguageSelectorComponent],
     templateUrl: './game-menu.component.html',
     styleUrl: './game-menu.component.scss',
 })
@@ -31,6 +32,11 @@ export class GameMenuComponent {
     protected closeMenu(action: OutputEmitterRef<void>) {
         action.emit();
         this.dialog.close();
+    }
+
+    protected openControls() {
+        const controls = this.dialogs.open(ControlsDialogComponent, 'middle', { ariaLabel: () => this.i18n.t('controls.title') });
+        this.destroyRef.onDestroy(() => controls.close());
     }
 
     /** Leaving the run costs its items and a day. */

@@ -9,4 +9,11 @@
     border: var(--size-025) solid var(--border-color);
     border-radius: var(--size-075);
     background: rgb(0 0 0 / 45%);
+    // The HUD lets the pointer through to the game: only the icons take it, for their tooltip.
+    pointer-events: auto;
+
+    &:focus-visible {
+        outline: var(--size-025) solid var(--focus-color);
+        outline-offset: var(--size-025);
+    }
 }

@@ -3,11 +3,12 @@ import { GameRuntimeService } from '../../../core/game-runtime/game-runtime.serv
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { ButtonDirective } from '../../../shared/button/button.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { KeywordTextComponent } from '../../../shared/keyword-text/keyword-text.component';
 
 /** The item found in a chest, or several to choose one from. The game closes the panel once an item is taken, or all are left. */
 @Component({
     selector: 'gg-item-panel',
-    imports: [ButtonDirective, IconComponent],
+    imports: [ButtonDirective, IconComponent, KeywordTextComponent],
     templateUrl: './item-panel.component.html',
     styleUrl: './item-panel.component.scss',
 })

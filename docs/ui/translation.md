@@ -21,7 +21,21 @@ protected readonly i18n = inject(TranslationService);
 
 `translations/en.ts` defines the keys. `translations/fr.ts` has the type `Translations`, derived from `en`: a missing or unknown key is a compile error. A test also checks that both languages use the same parameters.
 
-To add a text, add its key to both files. Keys are flat, prefixed by area (`menu.`, `controls.`, `hud.`, `run.`, `shop.`, `upgrade.`, `npc.`, `dialogue.`, `debug.`), and sorted.
+To add a text, add its key to both files. Keys are flat, prefixed by area (`menu.`, `controls.`, `hud.`, `item.`, `keyword.`, `run.`, `shop.`, `stats.`, `upgrade.`, `npc.`, `dialogue.`, `debug.`), and sorted.
+
+## Keywords
+
+A term of the game can carry its explanation. Mark it in the text of both dictionaries with `[id:words]`, and write the explanation under `keyword.<id>`:
+
+```ts
+'item.hollow-points.effect': '+20% [critical-hit:critical hit] chance',
+'keyword.critical-hit': 'A critical hit deals double damage',
+```
+
+- `<gg-keyword-text [key]="…" />` (`src/app/shared/keyword-text/`) underlines the marked words and explains them in a tooltip. The item panel, the armory and the statistics of the character use it.
+- `t` gives the same text with plain words, for the tooltips and the labels. `getParts` gives the text cut around its keywords.
+- A new keyword needs no code: only the marks and its explanation. A test checks that both languages mark the same keywords, and that each one is explained.
+- A text shown with `{{ i18n.t(…) }}` has no tooltip: use the component where the explanation is needed.
 
 ## Writing rules
 

@@ -26,7 +26,7 @@ import type { PlayerProfile } from './progression/player-profile.interface';
 import { getUpgradeModifiers, getUpgradeState, isUpgradeId, purchaseUpgrade, setUpgradeLevel, upgradeIds } from './progression/upgrade-definitions';
 import type { DebugPlaceTarget, GameCommand } from './ui/ui-command.interface';
 import type { StatModifier } from './player/player-stats.interface';
-import type { DebugSnapshot, GameEvent, RunSnapshot, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
+import type { DebugSnapshot, GameEvent, HudStats, RunSnapshot, UiInteraction, UiSnapshot } from './ui/ui-snapshot.interface';
 import type { Impact } from './combat/impact.interface';
 import type { GameView } from './game-view.interface';
 
@@ -414,6 +414,7 @@ export class Game {
                 rollCharge: Math.floor(this.player.rollCharge * rollChargeSteps) / rollChargeSteps,
                 crystals: this.profile.crystals,
                 items: this.inventory.items,
+                stats: this.getHudStats(),
                 boss: this.bossFight.getHud(),
                 prompt: this.getPrompt(),
             },
@@ -421,6 +422,11 @@ export class Game {
             interaction: this.getInteraction(),
             profile: this.profile,
         };
+    }
+
+    private getHudStats(): HudStats {
+        const { damage, fireRate, speed, range, criticalChance, shieldCapacity } = this.player.stats;
+        return { damage, fireRate, speed: speed * 30, range, criticalChance, shieldCapacity };
     }
 
     private getPrompt() {

@@ -248,6 +248,18 @@ test('the 18 items are held once each, and the statistics keep their limits', ()
     almost(base.rollCooldown / stats.rollCooldown, 1.15, 'speed of the recharge of the roll');
 });
 
+test('the statistics published to the interface follow the items', () => {
+    const { game, ui } = createGame();
+    const before = plain(ui().hud.stats);
+    assert.deepEqual(before, { damage: 10, fireRate: 2, speed: 85, range: 250, criticalChance: 0, shieldCapacity: 0 });
+    for (const item of ['heavy-slugs', 'oiled-bolt', 'light-stock', 'long-barrel', 'hollow-points', 'reinforced-plate']) {
+        game.send({ type: 'debugGiveItem', item });
+    }
+    const { speed, ...stats } = plain(ui().hud.stats);
+    assert.deepEqual(stats, { damage: 14, fireRate: 2.5, range: 312.5, criticalChance: 0.2, shieldCapacity: 10 });
+    almost(speed, 93.5, 'speed');
+});
+
 test('no item takes anything from the player', () => {
     for (const item of itemIds) {
         for (const { stat, add = 0, multiply = 1 } of itemDefinitions[item]) {

@@ -2,33 +2,24 @@
 <div class="columns">
     <div class="actions">
         <button gg-button type="button" size="lg" autofocus (click)="closeMenu(resume)">{{ i18n.t('menu.resume') }}</button>
+        <button gg-button type="button" size="lg" variant="secondary" (click)="openControls()">{{ i18n.t('controls.title') }}</button>
         <button gg-button type="button" size="lg" variant="secondary" (click)="confirmLeaving(abandon)">{{ i18n.t('menu.abandon') }}</button>
         <button gg-button type="button" size="lg" variant="secondary" (click)="confirmLeaving(mainMenu)">{{ i18n.t('menu.mainMenu') }}</button>
         <gg-language-selector />
     </div>
     <section>
-        <h2>{{ i18n.t('controls.title') }}</h2>
-        <gg-controls-list />
+        <h2>{{ i18n.t('menu.statistics') }}</h2>
+        <gg-character-statistics />
     </section>
     <section>
         <h2>{{ i18n.t('run.items') }}</h2>
         <div class="items">
-        @if (hud().items.length > 0) {
-            <ul>
-                @for (item of hud().items; track item.id) {
-                    <li>
-                        <gg-icon [name]="item.id" />
-                        <div>
-                            <div>{{ i18n.t(`item.${item.id}.name`) }}</div>
-                            <div class="effect">{{ i18n.t(`item.${item.id}.effect`) }}</div>
-                        </div>
-                    </li>
-                }
-            </ul>
-        }
-        @else {
-            <div>{{ i18n.t('run.noItems') }}</div>
-        }
+            @if (hud().items.length > 0) {
+                <gg-item-bar [items]="hud().items" />
+            }
+            @else {
+                <div>{{ i18n.t('run.noItems') }}</div>
+            }
         </div>
     </section>
 </div>
