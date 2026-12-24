@@ -24,4 +24,4 @@ Purchases are checked by the game (`Game.send`), which publishes the costs, the 
 
 ## Armorer: one item per run
 
-`src/game/gameplay/progression/armory-offer.ts`. Three different common items, drawn from the seed when the run starts, so that nothing done during the run changes them. The player buys one at most, for 30 crystals. An item already held at its maximum cannot be bought.
+`src/game/gameplay/progression/armory-offer.ts`. Three different common items, drawn from the seed when the run starts, so that nothing done during the run changes them. The player takes one at most, for free: it is the starting modifier of the run. An item already held at its maximum cannot be taken.

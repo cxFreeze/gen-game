@@ -63,6 +63,8 @@
     --surface-color: color-mix(in srgb, var(--neutral-darker) 92%, transparent);
     --border-color: var(--secondary-light);
     --focus-color: var(--primary-lighter);
+    // A price out of reach: the reds of the palette are too dark to be read on the surfaces.
+    --missing-color: #ff6b6b;
 
     // Sizes: 100 units = 0.5rem
     --size-025: 0.125rem;

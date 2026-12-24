@@ -1,8 +1,5 @@
-<!-- The title takes the focus: a key held when the shop opens must not buy anything. -->
-<header>
-    <h1 tabindex="-1" autofocus>{{ i18n.t('shop.armory.title') }}</h1>
-    <gg-crystal-counter [count]="crystals()" />
-</header>
+<!-- The title takes the focus: a key held when the armory opens must not take anything. -->
+<h1 tabindex="-1" autofocus>{{ i18n.t('shop.armory.title') }}</h1>
 @if (offer(); as offer) {
     <div class="rule">{{ i18n.t('shop.armory.rule') }}</div>
     <div class="items">
@@ -11,9 +8,9 @@
                 <gg-icon [name]="item.id" />
                 <h2>{{ i18n.t(`item.${item.id}.name`) }}</h2>
                 <p>{{ i18n.t(`item.${item.id}.effect`) }}</p>
-                <button gg-button type="button" [disabled]="!item.canPurchase" (click)="purchase($index)"
-                    [attr.aria-label]="i18n.t('shop.buyLabel', { item: i18n.t(`item.${item.id}.name`), cost: offer.price })">
-                    <span class="price">{{ i18n.t('shop.buy') }} <gg-icon name="crystal" /> {{ offer.price }}</span>
+                <button gg-button type="button" [disabled]="!item.canChoose" (click)="choose($index)"
+                    [attr.aria-label]="i18n.t('itemPanel.takeLabel', { item: i18n.t(`item.${item.id}.name`) })">
+                    {{ i18n.t('itemPanel.take') }}
                 </button>
             </article>
         }

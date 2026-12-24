@@ -66,7 +66,7 @@ function createGame({ seed, profile = {} } = {}) {
     return { game, wait, ui, press, goTo, talk, send: command => game.send(command), debug: () => game.getDebugSnapshot() };
 }
 
-test('no villager stands in a building, against a wall or on a road', () => {
+test('no villager stands in a building, against a wall, on a road or hidden behind a building', () => {
     for (const seed of ['refactor', 'roads', 'hamlets', 'camps', 'explore']) {
         const load = loadGame(seed);
         const { WorldLayout } = load('gameplay/world/world-layout');
@@ -89,6 +89,10 @@ test('no villager stands in a building, against a wall or on a road', () => {
             for (const { name, footprint: { corners } } of buildings.filter(building => building.name === 'house' || building.name === 'tower')) {
                 const gap = Math.min(...corners.map((corner, index) => distanceToSegment(npc, corner, corners[(index + 1) % 4])));
                 assert.ok(gap > radius + 10, `${seed}: ${npc.id} is against a ${name} (${gap})`);
+                // The camera looks north (+y) from above: a building just south of a villager stands between the two.
+                const center = { x: (corners[0].x + corners[2].x) / 2, y: (corners[0].y + corners[2].y) / 2 };
+                const isInFront = Math.abs(center.x - npc.x) < 45 && npc.y - center.y > 0 && npc.y - center.y < 95;
+                assert.ok(!isInFront, `${seed}: a ${name} hides ${npc.id} from the camera`);
             }
             for (const road of layout.roadNetwork.roads) {
                 assert.ok(distanceToPoints(npc, road.points) > road.width / 2 + radius, `${seed}: ${npc.id} is on a road`);
@@ -151,35 +155,30 @@ test('the mayor varies his lines, repeats his introduction and reacts to a victo
         });
     };
     const lines = getLines({ day: 4 }, 30);
-    assert.deepEqual([...new Set(lines)].sort(), ['barnaby.camps', 'barnaby.day', 'barnaby.east', 'barnaby.intro']);
+    assert.deepEqual([...new Set(lines)].sort(), ['barnaby.day', 'barnaby.east', 'barnaby.intro', 'barnaby.worry']);
     assert.equal(lines[2], 'barnaby.intro');
     assert.equal(getLines({ day: 4, victories: 1 }, 1)[0], 'barnaby.victory');
     const firstDayLines = getLines({ day: 1 }, 30);
-    assert.deepEqual([...new Set(firstDayLines)].sort(), ['barnaby.camps', 'barnaby.east', 'barnaby.intro'], 'The bell has not rung yet');
+    assert.deepEqual([...new Set(firstDayLines)].sort(), ['barnaby.east', 'barnaby.intro', 'barnaby.worry'], 'The bell has not rung yet');
 });
 
-test('Fred ends his first conversation with lard, then about one in two, and never repeats a theory at once', () => {
-    let count = 0;
-    let lardCount = 0;
+test('lard is one of the lines of Fred, as likely as any other, and he never repeats a line at once', () => {
+    const counts = new Map();
     for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
-        const { talk, send } = createGame({ seed });
+        const { ui, talk, send } = createGame({ seed });
         let previous = null;
-        for (let index = 0; index < 40; index++) {
-            const { dialogue, followUp } = talk('fred');
+        for (let index = 0; index < 60; index++) {
+            const { dialogue } = talk('fred');
             assert.notEqual(dialogue, previous);
-            assert.ok(followUp === null || followUp === 'fred.lard');
-            if (index === 0) {
-                assert.equal(followUp, 'fred.lard');
-            }
-            else {
-                count++;
-                lardCount += followUp ? 1 : 0;
-            }
+            counts.set(dialogue, (counts.get(dialogue) ?? 0) + 1);
             previous = dialogue;
             send({ type: 'continueInteraction' });
+            assert.equal(ui().interaction, null, 'Nothing follows a line');
         }
     }
-    assert.ok(Math.abs(lardCount / count - 0.5) < 0.12, `${lardCount} / ${count}`);
+    assert.equal(counts.size, 11);
+    const lardShare = counts.get('fred.lard') / 360;
+    assert.ok(Math.abs(lardShare - 1 / 11) < 0.05, `${lardShare}`);
 });
 
 test('each upgrade level costs 4 + 2n crystals, and is refused without them or at the maximum', () => {
@@ -242,8 +241,8 @@ test('the wizard opens his shop after his line', () => {
     assert.equal(ui().interaction, null, 'Leaving the line does not open the shop');
 });
 
-test('the armorer sells one common item per run, from an offer that only depends on the seed', () => {
-    const { ui, talk, send, debug } = createGame({ seed: 'armory', profile: { crystals: 29 } });
+test('the armorer gives one common item per run, free, from an offer that only depends on the seed', () => {
+    const { ui, talk, send, debug } = createGame({ seed: 'armory', profile: { crystals: 7 } });
     const { items } = debug().armory;
     assert.equal(new Set(items).size, 3);
     assert.deepEqual(plain(createGame({ seed: 'armory', profile: { crystals: 500 } }).debug().armory.items), plain(items));
@@ -251,24 +250,21 @@ test('the armorer sells one common item per run, from an offer that only depends
 
     assert.equal(talk('berta').dialogue, 'berta.offer');
     send({ type: 'continueInteraction' });
-    assert.ok(ui().interaction.items.every(({ rarity, canPurchase }) => rarity === 'common' && !canPurchase));
-    send({ type: 'purchaseArmoryItem', index: 0 });
-    assert.equal(ui().hud.items.length, 0, 'Not enough crystals');
-    send({ type: 'debugAddCrystals', amount: 100 });
+    assert.ok(ui().interaction.items.every(({ rarity, canChoose }) => rarity === 'common' && canChoose), 'No crystal is needed');
     for (const index of [-1, 3, 0.5, NaN]) {
-        send({ type: 'purchaseArmoryItem', index });
+        send({ type: 'chooseArmoryItem', index });
     }
-    assert.equal(ui().hud.crystals, 129);
-    assert.deepEqual(plain(debug().armory.items), plain(items));
-    send({ type: 'purchaseArmoryItem', index: 1 });
+    assert.equal(ui().hud.items.length, 0);
+    send({ type: 'chooseArmoryItem', index: 1 });
     assert.deepEqual(plain(ui().hud.items.map(({ id }) => id)), [items[1]]);
-    assert.equal(ui().hud.crystals, 99);
-    assert.deepEqual([ui().interaction.dialogue, ui().interaction.service], ['berta.sold', null]);
-    send({ type: 'purchaseArmoryItem', index: 2 });
-    assert.equal(ui().hud.crystals, 99, 'A single item per run');
+    assert.equal(ui().hud.crystals, 7, 'The item is free');
+    assert.deepEqual([ui().interaction.dialogue, ui().interaction.service], ['berta.fitted', null]);
+    send({ type: 'chooseArmoryItem', index: 2 });
+    assert.equal(ui().hud.items.length, 1, 'A single item per run');
+    assert.equal(debug().armory.hasChosen, true);
     send({ type: 'continueInteraction' });
     assert.equal(ui().interaction, null);
-    assert.equal(talk('berta').dialogue, 'berta.sold');
+    assert.equal(talk('berta').dialogue, 'berta.fitted');
 });
 
 test('a villager stops the player but not the shots, and its label follows it on screen', t => {

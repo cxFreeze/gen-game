@@ -25,9 +25,13 @@
                 }
             </div>
             @if (upgrade.cost !== null) {
+                <!-- Out of the button, which fades when it is disabled: the price must stay readable. The button says it too. -->
+                <div class="price" [class.is-missing]="upgrade.cost > crystals()" aria-hidden="true">
+                    <gg-icon name="crystal" /> {{ upgrade.cost }}
+                </div>
                 <button gg-button type="button" [disabled]="!upgrade.canPurchase" (ggHoldRepeat)="purchase(upgrade.id)"
-                    [attr.aria-label]="i18n.t('shop.buyLabel', { item: i18n.t(`upgrade.${upgrade.id}.name`), cost: upgrade.cost })">
-                    <span class="price">{{ i18n.t('shop.buy') }} <gg-icon name="crystal" /> {{ upgrade.cost }}</span>
+                    [attr.aria-label]="getPurchaseLabel(upgrade)">
+                    {{ i18n.t('shop.buy') }}
                 </button>
             }
             @else {

@@ -93,12 +93,13 @@ export class Biomes {
                 { asset: 'house', chunkPlacement: aroundPlaza(40, 165, hubHouse.narrow) },
                 { asset: 'house', chunkPlacement: aroundPlaza(68, 165, hubHouse.small) },
                 { asset: 'house', chunkPlacement: aroundPlaza(138, 165, hubHouse.small) },
-                { asset: 'house', chunkPlacement: aroundPlaza(-45, 165, hubHouse.small) },
+                { asset: 'house', chunkPlacement: aroundPlaza(-135, 165, hubHouse.small) },
                 { asset: 'house', chunkPlacement: aroundPlaza(-90, 165, hubHouse.narrow) },
-                { asset: 'tower', chunkPlacement: aroundPlaza(-135, 170) },
+                // In the north half: the camera looks north, so a tower further south would hide whoever stands behind it.
+                { asset: 'tower', chunkPlacement: aroundPlaza(-45, 170) },
                 { asset: 'cauldron', chunkPlacement: aroundPlaza(-75, 95) },
                 { asset: 'anvil', chunkPlacement: aroundPlaza(70, 105) },
-                { asset: 'telescope', chunkPlacement: aroundPlaza(-130, 120) },
+                { asset: 'telescope', chunkPlacement: aroundPlaza(-50, 118) },
             ],
         },
         // A few houses around a small clearing, on a main road or at the end of a branch; houses that would block a road are left out.

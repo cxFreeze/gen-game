@@ -37,9 +37,9 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 
 | `kind` | Content |
 |---|---|
-| `dialogue` | `npc`, `dialogue` and `followUp` (identifiers of what is said, `followUp` or `null`), `params` (`day`), `service` that opens afterwards: `upgrades`, `armory` or `null` |
+| `dialogue` | `npc`, `dialogue` (identifier of what is said), `params` (`day`), `service` that opens afterwards: `upgrades`, `armory` or `null` |
 | `shop`, `service: 'upgrades'` | `npc`, `upgrades`: for each one `id`, `level`, `maxLevel`, `effect` and `nextEffect` (named values for the text), `step` (`done`, `total`, or `null`), `cost`, `canPurchase`. `nextEffect` and `cost` are `null` at the maximum level |
-| `shop`, `service: 'armory'` | `npc`, `price`, `items` (`id`, `rarity`, `canPurchase`) |
+| `shop`, `service: 'armory'` | `npc`, `items` (`id`, `rarity`, `canChoose`) |
 | `item` | `items` to choose from |
 
 The game starts with `GameRuntime.start(canvas, { profile })`.
@@ -55,7 +55,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 | `{ type: 'continueInteraction' }` | The last page has been read: opens the service of the NPC, or ends the conversation. |
 | `{ type: 'endInteraction' }` | Leaves the conversation or the shop at once. Closing the introduction of the mayor marks it as seen. |
 | `{ type: 'purchaseUpgrade', id }` | Buys a level of an upgrade. Refused without enough crystals or at the maximum level. |
-| `{ type: 'purchaseArmoryItem', index }` | Buys one of the items of the armorer. Refused without enough crystals, after a purchase, or when the item is held at its maximum. |
+| `{ type: 'chooseArmoryItem', index }` | Takes one of the items of the armorer, for free. Refused once an item is chosen, or when the item is held at its maximum. |
 | `{ type: 'abandonRun' }` | Ends the run as a death does, without delay. `GameSessionService.abandonRun` sends it, then the interface starts a new session or goes to the main menu. |
 | `{ type: 'debugTeleportToNpc', npc }` | Moves the player in front of an NPC, close enough to talk. |
 | `{ type: 'debugResetIntro' }` | Sets `hasSeenIntro` to false: the introduction plays at the next start, or when talking to the mayor. |
@@ -146,12 +146,12 @@ ggDebug.snapshot();
 //     { kind: 'camp', x: 3500, y: 1000, region: 1, status: 'occupied', remainingEnemies: 5 },
 //   ],
 //   npcs: [{ id: 'fred', x: 7599.6, y: -57.5, distance: 107.4, isFacingPlayer: false }],
-//   interaction: { kind: 'dialogue', npc: 'fred', dialogue: 'fred.moon', followUp: 'fred.lard', params: { day: 1 }, service: null },
+//   interaction: { kind: 'dialogue', npc: 'fred', dialogue: 'fred.moon', params: { day: 1 }, service: null },
 //   upgrades: [{
 //     id: 'vitality', level: 3, maxLevel: 80, effect: { hearts: 0 }, nextEffect: { hearts: 0.5 },
 //     step: { done: 3, total: 10 }, cost: 10, canPurchase: true,
 //   }],
-//   armory: { items: ['heavy-slugs', 'oiled-bolt', 'long-barrel'], price: 30, hasPurchased: false },
+//   armory: { items: ['heavy-slugs', 'oiled-bolt', 'long-barrel'], hasChosen: false },
 //   hasSeenIntro: true,
 // }
 ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });

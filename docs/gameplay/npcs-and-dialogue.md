@@ -11,11 +11,11 @@ Code in `src/game/gameplay/npcs/`. The game chooses what is said and publishes i
 | Barnaby | Mayor | 180 | 45 | — |
 | Ozric | Wizard | −65 | 95 | `upgrades` |
 | Berta | Armorer | 60 | 105 | `armory` |
-| Fred | Astrologer | −120 | 115 | — |
+| Fred | Astrologer | −38 | 112 | — |
 | Pip | Villager | 24 | 108 | — |
 | Rusty | Villager | 160 | 120 | — |
 
-Everyone faces the plaza, except Barnaby, who faces the spot where the player starts. A test checks that nobody stands in a building, against a wall or on a road.
+Everyone faces the plaza, except Barnaby, who faces the spot where the player starts. A test checks that nobody stands in a building, against a wall or on a road, and that no building stands just south of a villager: the camera looks north, so it would hide the villager, its name and its role.
 
 ## Talking
 
@@ -29,9 +29,9 @@ Everyone faces the plaza, except Barnaby, who faces the spot where the player st
 
 - **Barnaby**: his introduction, 1.5 s after the loading, as long as `hasSeenIntro` is false. It becomes true when the introduction is read or closed. Afterwards, a random line, or the victory line once `victories` is above 0. Every third conversation of a run repeats the introduction. `barnaby.day` is left out on day 1: the bell has not rung yet.
 - **Ozric**: a line, then his shop.
-- **Berta**: her offer, then her shop. Once an item is sold, only her closing line, which also replaces the shop right after the purchase.
-- **Fred**: a random theory, then `fred.lard` one time in two, and always in the first conversation of a run.
-- **Pip, Rusty**: random advice on the enemies and on the world.
+- **Berta**: her offer, then her armory, where one item is free. Once it is taken, only her closing line, which also replaces the armory right after the choice.
+- **Fred**: a random line among his theories and `fred.lard`, which is one of them.
+- **Pip, Rusty**: random worries about the blobs, the missing soldiers and the land that changes. No NPC explains how to play, apart from the introduction of the mayor.
 - Random lines never repeat twice in a row.
 
 ## Adding a line

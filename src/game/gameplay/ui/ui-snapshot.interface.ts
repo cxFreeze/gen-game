@@ -84,8 +84,6 @@ export interface DialogueInteraction {
     readonly kind: 'dialogue';
     readonly npc: NpcId;
     readonly dialogue: DialogueId;
-    /** Said right after, or null. */
-    readonly followUp: DialogueId | null;
     /** Values used by the texts. */
     readonly params: { readonly day: number };
     /** What opens after the last page, or null. */
@@ -103,15 +101,15 @@ export interface ArmoryInteraction {
     readonly kind: 'shop';
     readonly npc: NpcId;
     readonly service: 'armory';
-    readonly price: number;
-    /** One to buy, with `purchaseArmoryItem`. */
+    /** One to take, free, with `chooseArmoryItem`. */
     readonly items: readonly ArmoryItem[];
 }
 
 export interface ArmoryItem {
     readonly id: ItemId;
     readonly rarity: ItemRarity;
-    readonly canPurchase: boolean;
+    /** False once an item is chosen, or when this one is held at its maximum. */
+    readonly canChoose: boolean;
 }
 
 export interface OfferedItem {
@@ -257,6 +255,6 @@ export interface DebugSnapshot {
     readonly npcs: readonly DebugNpc[];
     readonly interaction: UiInteraction | null;
     readonly upgrades: readonly UpgradeState[];
-    readonly armory: { readonly items: readonly ItemId[], readonly price: number, readonly hasPurchased: boolean };
+    readonly armory: { readonly items: readonly ItemId[], readonly hasChosen: boolean };
     readonly hasSeenIntro: boolean;
 }

@@ -34,6 +34,15 @@ export class UpgradeShopComponent {
         return Array.from({ length: total }, (_, index) => index < done);
     }
 
+    /** Says the price, and that it is out of reach when it is. */
+    protected getPurchaseLabel({ id, cost }: Upgrade) {
+        if (cost === null) {
+            return null;
+        }
+        const label = this.i18n.t('shop.buyLabel', { item: this.i18n.t(`upgrade.${id}.name`), cost });
+        return cost > this.crystals() ? `${label} — ${this.i18n.t('shop.notEnough')}` : label;
+    }
+
     protected purchase(id: Upgrade['id']) {
         this.gameRuntime.send({ type: 'purchaseUpgrade', id });
     }

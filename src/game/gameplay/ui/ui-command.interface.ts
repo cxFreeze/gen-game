@@ -73,7 +73,7 @@ export interface TakeItemCommand {
 export type PurchaseCommand =
     | { readonly type: 'purchaseUpgrade', readonly id: UpgradeId }
     /** One of the items of the armorer, by its position in the offer. */
-    | { readonly type: 'purchaseArmoryItem', readonly index: number };
+    | { readonly type: 'chooseArmoryItem', readonly index: number };
 
 export type ConversationCommand =
     /** The last page has been read: opens the service of the NPC, if any, otherwise ends the conversation. */

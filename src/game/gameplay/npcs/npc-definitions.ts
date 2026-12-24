@@ -39,7 +39,8 @@ export const npcDefinitions: readonly NpcDefinition[] = [
     createNpc('barnaby', 180, 45, { isFacingOut: true }),
     createNpc('ozric', -65, 95, { service: 'upgrades' }),
     createNpc('berta', 60, 105, { service: 'armory' }),
-    createNpc('fred', -120, 115),
+    // In front of his tower, never behind it: seen from the south, it would hide him.
+    createNpc('fred', -38, 112),
     createNpc('pip', 24, 108),
     createNpc('rusty', 160, 120),
 ];

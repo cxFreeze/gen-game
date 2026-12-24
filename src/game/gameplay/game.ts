@@ -21,7 +21,7 @@ import { LootSystem } from './loot/loot-system';
 import { rarityWeights } from './loot/loot-tables';
 import { isChestKind, isPickupKind } from './loot/loot-config';
 import { NpcSystem } from './npcs/npc-system';
-import { ArmoryOffer, armoryConfig } from './progression/armory-offer';
+import { ArmoryOffer } from './progression/armory-offer';
 import { createPlayerProfile } from './progression/player-profile';
 import type { PlayerProfile } from './progression/player-profile.interface';
 import { getUpgradeModifiers, getUpgradeState, isUpgradeId, purchaseUpgrade, setUpgradeLevel, upgradeIds } from './progression/upgrade-definitions';
@@ -121,7 +121,7 @@ export class Game {
         this.world.update(this.player.position, 0);
         this.npcs = new NpcSystem(view, {
             getProfile: () => this.profile,
-            hasArmoryOffer: () => !this.armory.hasPurchased,
+            hasArmoryOffer: () => !this.armory.hasChosen,
             onIntroSeen: () => this.profile = { ...this.profile, hasSeenIntro: true },
         });
         this.applyModifiers();
@@ -170,8 +170,8 @@ export class Game {
                 // Browser scripts can send anything.
                 this.setUpgrades(isUpgradeId(command.id) ? purchaseUpgrade(this.profile, command.id) : null);
                 break;
-            case 'purchaseArmoryItem':
-                this.purchaseArmoryItem(command.index);
+            case 'chooseArmoryItem':
+                this.chooseArmoryItem(command.index);
                 break;
             case 'abandonRun':
                 this.endRun('dead', 0);
@@ -330,12 +330,11 @@ export class Game {
         this.player.heal(this.player.maxHealth - maxHealth);
     }
 
-    private purchaseArmoryItem(index: number) {
-        const item = this.armory.purchase(index, this.profile.crystals, id => this.inventory.canAdd(id));
+    private chooseArmoryItem(index: number) {
+        const item = this.armory.choose(index, id => this.inventory.canAdd(id));
         if (item) {
-            this.profile = { ...this.profile, crystals: this.profile.crystals - armoryConfig.price };
             this.giveItem(item);
-            this.npcs.onArmorySold();
+            this.npcs.onArmoryItemChosen();
         }
     }
 
@@ -363,9 +362,9 @@ export class Game {
         if (!conversation) {
             return null;
         }
-        const { npc, dialogue, followUp, service, isServiceOpen } = conversation;
+        const { npc, dialogue, service, isServiceOpen } = conversation;
         if (!isServiceOpen || !service) {
-            return { kind: 'dialogue', npc, dialogue, followUp, params: { day: this.profile.day }, service };
+            return { kind: 'dialogue', npc, dialogue, params: { day: this.profile.day }, service };
         }
         if (service === 'upgrades') {
             return { kind: 'shop', npc, service, upgrades: this.getUpgradeStates() };
@@ -374,11 +373,10 @@ export class Game {
             kind: 'shop',
             npc,
             service,
-            price: armoryConfig.price,
             items: this.armory.items.map(id => ({
                 id,
                 rarity: itemDefinitions[id].rarity,
-                canPurchase: this.armory.canPurchase(id, this.profile.crystals, item => this.inventory.canAdd(item)),
+                canChoose: this.armory.canChoose(id, item => this.inventory.canAdd(item)),
             })),
         };
     }
@@ -462,7 +460,7 @@ export class Game {
             npcs: this.npcs.getDebugNpcs({ x, y: z }),
             interaction: this.getInteraction(),
             upgrades: this.getUpgradeStates(),
-            armory: { items: this.armory.items, price: armoryConfig.price, hasPurchased: this.armory.hasPurchased },
+            armory: { items: this.armory.items, hasChosen: this.armory.hasChosen },
             hasSeenIntro: this.profile.hasSeenIntro,
         };
     }

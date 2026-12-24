@@ -4,13 +4,14 @@ import { Random, type RandomSource } from '../../math/random';
 import type { GameView } from '../game-view.interface';
 import type { PlayerProfile } from '../progression/player-profile.interface';
 import type { DebugNpc } from '../ui/ui-snapshot.interface';
-import { DialoguePicker, type Dialogue } from './dialogues';
+import { DialoguePicker, type DialogueId } from './dialogues';
 import { npcConfig, npcDefinitions, type NpcDefinition } from './npc-definitions';
 import type { NpcBody, NpcId, NpcService } from './npc.interface';
 
 /** The lines of an NPC, then its service when it has one. */
-export interface Conversation extends Dialogue {
+export interface Conversation {
     readonly npc: NpcId;
+    readonly dialogue: DialogueId;
     readonly service: NpcService | null;
     /** The lines have been read, and the service is on screen. */
     readonly isServiceOpen: boolean;
@@ -105,7 +106,7 @@ export class NpcSystem {
         this.introDelay = null;
         // The player may already have talked to the mayor.
         if (!this.listener.getProfile().hasSeenIntro) {
-            this.start('barnaby', { dialogue: 'barnaby.intro', followUp: null }, null);
+            this.start('barnaby', 'barnaby.intro', null);
         }
     }
 
@@ -121,9 +122,9 @@ export class NpcSystem {
         this.start(id, this.dialogues.pick(id, this.listener.getProfile(), hasOffer), service === 'armory' && !hasOffer ? null : service);
     }
 
-    private start(npc: NpcId, dialogue: Dialogue, service: NpcService | null) {
+    private start(npc: NpcId, dialogue: DialogueId, service: NpcService | null) {
         this.prompted = null;
-        this.currentConversation = { npc, ...dialogue, service, isServiceOpen: false };
+        this.currentConversation = { npc, dialogue, service, isServiceOpen: false };
     }
 
     /** The lines have been read: opens the service of the NPC, or ends the conversation. */
@@ -145,10 +146,10 @@ export class NpcSystem {
         }
     }
 
-    /** The armorer has nothing left to sell: she says so when her offer was on screen. */
-    onArmorySold() {
+    /** The armorer has nothing left to offer: she says so when her offer was on screen. */
+    onArmoryItemChosen() {
         if (this.currentConversation?.service === 'armory') {
-            this.start('berta', { dialogue: 'berta.sold', followUp: null }, null);
+            this.start('berta', 'berta.fitted', null);
         }
     }
 

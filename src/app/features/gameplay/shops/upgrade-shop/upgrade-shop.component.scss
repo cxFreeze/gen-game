@@ -38,7 +38,7 @@ h2 {
 
 .upgrade {
     display: grid;
-    grid-template-columns: auto 11rem 1fr 9rem;
+    grid-template-columns: auto 11rem 1fr 4.5rem 7rem;
     align-items: center;
     gap: var(--size-200);
 }
@@ -82,16 +82,22 @@ h2 {
 .price {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
     gap: var(--size-075);
+    font-size: var(--size-250);
     white-space: nowrap;
 
     gg-icon {
         --icon-size: var(--size-200);
     }
+
+    &.is-missing {
+        color: var(--missing-color);
+    }
 }
 
 .max-level {
+    grid-column: span 2;
     color: var(--accent-color);
     text-align: center;
 }

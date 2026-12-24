@@ -8,14 +8,6 @@
     text-transform: none;
 }
 
-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    justify-self: stretch;
-    gap: var(--size-300);
-}
-
 h1,
 h2 {
     margin: 0;
@@ -61,12 +53,3 @@ p {
     margin: 0;
 }
 
-.price {
-    display: flex;
-    align-items: center;
-    gap: var(--size-075);
-
-    gg-icon {
-        --icon-size: var(--size-200);
-    }
-}
