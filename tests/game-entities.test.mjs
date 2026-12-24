@@ -217,7 +217,7 @@ test('player owns movement, firing cooldowns, and immunity to its own projectile
     const commands = { forwardPressed: true, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: Math.PI / 2, isFiring: true };
     player.rotation = Math.PI / 4;
     player.update(commands, 1000);
-    assert.equal(player.position.z, 85);
+    assert.equal(player.position.z, 85 * playerConfig.stats.firingSpeed, 'Firing slows the player down');
     assert.equal(body.presentations[0].hasMoved, true);
     assert.equal(shots.length, 1);
     now = 1200;
@@ -410,7 +410,7 @@ test('a complete gameplay session calls its view and releases its entities', con
     const view = new TestGameView(body);
     const game = new Game(view, createPlayerProfile());
     game.update({ forwardPressed: true, backwardsPressed: false, leftPressed: false, rightPressed: false, aimDirection: 0, isFiring: true }, 100);
-    assert.equal(body.presentations[0].isMoving, true);
+    assert.equal(body.presentations[0].movementDirection, 0);
     assert.equal(game.player.health, playerConfig.stats.health);
     game.dispose();
     assert.equal(body.disposeCount, 1);
@@ -530,7 +530,7 @@ test('cheat commands protect and move the player, and start the profile again', 
     const { playerPosition } = game.update(idleCommands, 16);
     assert.deepEqual([playerPosition.x, playerPosition.z], [100, -200]);
     assert.equal(view.playerBody.presentations.at(-1).hasMoved, true, 'The camera must follow the teleport');
-    assert.equal(view.playerBody.presentations.at(-1).isMoving, false);
+    assert.equal(view.playerBody.presentations.at(-1).movementDirection, null);
     game.send({ type: 'debugTeleport', x: NaN, y: 0 });
     assert.equal(getPlayer().x, 100, 'An empty position is ignored');
     game.send({ type: 'debugTeleport', x: 1e9, y: -1e9 });

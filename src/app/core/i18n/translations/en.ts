@@ -131,7 +131,7 @@ export const en = {
     'item.piercing-rounds.name': 'Piercing Rounds',
     'item.ricochet.effect': 'Projectiles bounce to a close enemy, with 70% of their damage',
     'item.ricochet.name': 'Ricochet',
-    'item.swivel-harness.effect': 'Firing arc 40° wider on each side',
+    'item.swivel-harness.effect': '+20% speed while firing',
     'item.swivel-harness.name': 'Swivel Harness',
     'item.twin-barrel.effect': '+1 projectile per shot',
     'item.twin-barrel.name': 'Twin Barrel',

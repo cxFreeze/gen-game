@@ -1,7 +1,6 @@
 import { MathUtils } from '../../math/math';
 import type { Position } from '../../math/position';
 import type { Faction } from '../combat/faction.interface';
-import { turnToward } from '../player/fire-arc';
 import { isInWorldBounds } from '../world/world-bounds';
 import { worldConfig } from '../world/world-config';
 import { projectileConfig } from './projectile-config';
@@ -100,7 +99,7 @@ export class Projectile {
         if (this.hasDestroyed || Math.abs(MathUtils.angleDifference(this.direction, targetDirection)) < minAngle) {
             return;
         }
-        const direction = turnToward(this.direction, targetDirection, (this.effects?.homing ?? 0) * interval / 1000);
+        const direction = MathUtils.turnToward(this.direction, targetDirection, (this.effects?.homing ?? 0) * interval / 1000);
         this.redirect(direction, this.trajectory.freeRange);
     }
 

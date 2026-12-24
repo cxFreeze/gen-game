@@ -13,7 +13,7 @@ export function computePlayerStats(base: Readonly<PlayerStats>, modifiers: reado
     const { limits } = playerConfig;
     stats.health = Math.min(limits.maxHealth, stats.health);
     stats.fireRate = Math.min(limits.maxFireRate, stats.fireRate);
-    stats.fireArc = Math.min(limits.maxFireArc, stats.fireArc);
+    stats.firingSpeed = Math.min(limits.maxFiringSpeed, stats.firingSpeed);
     stats.rollCooldown = Math.max(limits.minRollCooldown, stats.rollCooldown);
     stats.projectileCount = Math.min(limits.maxProjectileCount, stats.projectileCount);
     stats.criticalChance = Math.min(limits.maxCriticalChance, stats.criticalChance);

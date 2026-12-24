@@ -14,13 +14,15 @@ import { RifleAccessories } from './rifle-accessories';
 const torsoBones = ['mixamorig:Spine', 'mixamorig:Spine1', 'mixamorig:Spine2'];
 const headBones = ['mixamorig:Neck', 'mixamorig:Head'];
 const handBone = 'mixamorig:RightHand';
-/** Largest rotation of the head from the body, on each side. The torso is limited by the firing arc. */
+/** Largest rotations from the body, on each side. The torso only covers the time the body takes to face the aim. */
 const maxHeadAngle = 70 * Math.PI / 180;
+const maxTorsoAngle = 100 * Math.PI / 180;
 /** Part of the remaining angle covered per second, as an exponential rate: higher is faster. */
 const torsoTurnRate = 20;
 const headTurnRate = 15;
-/** Seconds during which the torso keeps aiming after the trigger is released. */
-const aimHoldDuration = 0.4;
+/** Seconds to let go of the pose when a roll starts, and to take it back afterwards: a roll turns the whole body over. */
+const rollFadeOut = 0.05;
+const rollFadeIn = 0.15;
 /** Backward move of the rifle along its barrel, in model units. */
 const recoilDistance = 0.12;
 /** Backward tilt of the torso, away from the aim. */
@@ -34,6 +36,7 @@ const rifleRotation = new Quaternion(-0.6930953, 0.012123, 0.7070029, 0.1400677)
 const muzzlePosition = new Vector3(0, 0.078, 0.965);
 
 const up = Vector3.Up();
+const clampAngle = (angle: number, limit: number) => Math.max(-limit, Math.min(limit, angle));
 
 interface Joint {
     readonly bone: Bone;
@@ -98,11 +101,15 @@ export class PlayerRig {
     private headAngle = 0;
     private torsoTarget = 0;
     private headTarget = 0;
-    private aimHoldTime = 0;
+    private bodyDirection: number;
+    private isRolling = false;
+    /** From 0, during a roll, to 1: part of the angles that is applied. */
+    private weight = 1;
     private recoilTime = 0;
 
     constructor(private readonly playerMesh: AbstractMesh, private readonly rifle: AbstractMesh) {
         this.scene = playerMesh.getScene();
+        this.bodyDirection = playerMesh.rotation.y;
         this.torso = torsoBones.map(name => getJoint(playerMesh, name));
         this.head = headBones.map(name => getJoint(playerMesh, name));
         attachRifle(rifle, playerMesh);
@@ -116,14 +123,18 @@ export class PlayerRig {
     update(state: PlayerPresentation) {
         this.shownAccessories = state.rifleAccessories;
         const bodyDirection = this.playerMesh.rotation.y;
-        const rifleAngle = MathUtils.angleDifference(bodyDirection, state.rifleDirection);
-        const aimAngle = MathUtils.angleDifference(bodyDirection, state.aimDirection);
-        if (state.isFiring) {
-            this.aimHoldTime = aimHoldDuration;
+        // The angles are relative to the body: when it turns, they change the other way, so that the head
+        // and an aimed rifle keep their direction instead of swinging with it.
+        const bodyTurn = MathUtils.angleDifference(this.bodyDirection, bodyDirection);
+        this.bodyDirection = bodyDirection;
+        this.headAngle = clampAngle(this.headAngle - bodyTurn, maxHeadAngle);
+        if (state.isAiming) {
+            this.torsoAngle = clampAngle(this.torsoAngle - bodyTurn, maxTorsoAngle);
         }
-        const isAiming = this.aimHoldTime > 0 && !state.isRolling;
-        this.torsoTarget = isAiming ? rifleAngle : 0;
-        this.headTarget = state.isRolling ? 0 : Math.max(-maxHeadAngle, Math.min(maxHeadAngle, aimAngle));
+        const aimAngle = MathUtils.angleDifference(bodyDirection, state.aimDirection);
+        this.isRolling = state.isRolling;
+        this.torsoTarget = state.isAiming ? clampAngle(aimAngle, maxTorsoAngle) : 0;
+        this.headTarget = clampAngle(aimAngle, maxHeadAngle);
         if (state.hasFired) {
             // The rifle already points where the shot leaves.
             this.torsoAngle = this.torsoTarget;
@@ -136,7 +147,7 @@ export class PlayerRig {
     getMuzzlePosition(direction: number): Position {
         this.playerMesh.computeWorldMatrix(true);
         const muzzle = Vector3.TransformCoordinates(muzzlePosition, this.rifle.computeWorldMatrix(true));
-        const turn = MathUtils.angleDifference(this.playerMesh.rotation.y, direction) - this.torsoAngle;
+        const turn = MathUtils.angleDifference(this.playerMesh.rotation.y, direction) - this.torsoAngle * this.weight;
         const { x, z } = this.playerMesh.position;
         const offsetX = muzzle.x - x;
         const offsetZ = muzzle.z - z;
@@ -160,18 +171,22 @@ export class PlayerRig {
         for (const joint of [...this.torso, ...this.head]) {
             joint.animatedRotation = joint.node.rotationQuaternion;
         }
-        this.aimHoldTime = Math.max(0, this.aimHoldTime - deltaSeconds);
+        this.weight = Math.max(0, Math.min(1, this.weight + (this.isRolling ? -deltaSeconds / rollFadeOut : deltaSeconds / rollFadeIn)));
         this.torsoAngle += (this.torsoTarget - this.torsoAngle) * (1 - Math.exp(-torsoTurnRate * deltaSeconds));
         this.headAngle += (this.headTarget - this.headAngle) * (1 - Math.exp(-headTurnRate * deltaSeconds));
         const recoil = (this.recoilTime / recoilDuration) ** 2;
+        const torsoAngle = this.torsoAngle * this.weight;
+        const headAngle = this.headAngle * this.weight;
 
-        const torsoTurn = Quaternion.RotationAxis(up, this.torsoAngle / this.torso.length);
-        this.torso.forEach(joint => rotateInModel(joint, torsoTurn));
-        // The head follows the torso, so it only turns by the difference.
-        const headTurn = Quaternion.RotationAxis(up, (this.headAngle - this.torsoAngle) / this.head.length);
-        this.head.forEach(joint => rotateInModel(joint, headTurn));
+        if (this.weight > 0) {
+            const torsoTurn = Quaternion.RotationAxis(up, torsoAngle / this.torso.length);
+            this.torso.forEach(joint => rotateInModel(joint, torsoTurn));
+            // The head follows the torso, so it only turns by the difference.
+            const headTurn = Quaternion.RotationAxis(up, (headAngle - torsoAngle) / this.head.length);
+            this.head.forEach(joint => rotateInModel(joint, headTurn));
+        }
         if (recoil > 0) {
-            const aimRight = new Vector3(Math.cos(this.torsoAngle), 0, -Math.sin(this.torsoAngle));
+            const aimRight = new Vector3(Math.cos(torsoAngle), 0, -Math.sin(torsoAngle));
             rotateInModel(this.torso[0], Quaternion.RotationAxis(aimRight, -recoilTilt * recoil));
         }
         this.recoilOffset.set(0, 0, -recoilDistance * recoil);

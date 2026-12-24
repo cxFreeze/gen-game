@@ -474,7 +474,6 @@ export class Game {
             ...stats,
             speed: stats.speed * 30,
             projectileSpeed: stats.projectileSpeed * 30,
-            fireArc: stats.fireArc * degrees,
             homing: stats.homing * degrees,
         };
     }

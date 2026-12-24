@@ -31,7 +31,7 @@ export const itemDefinitions: Readonly<Record<ItemId, ItemDefinition>> = {
     'venom-rounds': { rarity: 'rare', maxCount: 3, modifiers: [{ stat: 'poison', add: 1 }] },
     'frost-rounds': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'frost', add: 1 }] },
     'ricochet': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'ricochets', add: 1 }] },
-    'swivel-harness': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'fireArc', add: 40 * degrees }] },
+    'swivel-harness': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'firingSpeed', add: 0.2 }] },
     'vampire-beak': { rarity: 'rare', maxCount: 2, modifiers: [{ stat: 'lifeSteal', add: 5 }] },
     'explosive-tips': { rarity: 'epic', maxCount: 2, modifiers: [{ stat: 'explosionDamage', add: 0.5 }] },
     'homing-feathers': { rarity: 'epic', maxCount: 2, modifiers: [{ stat: 'homing', add: 60 * degrees }] },

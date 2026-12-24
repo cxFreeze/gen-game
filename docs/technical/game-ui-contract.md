@@ -124,7 +124,7 @@ ggDebug.snapshot();
 //     shield: { points: 0, capacity: 0 },
 //     projectiles: { player: 1, enemy: 0 },
 //     region: 1,
-//     stats: { damage: 10, fireRate: 2, projectileCount: 1, fireArc: 100, … },
+//     stats: { damage: 10, fireRate: 2, projectileCount: 1, firingSpeed: 0.6, … },
 //   },
 //   crystals: 120,
 //   items: [{ id: 'twin-barrel', count: 1, rarity: 'rare' }],
@@ -163,13 +163,13 @@ ggDebug.send({ type: 'debugTeleport', x: 0, y: 0 });
 - `send` accepts every command above. An unknown command is ignored.
 - Positions are world coordinates: +x is the left of the screen, +y the top.
 - Directions are in radians, from 0 to 2π: 0 is the top of the screen (+y), π/2 the left (+x).
-- `canFire` is `true` when the aim is inside the firing arc and the player is not rolling. It ignores the time between two shots.
+- `canFire` is `true` when the player is alive and not rolling. It ignores the time between two shots.
 - `isInvulnerable` covers a roll and the moment after a hit; `isInvincible` is the debug protection. `cooldownRemaining` is in milliseconds.
 - `projectiles` counts the projectiles in flight by side.
 - `enemies` lists the living enemies of the loaded chunks. `state` is `idle`, `wander`, `alert`, `engage` or `return`; `attackPhase` is `windup`, `strike`, `recover`, `stunned` or `null` (see `docs/gameplay/enemies.md`).
 - `boss` is `null` without a session. `state` is `asleep`, `fighting` or `dead`; `attack` is `null` between two attacks, and its `step` is `announce` or `execute`; `fightTime` is in milliseconds.
 - `effects` gives the charges of burn and poison and the state of the cold.
-- `player.stats` gives every final statistic (`PlayerStats`): speeds in world units per second, `fireArc` and `homing` in degrees, durations in milliseconds.
+- `player.stats` gives every final statistic (`PlayerStats`): speeds in world units per second, `homing` in degrees, durations in milliseconds.
 - `pickups` lists those within 500 of the player. `chests` lists every chest that has appeared since the start of the run; `isVisible` means closed and in a loaded chunk.
 - `pickup` in the commands is `crystal-1`, `crystal-5`, `crystal-20`, `half-heart`, `heart`, `shield-shard` or `heart-container`; `chest` is `wood`, `iron`, `gold` or `boss`; `item` is an identifier of [loot-and-items.md](../gameplay/loot-and-items.md).
 - `player.region` and the `region` of a place are 1, 2 or 3.

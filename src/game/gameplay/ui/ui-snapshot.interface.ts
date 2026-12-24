@@ -225,7 +225,7 @@ export interface DebugPlayer {
     readonly isInvulnerable: boolean;
     readonly bodyDirection: number;
     readonly aimDirection: number;
-    /** The aim is inside the firing arc and the player is not rolling. Ignores the firing cooldown. */
+    /** Alive and not rolling. Ignores the firing cooldown. */
     readonly canFire: boolean;
     /** The cooldown is in milliseconds. */
     readonly roll: { readonly isRolling: boolean, readonly cooldownRemaining: number };

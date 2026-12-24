@@ -16,8 +16,8 @@ import { createDuckModel, createRifleModel } from './duck-model.mjs';
 import { loadTypeScript } from './load-typescript.mjs';
 
 const idlePresentation = {
-    hasMoved: false, isMoving: false, movementSpeed: 85, isRolling: false, rollDuration: 0.32, rifleDirection: 0, aimDirection: 0,
-    isAimInArc: true, range: 250, isFiring: false, hasFired: false, hitProtection: 0, rifleAccessories: [],
+    hasMoved: false, movementDirection: null, movementSpeed: 85, isRolling: false, rollDuration: 0.3, aimDirection: 0,
+    isAiming: false, range: 250, isFiring: false, hasFired: false, hitProtection: 0, rifleAccessories: [],
 };
 
 function createPlayerView(scene, characterViewModule, animations, presentation) {
@@ -52,7 +52,7 @@ test('player view keeps physical accessors live and releases its meshes without 
         view.rotation = Math.PI;
         assert.equal(view.mesh.rotation.y, Math.PI);
         view.rotation = 0;
-        view.present({ ...idlePresentation, hasMoved: true, isMoving: true, isFiring: true });
+        view.present({ ...idlePresentation, hasMoved: true, movementDirection: 0, isFiring: true, isAiming: true });
         assert.deepEqual(movement, [false, true]);
         assert.equal(scene.getMeshByName('noproj-aimLine').isVisible, true);
         const meshCount = scene.meshes.length;
@@ -91,7 +91,7 @@ test('the player shoots from the end of the rifle, aimed by the torso, and the r
         const view = createPlayerView(scene, characterViewModule, {}, { removeCharacter() {} });
         const rifle = scene.getMeshByName('player-rifle');
         const direction = Math.PI / 3;
-        const state = { ...idlePresentation, aimDirection: direction, rifleDirection: direction, isFiring: true };
+        const state = { ...idlePresentation, aimDirection: direction, isFiring: true, isAiming: true };
         const origin = view.getShotOrigin(direction);
         view.present({ ...state, hasFired: true });
         for (let frame = 0; frame < 60; frame++) {

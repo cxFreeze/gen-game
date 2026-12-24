@@ -8,8 +8,8 @@ const load = path => loadTypeScript(`../src/game/gameplay/${path}.ts`, {}, {}, m
 const { Player } = load('player/player');
 const { playerConfig } = load('player/player-config');
 const { PlayerStatSheet, computePlayerStats } = load('player/player-stats');
-const { getArcAim } = load('player/fire-arc');
 const { Shield } = load('player/shield');
+const { MathUtils } = load('../math/math');
 const { Enemy } = load('enemies/enemy');
 const { EnemyTypes } = load('enemies/enemy-types');
 const { ProjectileSystem } = load('projectiles/projectile-system');
@@ -58,6 +58,7 @@ function createSession() {
         createProjectile(id, infos) {
             const body = {
                 position: { ...infos.shooterPosition },
+                direction: infos.direction,
                 obstacleDistance: Infinity,
                 isDisposed: false,
                 setPosition(position) {
@@ -84,30 +85,47 @@ function createSession() {
     return { player, body, projectiles, shots: bodies, play };
 }
 
-test('a shot leaves inside the firing arc and never outside, even while moving', () => {
-    for (const [angle, shotCount] of [[0, 1], [99, 1], [-99, 1], [101, 0], [180, 0], [-101, 0]]) {
+test('a shot leaves in every direction at once, even behind a moving player', () => {
+    for (const angle of [0, 99, 180, -101]) {
         const { player, body, shots, play } = createSession();
-        // Moving away from the screen keeps the body at 0.
         play({ forwardPressed: true, isFiring: true, aimDirection: angle * degrees });
-        assert.equal(shots.length, shotCount, `${angle}°`);
-        assert.equal(body.presentation.hasFired, shotCount === 1);
-        assert.equal(player.getDebugState().canFire, shotCount === 1);
+        assert.equal(shots.length, 1, `${angle}°`);
+        assert.ok(Math.abs(shots[0].direction - MathUtils.normalizeAngle(angle * degrees)) < 1e-9, 'The shot follows the aim, not the body');
+        assert.equal(body.presentation.hasFired, true);
+        assert.equal(player.getDebugState().canFire, true);
     }
 });
 
-test('the rifle stays at the limit of the arc, on the side of an aim outside it', () => {
-    const arc = 100 * degrees;
-    const { isInArc, direction } = getArcAim(350 * degrees, 120 * degrees, arc);
-    assert.equal(isInArc, false);
-    assert.ok(Math.abs(direction - 90 * degrees) < 1e-9);
-    assert.equal(getArcAim(350 * degrees, 80 * degrees, arc).isInArc, true, 'The arc crosses the zero direction');
+test('firing slows the player down and turns its body to the aim, until a moment after the trigger is released', () => {
+    const walk = (commands, modifiers = []) => {
+        const session = createSession();
+        session.player.setStatModifiers(modifiers);
+        session.play({ forwardPressed: true, ...commands }, 800);
+        return session;
+    };
+    const aimDirection = 180 * degrees;
+    const distance = walk({}).player.position.z;
+    const firing = walk({ isFiring: true, aimDirection });
+    assert.ok(Math.abs(firing.player.position.z / distance - playerConfig.stats.firingSpeed) < 1e-9);
+    assert.ok(Math.abs(firing.player.rotation - aimDirection) < 1e-9, 'The player walks backward, facing its aim');
+    assert.deepEqual([firing.body.presentation.movementDirection, firing.body.presentation.isAiming], [0, true]);
+
+    firing.play({ forwardPressed: true, aimDirection }, playerConfig.aimHold - frame);
+    assert.equal(firing.body.presentation.isAiming, true, 'Tapping the trigger does not give the full speed back');
+    firing.play({ forwardPressed: true, aimDirection }, 800);
+    assert.equal(firing.body.presentation.isAiming, false);
+    assert.ok(Math.abs(firing.player.rotation) < 1e-9, 'The body faces the movement again');
+
+    const harness = { stat: 'firingSpeed', add: 0.2 };
+    assert.ok(Math.abs(walk({ isFiring: true }, [harness]).player.position.z / distance - 0.8) < 1e-9);
+    assert.ok(Math.abs(walk({ isFiring: true }, [harness, harness, harness]).player.position.z / distance - 1) < 1e-9, 'Firing never speeds up');
 });
 
-test('a still body turns to the aim by the shortest way, at a limited speed, then can fire', () => {
+test('a still body turns to the aim by the shortest way, at a limited speed, and fires at once', () => {
     const { player, shots, play } = createSession();
     const aimDirection = 190 * degrees;
     play({ aimDirection, isFiring: true }, 160);
-    assert.equal(shots.length > 0, true, 'The aim enters the arc before the body reaches it');
+    assert.equal(shots.length > 0, true);
     assert.ok(Math.abs(player.rotation - (360 - 86.4) * degrees) < 1e-6);
     play({ aimDirection }, 400);
     assert.ok(Math.abs(player.rotation - aimDirection) < 1e-9);
@@ -262,11 +280,11 @@ test('statistics add fixed bonuses, then multiply, then respect their limits', (
         { stat: 'damage', add: 10 },
         { stat: 'health', add: 500 },
         { stat: 'fireRate', multiply: 100 },
-        { stat: 'fireArc', multiply: 100 },
+        { stat: 'firingSpeed', add: 5 },
         { stat: 'rollCooldown', multiply: 0 },
     ]);
     assert.equal(stats.damage, (base.damage + 10) * 1.5);
-    assert.deepEqual([stats.health, stats.fireRate, stats.fireArc, stats.rollCooldown], [100, 10, Math.PI, 400]);
+    assert.deepEqual([stats.health, stats.fireRate, stats.firingSpeed, stats.rollCooldown], [100, 10, 1, 400]);
     assert.equal(stats.range, base.range);
 
     const sheet = new PlayerStatSheet();

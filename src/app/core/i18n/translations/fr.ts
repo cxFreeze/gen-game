@@ -132,7 +132,7 @@ export const fr: Translations = {
     'item.piercing-rounds.name': 'Balles perforantes',
     'item.ricochet.effect': 'Les projectiles rebondissent vers un ennemi proche, à 70 % des dégâts',
     'item.ricochet.name': 'Ricochet',
-    'item.swivel-harness.effect': 'Arc de tir élargi de 40° de chaque côté',
+    'item.swivel-harness.effect': '+20 % de vitesse en tirant',
     'item.swivel-harness.name': 'Harnais pivotant',
     'item.twin-barrel.effect': '+1 projectile par tir',
     'item.twin-barrel.name': 'Canon jumelé',

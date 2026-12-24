@@ -10,7 +10,7 @@ export const playerConfig = {
         fireRate: 2,
         projectileSpeed: 10,
         range: 250,
-        fireArc: 100 * Math.PI / 180,
+        firingSpeed: 0.6,
         rollCooldown: 1100,
         shieldCapacity: 0,
         projectileCount: 1,
@@ -30,7 +30,7 @@ export const playerConfig = {
     limits: {
         maxHealth: 100,
         maxFireRate: 10,
-        maxFireArc: Math.PI,
+        maxFiringSpeed: 1,
         minRollCooldown: 400,
         maxProjectileCount: 4,
         maxCriticalChance: 1,
@@ -45,14 +45,16 @@ export const playerConfig = {
     /** Enemies to defeat for each life steal. */
     lifeStealInterval: 20,
     hitRadius: 6,
-    /** Turn speeds of the body, in radians per second. */
+    /** Turn speeds of the body, in radians per second: toward the movement, and toward the aim. */
     movingTurnSpeed: 8,
-    idleTurnSpeed: 540 * Math.PI / 180,
+    aimTurnSpeed: 540 * Math.PI / 180,
+    /** After the trigger is released, the player keeps facing its aim, and its firing speed, for this long. */
+    aimHold: 400,
     roll: {
-        distance: 110,
-        duration: 320,
+        distance: 65,
+        duration: 300,
         /** From the start of the roll. */
-        invulnerability: 250,
+        invulnerability: 240,
         /** The roll stops when an obstacle takes away more than this part of a step. */
         maxBlockedRatio: 0.5,
     },

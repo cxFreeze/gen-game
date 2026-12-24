@@ -35,9 +35,10 @@ The bones of a glTF skeleton copy linked `TransformNode`s, which the animations 
 
 Rotations are around the model's vertical axis, converted to the space of each bone's parent. They do not rely on the axes of the bones.
 
-- **Torso** (`Spine`, `Spine1`, `Spine2`, one third each): turns toward the aim while the trigger is held and 0.4 s after, never past the firing arc. When a shot leaves, it takes its final angle at once.
+- **Torso** (`Spine`, `Spine1`, `Spine2`, one third each): turns toward the aim during the aiming stance (`PlayerPresentation.isAiming`), up to 100° from the body. It only covers the time the body takes to face the aim. When a shot leaves, it takes its final angle at once.
 - **Head** (`Neck`, `Head`, one half each): always turns toward the aim, up to 70° from the body.
-- During a roll, both come back to the animation.
+- The angles are relative to the body. When the body turns, the rig takes the same angle off them, so the head and an aimed rifle keep their direction instead of swinging with the body.
+- **Roll**: the animation turns the whole body over, and a turn around the vertical axis would twist it. The rig lets go of its pose within 0.05 s when a roll starts, and takes it back within 0.15 s afterwards.
 
 ## Shot
 
@@ -48,11 +49,15 @@ Rotations are around the model's vertical axis, converted to the space of each b
 
 ## Aim line
 
-`PlayerView` draws it from the muzzle while the trigger is held: bright red and as long as the range when the shot is possible; pale gray, shorter, thinner and stopped at the limit of the arc otherwise. Each look has its own unlit material (`aimLook`, `blockedAimLook`). It is hidden during a roll.
+`PlayerView` draws it from the muzzle while the trigger is held, as long as the range: thin, black and mostly transparent (`aimLook`), so that it helps to line up a shot without drawing the eye. It is hidden during a roll.
 
 ## Roll
 
 The `Roll` animation is played once, at the speed that makes it last as long as the gameplay roll, with a faster blending than the other animations.
+
+## Running
+
+The speed of the `Running` animation follows the real speed of the player, slower in the aiming stance. When the body faces away from the movement by more than 100°, the animation plays backward, until the angle is below 80° again.
 
 ## Passing through enemies
 

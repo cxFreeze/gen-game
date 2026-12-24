@@ -2,7 +2,6 @@ import { distance2D, type Point2D } from '../../math/geometry';
 import { MathUtils } from '../../math/math';
 import { Random, type RandomSource } from '../../math/random';
 import type { GameView } from '../game-view.interface';
-import { turnToward } from '../player/fire-arc';
 import type { PlayerProfile } from '../progression/player-profile.interface';
 import type { DebugNpc } from '../ui/ui-snapshot.interface';
 import { DialoguePicker, type Dialogue } from './dialogues';
@@ -91,7 +90,7 @@ export class NpcSystem {
             const isAttentive = player && (this.currentConversation?.npc === definition.id
                 || distance2D(player, definition) <= npcConfig.interactionDistance);
             const target = isAttentive ? getDirection(definition, player) : definition.direction;
-            body.rotation = turnToward(body.rotation, target, npcConfig.turnSpeed * deltaTime / 1000);
+            body.rotation = MathUtils.turnToward(body.rotation, target, npcConfig.turnSpeed * deltaTime / 1000);
         }
     }
 

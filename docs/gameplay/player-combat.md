@@ -18,7 +18,7 @@ A projectile shows an impact when it hits a character or an obstacle. At the end
 
 ## Player statistics
 
-`computePlayerStats(base, modifiers)` applies the fixed bonuses, then the multipliers, then the limits (health ≤ 100, fire rate ≤ 10 per second, arc ≤ 180° on each side, roll cooldown ≥ 0.4 s, 4 projectiles per shot, critical chance ≤ 100%).
+`computePlayerStats(base, modifiers)` applies the fixed bonuses, then the multipliers, then the limits (health ≤ 100, fire rate ≤ 10 per second, firing speed ≤ 100%, roll cooldown ≥ 0.4 s, 4 projectiles per shot, critical chance ≤ 100%).
 
 A `StatModifier` is one effect on one statistic: `{ stat: 'damage', multiply: 1.2 }` or `{ stat: 'health', add: 10 }`. The upgrades (see [progression.md](progression.md)) and the items (see [loot-and-items.md](loot-and-items.md)) each produce a list, and `Player.setStatModifiers(all)` replaces the previous ones.
 
@@ -39,11 +39,13 @@ A projectile carries its effects (`ProjectileEffects`), taken from the statistic
 
 A projectile is orange with burn, green with poison and light blue with cold. With several, the projectiles take each color in turn.
 
-## Firing arc
+## Aiming
 
-- Moving: the body turns toward the movement. Still: it turns toward the aim, at 540° per second at most.
-- A shot leaves only when the angle between the body and the aim is at most 100° on either side. Outside, no projectile is created and the firing cooldown is not used.
-- `getArcAim` (`player/fire-arc.ts`) also gives the closest limit of the arc, where the rifle points when the aim is outside.
+A shot leaves in the direction of the aim, whatever the direction of the body.
+
+- **Aiming stance**: while the trigger is held, and 0.4 s after (`aimHold`), the player walks at its `firingSpeed` (60% of its speed) and its body turns toward the aim, at 540° per second at most. It can therefore walk backward or sideways. The 0.4 s keep a player who taps the trigger from walking at full speed.
+- Otherwise: a moving body turns toward the movement, a still one toward the aim.
+- The roll is never slowed down.
 
 ## Roll
 
@@ -51,9 +53,9 @@ A projectile is orange with burn, green with poison and light blue with cold. Wi
 
 | Rule | Value |
 |---|---|
-| Distance and duration | 110 units in 0.32 s |
+| Distance and duration | 65 units in 0.3 s |
 | Direction | Movement, or body when still; locked |
-| Invulnerability | First 0.25 s |
+| Invulnerability | First 0.24 s |
 | Cooldown | 1.1 s, from the end of the roll |
 
 - No shot leaves during a roll.

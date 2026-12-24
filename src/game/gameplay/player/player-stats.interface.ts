@@ -2,8 +2,8 @@ import type { CharacterStats } from '../characters/character-stats.interface';
 
 /** Statistics that can change during a run. */
 export interface PlayerStats extends CharacterStats {
-    /** Largest angle between the body and the aim that allows firing, on each side, in radians. */
-    fireArc: number;
+    /** Part of the movement speed kept while firing, from 0 to 1. */
+    firingSpeed: number;
     /** Milliseconds between the end of a roll and the next one. */
     rollCooldown: number;
     /** Shield points that come back after a while without damage. */

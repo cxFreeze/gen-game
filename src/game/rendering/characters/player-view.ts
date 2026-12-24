@@ -5,6 +5,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { BehaviorSubject } from 'rxjs';
 import type { PlayerBody, PlayerPresentation } from '../../gameplay/characters/character-body.interface';
+import { MathUtils } from '../../math/math';
 import type { Position } from '../../math/position';
 import { GameRuntime } from '../../runtime/game-runtime';
 import { AssetManager } from '../assets/assets';
@@ -15,10 +16,12 @@ import { HitFlashPlugin } from './hit-flash-plugin';
 import { PlayerRig } from './player-rig';
 
 const everyCollisionGroup = -1;
-const aimLook = { color: new Color3(1, 0.04, 0.04), opacity: 0.8, diameter: 1.6 };
-/** The aim is outside the firing arc: the line stays at the limit, short, thin and pale. */
-const blockedAimLook = { color: new Color3(0.88, 0.89, 0.92), opacity: 0.5, diameter: 1.1 };
-const blockedAimLength = 28;
+/** Discreet: it only helps to line up a shot. */
+const aimLook = { color: Color3.Black(), opacity: 0.3, diameter: 1.2 };
+/** World units per second at which the running animation plays at its own speed. */
+const runningSpeed = 90;
+/** Angle between the body and the movement beyond which the player runs backward, and below which it runs forward again. */
+const backwardAngle = { start: 100 * Math.PI / 180, end: 80 * Math.PI / 180 };
 /** Milliseconds between two changes of visibility after a hit. */
 const blinkInterval = 70;
 /** Added to the animation blending on each frame. The roll is too short for the slow blending of the other animations. */
@@ -27,22 +30,14 @@ const rollBlendingSpeed = 0.35;
 /** Off-white: the default purple is the color of the enemies. */
 const deathCloudColor = new Color3(0.97, 0.95, 0.88);
 
-function createAimMaterial(name: string, { color, opacity }: typeof aimLook) {
-    const material = new StandardMaterial(name, GameRuntime.scene);
-    material.emissiveColor = color;
-    material.disableLighting = true;
-    material.alpha = opacity;
-    return material;
-}
-
 export class PlayerView extends CharacterView implements PlayerBody {
     private readonly asset;
     private readonly rig;
     private readonly aimLine;
     private readonly aimMaterial;
-    private readonly blockedAimMaterial;
     private readonly moved = new BehaviorSubject(false);
     private currentAnimation: AnimationGroup | undefined;
+    private isRunningBackward = false;
     private isShown = true;
     protected override deathColor = deathCloudColor;
     readonly playerMoved$ = this.moved.asObservable();
@@ -72,8 +67,11 @@ export class PlayerView extends CharacterView implements PlayerBody {
         shadowGenerator.addShadowCaster(rifle);
         this.rig = new PlayerRig(mesh, rifle);
 
-        this.aimMaterial = createAimMaterial('aimMat', aimLook);
-        this.blockedAimMaterial = createAimMaterial('blockedAimMat', blockedAimLook);
+        this.aimMaterial = new StandardMaterial('aimMat', GameRuntime.scene);
+        this.aimMaterial.emissiveColor = aimLook.color;
+        this.aimMaterial.diffuseColor = aimLook.color;
+        this.aimMaterial.disableLighting = true;
+        this.aimMaterial.alpha = aimLook.opacity;
         // One unit long and wide: its scaling gives its size.
         this.aimLine = MeshBuilder.CreateCylinder('noproj-aimLine', { height: 1, diameter: 1, tessellation: 8 }, GameRuntime.scene);
         this.aimLine.material = this.aimMaterial;
@@ -115,19 +113,34 @@ export class PlayerView extends CharacterView implements PlayerBody {
 
     private playAnimation(state: PlayerPresentation) {
         const { Idle, Running, Roll } = this.asset.animations;
-        const next = state.isRolling ? Roll : state.isMoving ? Running : Idle;
-        if (!next || next === this.currentAnimation) {
+        const isMoving = state.movementDirection !== null;
+        const next = state.isRolling ? Roll : isMoving ? Running : Idle;
+        if (!next) {
             return;
         }
-        this.currentAnimation?.stop().reset();
-        this.currentAnimation = next;
-        next.blendingSpeed = state.isRolling ? rollBlendingSpeed : blendingSpeed;
-        if (state.isRolling) {
-            next.start(false, next.getLength() / state.rollDuration);
+        if (next !== this.currentAnimation) {
+            this.currentAnimation?.stop().reset();
+            this.currentAnimation = next;
+            next.blendingSpeed = state.isRolling ? rollBlendingSpeed : blendingSpeed;
+            if (state.isRolling) {
+                next.start(false, next.getLength() / state.rollDuration);
+            }
+            else {
+                next.start(true);
+            }
         }
-        else {
-            next.start(true, state.isMoving ? state.movementSpeed / 90 : 1);
+        if (next === Running) {
+            // The speed changes while running: slower when aiming, and reversed when the body faces away from the movement.
+            next.speedRatio = state.movementSpeed / runningSpeed * (this.isMovingBackward(state.movementDirection) ? -1 : 1);
         }
+    }
+
+    private isMovingBackward(movementDirection: number | null) {
+        if (movementDirection !== null) {
+            const angle = Math.abs(MathUtils.angleDifference(this.mesh.rotation.y, movementDirection));
+            this.isRunningBackward = angle > (this.isRunningBackward ? backwardAngle.end : backwardAngle.start);
+        }
+        return this.isRunningBackward;
     }
 
     private presentAimLine(state: PlayerPresentation) {
@@ -135,14 +148,12 @@ export class PlayerView extends CharacterView implements PlayerBody {
         if (!this.aimLine.isVisible) {
             return;
         }
-        const direction = state.rifleDirection;
-        const length = state.isAimInArc ? state.range : blockedAimLength;
+        const direction = state.aimDirection;
+        const length = state.range;
         const muzzle = this.rig.getMuzzlePosition(direction);
-        const { diameter } = state.isAimInArc ? aimLook : blockedAimLook;
-        this.aimLine.scaling.set(diameter, length, diameter);
+        this.aimLine.scaling.set(aimLook.diameter, length, aimLook.diameter);
         this.aimLine.position.set(muzzle.x + Math.sin(direction) * length / 2, muzzle.y, muzzle.z + Math.cos(direction) * length / 2);
         this.aimLine.rotation.y = direction;
-        this.aimLine.material = state.isAimInArc ? this.aimMaterial : this.blockedAimMaterial;
     }
 
     protected override showHealthBar() {
@@ -167,7 +178,6 @@ export class PlayerView extends CharacterView implements PlayerBody {
         this.rig.dispose();
         this.aimLine.dispose();
         this.aimMaterial.dispose();
-        this.blockedAimMaterial.dispose();
         super.dispose();
     }
 }

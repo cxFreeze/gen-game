@@ -9,7 +9,6 @@ import { Random, type RandomSource } from '../../math/random';
 import { bossConfig } from '../enemies/boss/boss-config';
 import type { Arena } from '../world/arena';
 import { worldConfig } from '../world/world-config';
-import { getArcAim, turnToward } from './fire-arc';
 import { getPlayerMovement, type MovementInput } from './player-movement';
 import { playerConfig } from './player-config';
 import { PlayerStatSheet } from './player-stats';
@@ -39,6 +38,8 @@ export class Player extends Character {
     private hasRolled = false;
     private isPassing = false;
     private aimDirection = 0;
+    /** Milliseconds left of the aiming stance: the body faces the aim and walks at its firing speed. */
+    private aimHold = 0;
     /** Milliseconds of invulnerability left after a hit. */
     private hitProtection = 0;
     private projectileCount = 0;
@@ -105,7 +106,10 @@ export class Player extends Character {
         this.hitProtection = Math.max(0, this.hitProtection - deltaTime);
         this.shield.update(deltaTime, this.stats.shieldCapacity);
 
-        const movementSpeed = this.stats.speed * 30;
+        // Releasing the trigger between two shots must not give the full speed back.
+        this.aimHold = commands.isFiring ? playerConfig.aimHold : Math.max(0, this.aimHold - deltaTime);
+        const isAiming = this.aimHold > 0;
+        const movementSpeed = this.stats.speed * 30 * (isAiming ? this.stats.firingSpeed : 1);
         const movement = getPlayerMovement(commands, movementSpeed, deltaTime);
         const movementDirection = movement && getDirectionRotation(movement.direction);
         if (commands.rollPressed && this.roll.start(movementDirection ?? this.rotation)) {
@@ -117,12 +121,17 @@ export class Player extends Character {
         if (isRolling) {
             this.moveInRoll(rollDistance);
         }
-        else if (movement && movementDirection !== null) {
-            this.moveBy(movement.x, movement.z);
-            this.rotation = turnToward(this.rotation, movementDirection, playerConfig.movingTurnSpeed * deltaTime / 1000);
-        }
         else {
-            this.rotation = turnToward(this.rotation, this.aimDirection, playerConfig.idleTurnSpeed * deltaTime / 1000);
+            if (movement) {
+                this.moveBy(movement.x, movement.z);
+            }
+            // Aiming, the body faces the aim and can walk backward; otherwise it faces where it goes.
+            const facesMovement = movementDirection !== null && !isAiming;
+            this.rotation = MathUtils.turnToward(
+                this.rotation,
+                facesMovement ? movementDirection : this.aimDirection,
+                (facesMovement ? playerConfig.movingTurnSpeed : playerConfig.aimTurnSpeed) * deltaTime / 1000,
+            );
         }
         // A roll or a teleport can end inside an enemy: blocking the player again right away would trap it there.
         if (this.isPassing && !this.roll.isActive && !this.playerBody.isOverlappingEnemy()) {
@@ -132,18 +141,16 @@ export class Player extends Character {
         this.hasWalked ||= movement !== null;
         this.hasRolled ||= isRolling;
 
-        const aim = this.getAim();
-        const hasFired = commands.isFiring && !isRolling && aim.isInArc && this.tryFire(this.aimDirection);
+        const hasFired = commands.isFiring && !isRolling && this.tryFire(this.aimDirection);
         this.hasFired ||= hasFired;
         this.playerBody.present({
             hasMoved: this.hasMoved,
-            isMoving: movement !== null,
+            movementDirection: isRolling ? null : movementDirection,
             movementSpeed,
             isRolling,
             rollDuration: playerConfig.roll.duration / 1000,
-            rifleDirection: aim.direction,
             aimDirection: this.aimDirection,
-            isAimInArc: aim.isInArc,
+            isAiming: isAiming && !isRolling,
             range: this.stats.range,
             isFiring: commands.isFiring,
             hasFired,
@@ -195,10 +202,6 @@ export class Player extends Character {
             styles.push('ice');
         }
         return styles.length > 0 ? styles : ['player'];
-    }
-
-    private getAim() {
-        return getArcAim(this.rotation, this.aimDirection, this.stats.fireArc);
     }
 
     /** Moves along the locked direction, and ends the roll against an obstacle. */
@@ -262,7 +265,7 @@ export class Player extends Character {
             isInvulnerable: this.isInvulnerable,
             bodyDirection: MathUtils.normalizeAngle(this.rotation),
             aimDirection: this.aimDirection,
-            canFire: !this.isDead && !this.roll.isActive && this.getAim().isInArc,
+            canFire: !this.isDead && !this.roll.isActive,
             roll: { isRolling: this.roll.isActive, cooldownRemaining: this.roll.cooldownRemaining },
             shield: { points: this.shield.points, capacity: this.stats.shieldCapacity },
         };

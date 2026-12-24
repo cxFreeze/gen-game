@@ -20,16 +20,16 @@ export type RifleAccessory = 'second-barrel' | 'scope' | 'fire-canister' | 'pois
 /** What the player looks like on this frame. Directions are world angles, in radians. */
 export interface PlayerPresentation {
     readonly hasMoved: boolean;
-    readonly isMoving: boolean;
-    /** World units per second. */
+    /** Null when the player does not walk. */
+    readonly movementDirection: number | null;
+    /** World units per second, slower while aiming. */
     readonly movementSpeed: number;
     readonly isRolling: boolean;
     /** Seconds. */
     readonly rollDuration: number;
-    /** Where the rifle can point: the aim, or the limit of the firing arc when the aim is outside. */
-    readonly rifleDirection: number;
     readonly aimDirection: number;
-    readonly isAimInArc: boolean;
+    /** The body faces the aim: the trigger is held, or was a moment ago. */
+    readonly isAiming: boolean;
     readonly range: number;
     /** The trigger is held, even when no shot can leave. */
     readonly isFiring: boolean;

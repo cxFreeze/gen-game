@@ -11,5 +11,11 @@ export class MathUtils {
         const difference = MathUtils.normalizeAngle(to - from);
         return difference > Math.PI ? difference - 2 * Math.PI : difference;
     }
+
+    /** Turns a direction toward another by the shortest way, without exceeding `maxAngle`. */
+    static turnToward(direction: number, target: number, maxAngle: number): number {
+        const difference = MathUtils.angleDifference(direction, target);
+        return MathUtils.normalizeAngle(direction + Math.max(-maxAngle, Math.min(maxAngle, difference)));
+    }
 }
 
