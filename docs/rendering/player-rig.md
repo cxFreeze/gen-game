@@ -28,10 +28,10 @@
 
 ## Torso and head
 
-The bones of a glTF skeleton copy linked `TransformNode`s, which the animations write. On each frame:
+The bones of a glTF skeleton copy linked `TransformNode`s, which the animations write. `BoneOverlay` (`rendering/characters/bone-overlay.ts`) lets code turn them on top of the animations. On each frame:
 
-1. Before the animations, the rig restores the pose they gave, so that blending never starts from an aimed pose.
-2. After the animations (`onAfterAnimationsObservable`) and before the skeleton is computed, it turns the nodes.
+1. Before the animations, it restores the pose they gave, so that blending never starts from a turned pose.
+2. After the animations (`onAfterAnimationsObservable`) and before the skeleton is computed, it calls the rig, which turns the nodes with `rotateInModel`.
 
 Rotations are around the model's vertical axis, converted to the space of each bone's parent. They do not rely on the axes of the bones.
 
@@ -62,3 +62,10 @@ The speed of the `Running` animation follows the real speed of the player, slowe
 ## Passing through enemies
 
 Enemies are in their own collision group (`enemyCollisionGroup`). `setPassingThroughEnemies(true)` removes this group from the player's collision mask; the scenery keeps the default group and still blocks.
+
+## Main menu
+
+`MenuView` (`rendering/menu/menu-view.ts`) uses the same `BoneOverlay` on the preview of the duck, without the rest of the rig: the head follows the pointer.
+
+- `MenuRuntime` listens to `pointermove` on the window, so the head also follows the pointer over the buttons, and gives the view the position of the pointer from the center of the canvas, in heights of the canvas. When the pointer leaves the window, the duck looks straight ahead again.
+- The head and the neck turn up to 60° sideways and nod up to 20°; the torso takes 30% of the sideways turn. The settings are in `look`, at the top of the file.

@@ -78,7 +78,7 @@ What the projectiles do is in [player-combat.md](player-combat.md), burn, poison
 
 `drawItems(weights, count, isAvailable, random)` draws a rarity, then an item among those available, without repeating any. `rarityWeights` holds the chances: iron 60/33/7, gold 25/55/20, armory only common.
 
-`ItemOffers` queues the choices: one panel at a time, one item taken from each. They are dropped when the player dies.
+`ItemOffers` queues the choices: one panel at a time, one item taken from each. The player may also leave the items of a panel (`declineItem`): they are lost, nothing replaces them, and the chest counts as having given its item. The choices are dropped when the player dies.
 
 ## Adding an item
 

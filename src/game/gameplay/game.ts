@@ -160,6 +160,9 @@ export class Game {
             case 'takeItem':
                 this.giveItem(this.offers.take(command.index));
                 break;
+            case 'declineItem':
+                this.offers.decline();
+                break;
             case 'continueInteraction':
                 this.npcs.continue();
                 break;
@@ -418,7 +421,6 @@ export class Game {
                 items: this.inventory.items,
                 boss: this.bossFight.getHud(),
                 prompt: this.getPrompt(),
-                isControlsHintVisible: !this.player.hasUsedControls,
             },
             runState: this.getRunSnapshot(),
             interaction: this.getInteraction(),
@@ -449,7 +451,6 @@ export class Game {
             },
             profile: this.profile,
             run: this.run.getStats(),
-            isControlsHintVisible: !this.player.hasUsedControls,
             crystals: this.profile.crystals,
             items: this.inventory.items,
             pickups: this.loot.getDebugPickups(debugPickupDistance),

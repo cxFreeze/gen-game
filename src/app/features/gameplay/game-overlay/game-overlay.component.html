@@ -20,10 +20,6 @@
     <gg-announcement />
     <gg-interaction-prompt [prompt]="hud().prompt" />
     <gg-item-bar [items]="hud().items" />
-    <!-- The dialogue box takes the same place. -->
-    @if (hud().isControlsHintVisible && !dialogue()) {
-        <gg-controls-hint />
-    }
     @if (dialogue(); as interaction) {
         <gg-dialogue-box [interaction]="interaction" />
     }

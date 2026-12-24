@@ -1,17 +1,16 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { GameRuntimeService } from '../../core/game-runtime/game-runtime.service';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SaveService } from '../../core/save/save.service';
 import { ButtonDirective } from '../../shared/button/button.directive';
 import { ConfirmationComponent } from '../../shared/confirmation/confirmation.component';
-import { formatDuration } from '../../shared/format-duration';
-import { IconComponent } from '../../shared/icon/icon.component';
 import { LanguageSelectorComponent } from '../../shared/language-selector/language-selector.component';
 import { DialogService } from '../../shared/services/dialog.service';
+import { StatisticsComponent } from './statistics/statistics.component';
 
 @Component({
     selector: 'gg-main-menu',
-    imports: [ButtonDirective, IconComponent, LanguageSelectorComponent],
+    imports: [ButtonDirective, LanguageSelectorComponent],
     host: {
         '[class.loading-screen]': 'mode() === "loading"',
     },
@@ -35,21 +34,10 @@ import { DialogService } from '../../shared/services/dialog.service';
                     }
                 }
                 @else {
-                    @if (save.hasProgress()) {
-                        <div class="progress">
-                            <div>{{ i18n.t('run.day', { day: save.profile().day }) }}</div>
-                            <div class="crystals" role="img" [attr.aria-label]="i18n.t('hud.crystals') + ' ' + save.profile().crystals">
-                                <gg-icon name="crystal" />{{ save.profile().crystals }}
-                            </div>
-                            @if (save.profile().victories > 0) {
-                                <div>{{ i18n.t('menu.bossDefeated', { count: save.profile().victories }) }}</div>
-                            }
-                            @if (bestTime(); as time) {
-                                <div>{{ i18n.t('menu.bestTime', { time }) }}</div>
-                            }
-                        </div>
-                    }
-                    <button gg-button type="button" size="xl" (click)="play.emit()">{{ i18n.t('menu.play') }}</button>
+                    <button gg-button type="button" size="xl" class="main-action" (click)="play.emit()">{{ i18n.t('menu.play') }}</button>
+                    <button gg-button type="button" size="lg" variant="secondary" class="main-action" (click)="openStatistics()">
+                        {{ i18n.t('menu.statistics') }}
+                    </button>
                     <gg-language-selector />
                     <button gg-button type="button" size="sm" variant="secondary" [disabled]="!save.hasProgress()" (click)="confirmReset()">{{ i18n.t('menu.reset') }}</button>
                 }
@@ -67,11 +55,6 @@ export class MainMenuComponent {
     private readonly runtime = inject(GameRuntimeService);
     private canvas: HTMLCanvasElement | undefined;
     protected readonly isLoading = signal(true);
-    /** Null without a victory. */
-    protected readonly bestTime = computed(() => {
-        const { bestVictoryTimeMs } = this.save.profile();
-        return bestVictoryTimeMs === null ? null : formatDuration(bestVictoryTimeMs);
-    });
     readonly mode = input<'menu' | 'loading'>('menu');
     /** Technical detail of a failed loading, possibly empty; null when nothing failed. */
     readonly error = input<string | null>(null);
@@ -90,6 +73,10 @@ export class MainMenuComponent {
                 this.runtime.stopMenuPreview(this.canvas);
             }
         });
+    }
+
+    protected openStatistics() {
+        this.dialogs.open(StatisticsComponent, 'middle', { ariaLabel: () => this.i18n.t('menu.statistics') });
     }
 
     protected confirmReset() {

@@ -13,11 +13,10 @@
 | Place cleared, item obtained | Upper center, 2.5 s each, one after the other | `hud/announcement` |
 | `E — Talk`, `E — Open` | Bottom center | `hud/interaction-prompt` |
 | Items of the run, with their count | Bottom left | `hud/item-bar` |
-| Keys | Bottom right | `hud/controls-hint` |
 | Red edges after a hit | Whole screen | `damage-vignette` |
 | Name and role of the NPCs | Above their heads | `world-labels` |
 
-- The keys stay until the duck has moved, fired and rolled once during the run. The game decides (`isControlsHintVisible`). They are hidden during a dialogue, whose box takes the same place.
+- The keys are not on the HUD: they are listed in the pause menu.
 - Nothing on screen points to a direction: no arrow, no compass, no map.
 - Labels never speak to the player: see [translation.md](translation.md).
 
@@ -29,13 +28,15 @@ One at a time, chosen by `GameRuntimeService.mode`. All of them but the dialogue
 |---|---|---|
 | `dialogue` | `dialogue/dialogue-box` | Ends the conversation |
 | `shop` | `shops/upgrade-shop`, `shops/armory` | Closes the shop |
-| `item` | `item-panel` | Nothing: an item has to be taken |
+| `item` | `item-panel` | Nothing: only the `Leave it` button gives the items up, so that none is lost by mistake |
 | `paused` | `game-menu` | Resumes |
 | `run-over` | `run-summary` | Nothing |
 
 ### Pause menu
 
-`Resume`, `Abandon run`, `Main Menu`, the language, the keys (`controls-list`, shared with the HUD) and the items of the run with their effect. `Abandon run` and `Main Menu` both abandon the run, after a confirmation.
+`Resume`, `Abandon run`, `Main Menu`, the language, the keys (`controls-list`) and the items of the run with their effect. `Abandon run` and `Main Menu` both abandon the run, after a confirmation.
+
+Its sizes are fixed: the width of the menu, three equal columns, the height of the buttons, and the height of the list of items, which scrolls. The texts of a language are longer than those of the other, and changing the language must neither resize the menu nor move anything in it. The same rule applies to every window whose language can change while it is open.
 
 ### End screen
 
@@ -43,7 +44,9 @@ One component for a death or an abandonment (`The bell tolls`) and for a victory
 
 ### Main menu
 
-`Play`, the language and `Reset progress`, which asks for a confirmation and is disabled without progress. With progress: the day, the crystals, the number of victories over the King Blob, and the best time. Both screens write times with `formatDuration` (`src/app/shared/format-duration.ts`).
+`Play`, `Statistics`, the language and `Reset progress`, which asks for a confirmation and is disabled without progress. The duck of the preview looks at the pointer (see [player-rig.md](../rendering/player-rig.md)).
+
+`Statistics` opens `StatisticsComponent` (`src/app/features/main-menu/statistics/`) over the menu: the day, the crystals, the enemies defeated, the victories over the King Blob and the best time, one per line. Times are written with `formatDuration` (`src/app/shared/format-duration.ts`), like on the end screen.
 
 ### Confirmation
 

@@ -49,6 +49,7 @@ export class MenuRuntime {
                 view.resize();
             };
             resize();
+            this.followPointer(view, signal);
             this.resizeObserver = new ResizeObserver(resize);
             this.resizeObserver.observe(this.canvas);
             engine.runRenderLoop(() => {
@@ -61,6 +62,17 @@ export class MenuRuntime {
             this.dispose();
             throw error;
         }
+    }
+
+    /** The model looks at the pointer, wherever it is in the window, and straight ahead once it has left. */
+    private followPointer(view: MenuView, signal: AbortSignal) {
+        window.addEventListener('pointermove', ({ clientX, clientY }) => {
+            const { left, top, width, height } = this.canvas.getBoundingClientRect();
+            if (height > 0) {
+                view.lookAt((clientX - left - width / 2) / height, (top + height / 2 - clientY) / height);
+            }
+        }, { signal });
+        document.documentElement.addEventListener('pointerleave', () => view.lookAt(0, 0), { signal });
     }
 
     dispose() {

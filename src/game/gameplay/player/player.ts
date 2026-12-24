@@ -32,10 +32,6 @@ export class Player extends Character {
     private readonly roll = new Roll();
     private readonly shield = new Shield();
     private hasMoved = false;
-    /** What the player has done by its own commands. */
-    private hasWalked = false;
-    private hasFired = false;
-    private hasRolled = false;
     private isPassing = false;
     private aimDirection = 0;
     /** Milliseconds left of the aiming stance: the body faces the aim and walks at its firing speed. */
@@ -82,11 +78,6 @@ export class Player extends Character {
     /** From 0, during a roll, to 1 when the next one is ready. */
     get rollCharge() {
         return this.roll.charge;
-    }
-
-    /** Moving, firing and rolling have each been done once. */
-    get hasUsedControls() {
-        return this.hasWalked && this.hasFired && this.hasRolled;
     }
 
     /** Replaces every upgrade and item effect. */
@@ -138,11 +129,8 @@ export class Player extends Character {
             this.setPassingThroughEnemies(false);
         }
         this.hasMoved ||= isRolling || movement !== null;
-        this.hasWalked ||= movement !== null;
-        this.hasRolled ||= isRolling;
 
         const hasFired = commands.isFiring && !isRolling && this.tryFire(this.aimDirection);
-        this.hasFired ||= hasFired;
         this.playerBody.present({
             hasMoved: this.hasMoved,
             movementDirection: isRolling ? null : movementDirection,

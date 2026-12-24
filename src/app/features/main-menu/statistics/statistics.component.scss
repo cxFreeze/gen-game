@@ -1,0 +1,42 @@
+:host {
+    display: grid;
+    justify-items: center;
+    gap: var(--size-300);
+    // A fixed width: the texts of a language must not resize the window.
+    width: min(calc(100vw - var(--size-400) * 2 - var(--size-200)), 28rem);
+    padding: var(--size-400);
+    font-family: stayPixel;
+}
+
+h1 {
+    margin: 0;
+    font-size: var(--size-500);
+}
+
+dl {
+    display: grid;
+    gap: var(--size-150);
+    justify-self: stretch;
+    margin: 0;
+    font-size: var(--size-250);
+}
+
+dl > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--size-300);
+    border-bottom: 1px solid var(--neutral-dark);
+    padding-bottom: var(--size-100);
+}
+
+dt {
+    color: var(--neutral-light);
+    text-align: left;
+}
+
+dd {
+    margin: 0;
+    font-size: var(--size-300);
+    white-space: nowrap;
+}

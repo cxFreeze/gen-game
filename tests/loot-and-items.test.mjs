@@ -493,6 +493,28 @@ test('a chest opens once with the key, then offers its items until one is taken'
     assert.equal(debug().chests.find(({ kind }) => kind === 'gold').isOpen, true);
 });
 
+test('the items of a chest can be left: they are lost, and the chest stays open', () => {
+    const { game, view, wait, goTo, ui } = createGame();
+    goTo({ x: 3000, y: 3000 });
+    game.send({ type: 'declineItem' });
+    game.send({ type: 'debugSpawnChest', chest: 'gold', distance: 30 });
+    const chest = view.chests.at(-1);
+    wait(1000);
+    wait(frame, { interactPressed: true });
+    wait(1000);
+    assert.equal(ui().interaction.kind, 'item');
+    game.takeEvents();
+    game.send({ type: 'declineItem' });
+    assert.equal(ui().interaction, null);
+    assert.deepEqual(plain(ui().hud.items), []);
+    assert.deepEqual(plain(game.takeEvents()), []);
+    game.send({ type: 'takeItem', index: 0 });
+    assert.deepEqual(plain(ui().hud.items), [], 'Nothing is left to take');
+    wait(1000, { interactPressed: true });
+    assert.equal(chest.openings, 1);
+    assert.equal(ui().interaction, null);
+});
+
 test('a peaceful hamlet has a wooden chest, and a cleared camp an iron one that holds an item', () => {
     const { game, view, wait, goTo, ui, debug } = createGame();
     const hamlet = debug().places.find(({ kind, status }) => kind === 'hamlet' && status === 'peaceful');

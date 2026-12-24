@@ -15,7 +15,7 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 
 | Stream | Content | Without a session |
 |---|---|---|
-| `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt, `isControlsHintVisible` | Zeros and empty values |
+| `hud$` | Health, maximum health, shield points, roll charge (0 to 1), crystals, items, boss, prompt | Zeros and empty values |
 | `runState$` | `status`: `playing`, `dead`, or `victory`; `summary`: `null` while playing, otherwise `day`, `duration` (ms), `enemiesDefeated`, `placesCleared`, `crystalsEarned`, `items`, `isNewRecord` (a victory faster than all those before; the best time itself is in the profile) | `playing`, `null` |
 | `interaction$` | Panel to open (`kind`: `dialogue`, `shop`, `item`), or `null`. See [Interactions](#interactions). For `item`: `items`, one to take (`id`, `rarity`, `count` held, `maxCount`) | `null` |
 | `profile$` | Profile to save | `null` |
@@ -31,7 +31,6 @@ Streams of `src/game/runtime/game-observables.ts`, all exposed as signals by `Ga
 - While it holds a `dialogue` or a `shop`, the runtime suspends the player's commands and the simulation keeps running.
 - `boss` is `null` outside of the fight, otherwise `{ id: 'king-blob', healthRatio, phaseThresholds }`.
 - `dead` comes 1.2 s after the death, and at once for an abandoned run; `victory` comes 2 s after the opening of the boss chest. The runtime then suspends the player's commands. The profile (`day`, `totalEnemiesDefeated`, `victories`, `bestVictoryTimeMs`) changes without waiting. See [run-flow.md](../gameplay/run-flow.md).
-- `isControlsHintVisible` stays true until the player has moved, fired and rolled once during the run.
 
 ### Interactions
 
@@ -52,6 +51,7 @@ The game starts with `GameRuntime.start(canvas, { profile })`.
 |---|---|
 | `{ type: 'setInputSuspended', isSuspended }` | Cuts the player's commands while the world keeps running. Held keys must be pressed again afterwards. |
 | `{ type: 'takeItem', index }` | Takes one of the items of `interaction$`. An unknown index changes nothing. |
+| `{ type: 'declineItem' }` | Leaves the items of `interaction$`: they are lost, and nothing replaces them. |
 | `{ type: 'continueInteraction' }` | The last page has been read: opens the service of the NPC, or ends the conversation. |
 | `{ type: 'endInteraction' }` | Leaves the conversation or the shop at once. Closing the introduction of the mayor marks it as seen. |
 | `{ type: 'purchaseUpgrade', id }` | Buys a level of an upgrade. Refused without enough crystals or at the maximum level. |
@@ -116,7 +116,6 @@ ggDebug.snapshot();
 //   day: 3,
 //   run: { day: 3, duration: 65200, enemiesDefeated: 12, placesCleared: 1, crystalsEarned: 34 },
 //   profile: { version: 1, crystals: 120, upgrades: { vitality: 3, … }, hasSeenIntro: true, day: 3, victories: 0, bestVictoryTimeMs: null, totalEnemiesDefeated: 210 },
-//   isControlsHintVisible: false,
 //   player: {
 //     x: 7500, y: -100, health: 40, maxHealth: 40, isInvincible: false, isInvulnerable: false,
 //     bodyDirection: 3.14, aimDirection: 1.57, canFire: true,

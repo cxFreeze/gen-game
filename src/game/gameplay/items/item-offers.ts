@@ -39,6 +39,13 @@ export class ItemOffers {
         return item;
     }
 
+    /** Ends the current offer without taking anything: its items are lost. */
+    decline() {
+        if (this.current) {
+            this.offers.shift();
+        }
+    }
+
     clear() {
         this.offers = [];
     }

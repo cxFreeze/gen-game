@@ -2,7 +2,8 @@
     display: grid;
     gap: var(--size-400);
     box-sizing: border-box;
-    max-width: 68rem;
+    // Fixed sizes everywhere: the texts of a language must neither resize the menu nor move its columns.
+    width: min(68rem, calc(100vw - var(--size-400) * 2));
     padding: var(--size-400);
     text-align: center;
 }
@@ -22,10 +23,9 @@ h2 {
 }
 
 .columns {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
     gap: var(--size-400);
 }
 
@@ -33,7 +33,16 @@ h2 {
 section {
     display: grid;
     gap: var(--size-300);
-    width: min(100%, 18rem);
+}
+
+.actions button {
+    // Room for a label on two lines.
+    min-height: 3.75rem;
+}
+
+.items {
+    height: 16rem;
+    overflow-y: auto;
 }
 
 ul {
@@ -54,4 +63,10 @@ li {
 .effect {
     color: var(--neutral-light);
     font-size: var(--size-175);
+}
+
+@media (max-width: 48rem) {
+    .columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

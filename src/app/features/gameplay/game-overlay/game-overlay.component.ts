@@ -8,7 +8,6 @@ import { DialogueBoxComponent } from '../dialogue/dialogue-box/dialogue-box.comp
 import { HealthBarComponent } from '../health-bar/health-bar.component';
 import { AnnouncementComponent } from '../hud/announcement/announcement.component';
 import { BossBarComponent } from '../hud/boss-bar/boss-bar.component';
-import { ControlsHintComponent } from '../hud/controls-hint/controls-hint.component';
 import { CrystalCounterComponent } from '../hud/crystal-counter/crystal-counter.component';
 import { InteractionPromptComponent } from '../hud/interaction-prompt/interaction-prompt.component';
 import { ItemBarComponent } from '../hud/item-bar/item-bar.component';
@@ -29,7 +28,7 @@ import { GameSessionService } from '../game-session.service';
     imports: [
         DebugPanelComponent, HealthBarComponent, ShieldBarComponent, RollGaugeComponent, DamageVignetteComponent,
         CrystalCounterComponent, ItemBarComponent, InteractionPromptComponent, AnnouncementComponent, BossBarComponent,
-        DialogueBoxComponent, WorldLabelsComponent, ControlsHintComponent,
+        DialogueBoxComponent, WorldLabelsComponent,
     ],
     host: {
         '(window:keydown.escape)': 'onEscape($event)',

@@ -5,7 +5,7 @@ import { ButtonDirective } from '../../../shared/button/button.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { rarityColors } from '../item-display';
 
-/** The item found in a chest, or several to choose one from. The game closes the panel once an item is taken. */
+/** The item found in a chest, or several to choose one from. The game closes the panel once an item is taken, or all are left. */
 @Component({
     selector: 'gg-item-panel',
     imports: [ButtonDirective, IconComponent],
@@ -23,5 +23,10 @@ export class ItemPanelComponent {
 
     protected take(index: number) {
         this.gameRuntime.send({ type: 'takeItem', index });
+    }
+
+    /** What is left is lost. */
+    protected leave() {
+        this.gameRuntime.send({ type: 'declineItem' });
     }
 }

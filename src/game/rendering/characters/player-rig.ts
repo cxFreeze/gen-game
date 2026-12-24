@@ -1,18 +1,17 @@
-import type { Bone } from '@babylonjs/core/Bones/bone.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
-import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { PlayerPresentation, RifleAccessory } from '../../gameplay/characters/character-body.interface';
 import { MathUtils } from '../../math/math';
 import type { Position } from '../../math/position';
 import { MuzzleFlash } from '../effects/muzzle-flash';
+import { BoneOverlay, getJoint, rotateInModel } from './bone-overlay';
 import { RifleAccessories } from './rifle-accessories';
 
 // Settings, to adjust by eye. The model faces +Z, with +Y up; its units are 13 times larger than the world's.
 
 /** These bones share the rotation toward the aim equally. */
-const torsoBones = ['mixamorig:Spine', 'mixamorig:Spine1', 'mixamorig:Spine2'];
-const headBones = ['mixamorig:Neck', 'mixamorig:Head'];
+export const torsoBones = ['mixamorig:Spine', 'mixamorig:Spine1', 'mixamorig:Spine2'];
+export const headBones = ['mixamorig:Neck', 'mixamorig:Head'];
 const handBone = 'mixamorig:RightHand';
 /** Largest rotations from the body, on each side. The torso only covers the time the body takes to face the aim. */
 const maxHeadAngle = 70 * Math.PI / 180;
@@ -38,41 +37,6 @@ const muzzlePosition = new Vector3(0, 0.078, 0.965);
 const up = Vector3.Up();
 const clampAngle = (angle: number, limit: number) => Math.max(-limit, Math.min(limit, angle));
 
-interface Joint {
-    readonly bone: Bone;
-    readonly node: TransformNode;
-    /** Rotation given by the animation, without the rig. */
-    animatedRotation: Quaternion | null;
-}
-
-function getJoint(mesh: AbstractMesh, name: string): Joint {
-    const bone = mesh.skeleton?.bones.find(candidate => candidate.name === name);
-    const node = bone?.getTransformNode();
-    if (!bone || !node) {
-        throw new Error(`The player model has no ${name} bone`);
-    }
-    return { bone, node, animatedRotation: null };
-}
-
-/** Rotation of a bone's parent in the model's space. */
-function getParentRotation(bone: Bone): Quaternion {
-    let rotation = Quaternion.Identity();
-    for (let parent = bone.getParent(); parent; parent = parent.getParent()) {
-        const local = parent.getTransformNode()?.rotationQuaternion;
-        if (local) {
-            rotation = local.multiply(rotation);
-        }
-    }
-    return rotation;
-}
-
-/** Turns a joint around an axis of the model, whatever the orientation of its own axes. */
-function rotateInModel(joint: Joint, rotation: Quaternion) {
-    const parent = getParentRotation(joint.bone);
-    const local = joint.node.rotationQuaternion ?? Quaternion.Identity();
-    joint.node.rotationQuaternion = parent.conjugate().multiply(rotation).multiply(parent).multiply(local);
-}
-
 /**
  * Puts the rifle in the player's right hand. The bone alone is not enough: bones ignore the transform of the mesh
  * they deform, so `attachToBone` also takes this mesh.
@@ -95,8 +59,7 @@ export class PlayerRig {
     private readonly accessories;
     private shownAccessories: readonly RifleAccessory[] = [];
     private readonly recoilOffset = Vector3.Zero();
-    private readonly beforeAnimations;
-    private readonly afterAnimations;
+    private readonly overlay;
     private torsoAngle = 0;
     private headAngle = 0;
     private torsoTarget = 0;
@@ -115,9 +78,7 @@ export class PlayerRig {
         attachRifle(rifle, playerMesh);
         this.flash = new MuzzleFlash(rifle, muzzlePosition);
         this.accessories = new RifleAccessories(rifle);
-        // Animations must start from their own pose: they blend from the current one when they change.
-        this.beforeAnimations = this.scene.onBeforeAnimationsObservable.add(() => this.restoreAnimatedPose());
-        this.afterAnimations = this.scene.onAfterAnimationsObservable.add(() => this.applyPose());
+        this.overlay = new BoneOverlay(this.scene, [...this.torso, ...this.head], deltaSeconds => this.applyPose(deltaSeconds));
     }
 
     update(state: PlayerPresentation) {
@@ -158,19 +119,7 @@ export class PlayerRig {
         };
     }
 
-    private restoreAnimatedPose() {
-        for (const joint of [...this.torso, ...this.head]) {
-            if (joint.animatedRotation) {
-                joint.node.rotationQuaternion = joint.animatedRotation;
-            }
-        }
-    }
-
-    private applyPose() {
-        const deltaSeconds = this.scene.getEngine().getDeltaTime() / 1000;
-        for (const joint of [...this.torso, ...this.head]) {
-            joint.animatedRotation = joint.node.rotationQuaternion;
-        }
+    private applyPose(deltaSeconds: number) {
         this.weight = Math.max(0, Math.min(1, this.weight + (this.isRolling ? -deltaSeconds / rollFadeOut : deltaSeconds / rollFadeIn)));
         this.torsoAngle += (this.torsoTarget - this.torsoAngle) * (1 - Math.exp(-torsoTurnRate * deltaSeconds));
         this.headAngle += (this.headTarget - this.headAngle) * (1 - Math.exp(-headTurnRate * deltaSeconds));
@@ -202,9 +151,7 @@ export class PlayerRig {
     }
 
     dispose() {
-        this.scene.onBeforeAnimationsObservable.remove(this.beforeAnimations);
-        this.scene.onAfterAnimationsObservable.remove(this.afterAnimations);
-        this.restoreAnimatedPose();
+        this.overlay.dispose();
         this.flash.dispose();
         this.accessories.dispose();
         this.rifle.dispose();

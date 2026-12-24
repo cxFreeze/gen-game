@@ -8,7 +8,7 @@ import { Bone } from '@babylonjs/core/Bones/bone.js';
 import { Skeleton } from '@babylonjs/core/Bones/skeleton.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { AssetContainer } from '@babylonjs/core/assetContainer.js';
@@ -112,9 +112,14 @@ test('menu framing keeps the skinned head inside the canvas throughout Idle and 
         const mesh = MeshBuilder.CreateBox('animated-duck', { width: 1, height: 2, depth: 0.75 }, scene);
         const skeleton = new Skeleton('duck-rig', 'duck-rig', scene);
         const bone = new Bone('duck-bone', skeleton, null, Matrix.Identity());
-        const hand = new Bone('mixamorig:RightHand', skeleton, bone, Matrix.Identity());
-        const handNode = new TransformNode('mixamorig:RightHand', scene);
-        hand.linkTransformNode(handNode);
+        // The bones that the menu turns toward the pointer, and the hand that holds the rifle.
+        const nodes = {};
+        for (const name of ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'RightHand']) {
+            const joint = new Bone(`mixamorig:${name}`, skeleton, bone, Matrix.Identity());
+            nodes[name] = new TransformNode(`mixamorig:${name}`, scene);
+            nodes[name].rotationQuaternion = Quaternion.Identity();
+            joint.linkTransformNode(nodes[name]);
+        }
         mesh.skeleton = skeleton;
         const vertexCount = mesh.getTotalVertices();
         const weights = new Float32Array(vertexCount * 4);
@@ -160,7 +165,19 @@ test('menu framing keeps the skinned head inside the canvas throughout Idle and 
                 }
             }
         }
+
+        // The head turns toward the pointer, on top of the animation, and the torso follows a little.
+        engine.getDeltaTime = () => 16;
+        view.lookAt(1, 0);
+        for (let frame = 0; frame < 120; frame++) {
+            scene.render();
+        }
+        const getTurn = name => 2 * Math.acos(Math.min(1, Math.abs(nodes[name].rotationQuaternion.w)));
+        assert.ok(getTurn('Head') > 0.2, `The head only turned by ${getTurn('Head')}`);
+        assert.ok(getTurn('Spine') > 0.01 && getTurn('Spine') < getTurn('Head'));
         view.dispose();
+        assert.equal(getTurn('Head'), 0, 'The animated pose is given back');
+        assert.equal(scene.onAfterAnimationsObservable.hasObservers(), false);
     }
     finally {
         scene.dispose();
@@ -199,7 +216,8 @@ test('leaving the menu while the model loads discards the late asset container',
 });
 
 function createMenuRuntime(load = () => Promise.resolve()) {
-    const calls = { engineDisposals: 0, sceneDisposals: 0, viewDisposals: 0, starts: 0, stops: 0, resizes: 0, viewResizes: 0, disconnects: 0, renders: 0, animations: [] };
+    const calls = { engineDisposals: 0, sceneDisposals: 0, viewDisposals: 0, starts: 0, stops: 0, resizes: 0, viewResizes: 0, disconnects: 0, renders: 0, animations: [], looks: [] };
+    const listeners = [];
     let observedCanvas;
     let render;
     let resize;
@@ -234,8 +252,11 @@ function createMenuRuntime(load = () => Promise.resolve()) {
                 return load();
             }
             setAnimation(animation) {
- calls.animations.push(animation);
-}
+                calls.animations.push(animation);
+            }
+            lookAt(x, y) {
+                calls.looks.push([x, y]);
+            }
             resize() {
                 calls.viewResizes++;
             }
@@ -245,6 +266,8 @@ function createMenuRuntime(load = () => Promise.resolve()) {
         } },
         '../rendering/scene/babylon-configuration': { configureBabylon() {} },
     }, {
+        window: { addEventListener: (type, listener, { signal }) => listeners.push({ type, listener, signal }) },
+        document: { documentElement: { addEventListener: (type, listener, { signal }) => listeners.push({ type, listener, signal }) } },
         ResizeObserver: class {
             constructor(callback) {
                 resize = callback;
@@ -257,9 +280,11 @@ function createMenuRuntime(load = () => Promise.resolve()) {
             }
         },
     });
-    const canvas = {};
+    const canvas = { getBoundingClientRect: () => ({ left: 100, top: 50, width: 300, height: 400 }) };
     const runtime = new MenuRuntime(canvas);
-    return { runtime, calls, canvas, get observedCanvas() {
+    /** Like the browser, which removes the listeners of an aborted signal. */
+    const dispatch = (type, event = {}) => listeners.filter(entry => entry.type === type && !entry.signal.aborted).forEach(({ listener }) => listener(event));
+    return { runtime, calls, canvas, dispatch, get observedCanvas() {
         return observedCanvas;
     }, get signal() {
         return signal;
@@ -288,6 +313,18 @@ test('menu runtime renders and resizes its preview, then releases every resource
     for (const key of ['engineDisposals', 'sceneDisposals', 'viewDisposals', 'disconnects', 'stops']) {
         assert.equal(menu.calls[key], 1);
     }
+});
+
+test('the menu model looks at the pointer anywhere in the window, and straight ahead once it has left', async () => {
+    const menu = createMenuRuntime();
+    await menu.runtime.start();
+    // The canvas is centered on (250, 250) and 400 high.
+    menu.dispatch('pointermove', { clientX: 650, clientY: 50 });
+    menu.dispatch('pointerleave');
+    assert.deepEqual(menu.calls.looks, [[1, 0.5], [0, 0]]);
+    menu.runtime.dispose();
+    menu.dispatch('pointermove', { clientX: 0, clientY: 0 });
+    assert.equal(menu.calls.looks.length, 2, 'A stopped preview no longer listens');
 });
 
 test('menu runtime never starts a render loop after cancellation during model loading', async () => {

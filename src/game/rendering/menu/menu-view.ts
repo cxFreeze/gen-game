@@ -4,13 +4,29 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { AssetContainer } from '@babylonjs/core/assetContainer.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { playerModelPath, rifleModelPath } from '../assets/asset-catalog';
-import { attachRifle } from '../characters/player-rig';
+import { BoneOverlay, getJoint, rotateInModel, type Joint } from '../characters/bone-overlay';
+import { attachRifle, headBones, torsoBones } from '../characters/player-rig';
+
+/** The head follows the pointer: largest angles, in radians, and how the turn is shared. */
+const look = {
+    maxYaw: 60 * Math.PI / 180,
+    maxPitch: 20 * Math.PI / 180,
+    /** Distance of the pointer plane in front of the model, in heights of the canvas: the closer, the wider the head turns. */
+    depth: 0.8,
+    /** Part of the turn taken by the torso; the head and the neck take the rest. Only they nod. */
+    torsoShare: 0.3,
+    /** Part of the remaining angle covered per second, as an exponential rate. */
+    rate: 8,
+};
+const up = Vector3.Up();
+const right = Vector3.Right();
+const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
 
 /** Presents the player model, holding its rifle, without creating a gameplay session. */
 export class MenuView {
@@ -19,6 +35,11 @@ export class MenuView {
     private rifleContainer: AssetContainer | undefined;
     private rifle: AbstractMesh | undefined;
     private currentAnimation: AnimationGroup | undefined;
+    private lookOverlay: BoneOverlay | undefined;
+    private torso: Joint[] = [];
+    private head: Joint[] = [];
+    private readonly lookTarget = { yaw: 0, pitch: 0 };
+    private readonly lookAngle = { yaw: 0, pitch: 0 };
     private modelRadius = 1;
     private readonly modelCorners: Vector3[] = [];
 
@@ -70,6 +91,42 @@ export class MenuView {
             animation.blendingSpeed = 0.06;
         }
         this.setAnimation(animationName);
+        this.followPointer(container);
+    }
+
+    /**
+     * Where the pointer is from the center of the canvas, in heights of the canvas: x to the right, y upward.
+     * The model looks there; (0, 0) is straight ahead.
+     */
+    lookAt(x: number, y: number) {
+        // The model faces the camera: its left is the right of the screen.
+        this.lookTarget.yaw = clamp(Math.atan2(x, look.depth), look.maxYaw);
+        this.lookTarget.pitch = clamp(-Math.atan2(y, look.depth), look.maxPitch);
+    }
+
+    private followPointer(container: AssetContainer) {
+        const player = container.meshes.find(mesh => mesh.skeleton);
+        if (!player) {
+            return;
+        }
+        this.torso = torsoBones.map(name => getJoint(player, name));
+        this.head = headBones.map(name => getJoint(player, name));
+        this.lookOverlay = new BoneOverlay(this.scene, [...this.torso, ...this.head], deltaSeconds => this.applyLook(deltaSeconds));
+    }
+
+    private applyLook(deltaSeconds: number) {
+        const { lookAngle, lookTarget, torso, head } = this;
+        const weight = 1 - Math.exp(-look.rate * deltaSeconds);
+        lookAngle.yaw += (lookTarget.yaw - lookAngle.yaw) * weight;
+        lookAngle.pitch += (lookTarget.pitch - lookAngle.pitch) * weight;
+        const torsoTurn = Quaternion.RotationAxis(up, lookAngle.yaw * look.torsoShare / torso.length);
+        torso.forEach(joint => rotateInModel(joint, torsoTurn));
+        const headNod = Quaternion.RotationAxis(right, lookAngle.pitch / head.length);
+        const headTurn = Quaternion.RotationAxis(up, lookAngle.yaw * (1 - look.torsoShare) / head.length);
+        for (const joint of head) {
+            rotateInModel(joint, headNod);
+            rotateInModel(joint, headTurn);
+        }
     }
 
     private holdRifle(container: AssetContainer, rifleContainer: AssetContainer) {
@@ -170,6 +227,8 @@ export class MenuView {
     }
 
     dispose() {
+        this.lookOverlay?.dispose();
+        this.lookOverlay = undefined;
         this.rifleContainer?.dispose();
         this.rifleContainer = undefined;
         this.rifle = undefined;

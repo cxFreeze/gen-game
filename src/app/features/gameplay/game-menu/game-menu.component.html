@@ -12,6 +12,7 @@
     </section>
     <section>
         <h2>{{ i18n.t('run.items') }}</h2>
+        <div class="items">
         @if (hud().items.length > 0) {
             <ul>
                 @for (item of hud().items; track item.id) {
@@ -33,5 +34,6 @@
         @else {
             <div>{{ i18n.t('run.noItems') }}</div>
         }
+        </div>
     </section>
 </div>

@@ -63,11 +63,10 @@ export type DebugCommand =
     /** Adds milliseconds to the time of the fight, without playing them. */
     | { readonly type: 'debugAdvanceBossFight', readonly duration: number };
 
-/** Takes one of the items offered by the current interaction. */
-export interface TakeItemCommand {
-    readonly type: 'takeItem';
-    readonly index: number;
-}
+/** Takes one of the items offered by the current interaction, or leaves them all for good. */
+export type ItemCommand =
+    | { readonly type: 'takeItem', readonly index: number }
+    | { readonly type: 'declineItem' };
 
 /** The game checks the crystals and the limits: a refused purchase changes nothing. */
 export type PurchaseCommand =
@@ -87,7 +86,7 @@ export interface AbandonRunCommand {
 }
 
 /** Commands carried out by the gameplay session. */
-export type GameCommand = DebugCommand | AbandonRunCommand | TakeItemCommand | PurchaseCommand | ConversationCommand;
+export type GameCommand = DebugCommand | AbandonRunCommand | ItemCommand | PurchaseCommand | ConversationCommand;
 
 /** Carried out by the runtime, which owns the player inputs. The world keeps running. */
 export interface InputSuspensionCommand {

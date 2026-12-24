@@ -42,8 +42,6 @@ export interface HudSnapshot {
     readonly boss: HudBoss | null;
     /** What the interaction key would do here. */
     readonly prompt: 'talk' | 'open' | null;
-    /** Until the player has moved, fired and rolled once during the run. */
-    readonly isControlsHintVisible: boolean;
 }
 
 /** What happened since the start of the run. */
@@ -242,7 +240,6 @@ export interface DebugSnapshot {
     readonly profile: PlayerProfile;
     /** Follows the run while it is played. */
     readonly run: RunStats;
-    readonly isControlsHintVisible: boolean;
     readonly crystals: number;
     readonly items: readonly HudItem[];
     /** Pickups around the player. */

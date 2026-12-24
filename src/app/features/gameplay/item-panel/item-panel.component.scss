@@ -1,5 +1,6 @@
 :host {
     display: grid;
+    justify-items: center;
     gap: var(--size-300);
     padding: var(--size-300);
 }

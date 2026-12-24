@@ -167,16 +167,3 @@ test('the boss counts among the defeated enemies, and its lair among the cleared
     assert.deepEqual([enemiesDefeated, placesCleared], [1, 1]);
 });
 
-test('the controls stay on screen until the player has moved, fired and rolled', () => {
-    const { send, play, ui } = createRun();
-    const isVisible = () => ui().hud.isControlsHintVisible;
-    send({ type: 'debugTeleport', x: 7000, y: 0 });
-    play(frame);
-    assert.equal(isVisible(), true);
-    play(frame, { rollPressed: true });
-    play(1000);
-    play(frame, { isFiring: true });
-    assert.equal(isVisible(), true, 'A roll is not a walk');
-    play(frame, { forwardPressed: true });
-    assert.equal(isVisible(), false);
-});
