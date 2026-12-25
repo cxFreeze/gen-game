@@ -115,6 +115,42 @@ test('the player shoots from the end of the rifle, aimed by the torso, and the r
     }
 });
 
+test('the rifle stays on the aim while the body turns round, up to the limit of the torso', () => {
+    const engine = new NullEngine();
+    engine.getDeltaTime = () => 16;
+    const scene = new Scene(engine);
+    try {
+        scene.useRightHandedSystem = true;
+        new UniversalCamera('camera', new Vector3(0, 50, -50), scene);
+        const characterViewModule = loadTypeScript('../src/game/rendering/characters/character-view.ts', {
+            '../../runtime/game-runtime': { GameRuntime: { scene } },
+        });
+        const view = createPlayerView(scene, characterViewModule, {}, { removeCharacter() {} });
+        const rifle = scene.getMeshByName('player-rifle');
+        const degrees = Math.PI / 180;
+        const state = { ...idlePresentation, movementDirection: 0, aimDirection: 110 * degrees, isFiring: true, isAiming: true };
+        const getMuzzle = () => Vector3.TransformCoordinates(new Vector3(0, 0.078, 0.965), rifle.computeWorldMatrix(true));
+        for (let frame = 0; frame < 60; frame++) {
+            view.present(state);
+            scene.render();
+        }
+        const aimed = getMuzzle();
+        for (let angle = 0; angle <= 180; angle += 9) {
+            view.rotation = angle * degrees;
+            view.present(state);
+            const shot = view.getShotOrigin(state.aimDirection);
+            assert.ok(Vector3.Distance(new Vector3(shot.x, shot.y, shot.z), aimed) < 0.01, `The aim line and the shots start at the muzzle, body at ${angle}°`);
+            scene.render();
+            assert.ok(Vector3.Distance(getMuzzle(), aimed) < 0.01, `The rifle does not move, body at ${angle}°`);
+        }
+        view.dispose();
+    }
+    finally {
+        scene.dispose();
+        engine.dispose();
+    }
+});
+
 test('the camera follows a player moved without any key once the intro is over', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
@@ -481,7 +517,47 @@ function createEnemyFactory(scene) {
 const restingEnemy = { motion: 'idle', motionProgress: 0, movementSpeed: 0, attack: null, status: null };
 const createAttack = (kind, phase, progress = 0.5) => ({
     ...restingEnemy,
-    attack: { kind, phase, progress, direction: Math.PI / 2, isDirectionLocked: phase !== 'windup' || progress > 0.7, length: 280 },
+    attack: { kind, phase, progress, direction: Math.PI / 2, isDirectionLocked: phase !== 'windup' || progress > 0.7, length: 280, volleyCount: phase === 'windup' ? 0 : 1, nextVolleyProgress: 0 },
+});
+
+test('death clouds and impacts are drawn over the roads, and stay hidden behind what is in front of them', t => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    t.after(() => engine.dispose());
+    const camera = new UniversalCamera('camera', new Vector3(0, 300, -300), scene);
+    camera.setTarget(Vector3.Zero());
+    camera.maxZ = 10000;
+    const { createRoadMeshes } = loadTypeScript('../src/game/rendering/world/road-meshes.ts', {
+        '../assets/assets': { AssetManager: { roadMaterial: new StandardMaterial('road', scene) }, townGroundTextureSize: 50 },
+    });
+    const [road] = createRoadMeshes(scene, [{ kind: 'main', width: 36, points: [{ x: -200, y: 0 }, { x: 200, y: 0 }] }]);
+    const { createMarkMesh, createCircleShape } = loadTypeScript('../src/game/rendering/effects/telegraph-view.ts');
+    const mark = createMarkMesh('mark', scene, createCircleShape(0));
+    mark.scaling.setAll(20);
+    mark.visibility = 0.5;
+    const { CharacterDeathEffect } = loadTypeScript('../src/game/rendering/characters/character-death-effect.ts');
+    new CharacterDeathEffect(MeshBuilder.CreateBox('enemy', { size: 10 }, scene), () => {});
+    const { ImpactEffects } = loadTypeScript('../src/game/rendering/effects/impact-effects.ts', {
+        '../../runtime/game-runtime': { GameRuntime: { scene } },
+        '../assets/assets': { AssetManager: { flareSprite: new RawTexture(null, 1, 1, 5, scene) } },
+    });
+    new ImpactEffects().play(Vector3.Zero(), new Color3(1, 0, 0));
+
+    const drawn = [];
+    for (const mesh of [road, mark]) {
+        mesh.onBeforeRenderObservable.add(() => drawn.push(mesh.name));
+    }
+    for (const particles of scene.particleSystems) {
+        particles.render = () => drawn.push(particles.name);
+    }
+    const clear = engine.clear.bind(engine);
+    engine.clear = (color, ...buffers) => {
+        drawn.push('clear');
+        clear(color, ...buffers);
+    };
+    scene.render();
+    assert.deepEqual(drawn.slice(drawn.lastIndexOf('clear') + 1), ['road0', 'noproj-telegraph-mark', 'enemy-death-cloud', 'impact'],
+        'Particles come last, with the depth of the world');
 });
 
 test('an enemy is hit and blocked through its collider, whatever the shape of its model', () => {
@@ -537,7 +613,7 @@ test('the animations of an enemy never move nor resize its collider', t => {
         { ...restingEnemy, motion: 'moving', movementSpeed: 30 },
         { ...restingEnemy, motion: 'alert', motionProgress: 0.3 },
         { ...restingEnemy, motion: 'stunned', motionProgress: 0.5 },
-        ...['shot', 'leap', 'fan', 'ring', 'snipe', 'charge'].flatMap(kind => ['windup', 'strike', 'recover'].map(phase => createAttack(kind, phase))),
+        ...['shot', 'leap', 'fan', 'ring', 'salvo', 'snipe', 'charge'].flatMap(kind => ['windup', 'strike', 'recover'].map(phase => createAttack(kind, phase))),
     ];
     for (const state of states) {
         const shapes = new Set();
@@ -561,7 +637,7 @@ test('an attack is announced on the ground during its windup only, and never blo
     t.after(() => engine.dispose());
     const create = createEnemyFactory(scene);
     const getMark = () => scene.getMeshByName('noproj-telegraph-char-1');
-    for (const kind of ['snipe', 'charge', 'leap', 'ring']) {
+    for (const kind of ['snipe', 'charge', 'leap', 'ring', 'salvo']) {
         for (const end of ['showDeath', 'dispose']) {
             const enemy = create('char-1', 40);
             enemy.present(restingEnemy);

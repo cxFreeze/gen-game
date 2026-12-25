@@ -1,4 +1,4 @@
-import type { CombatSituation, EnemyBehavior } from './behaviors/enemy-behavior.interface';
+import type { CombatSituation, EnemyBehavior, EnemySalvo } from './behaviors/enemy-behavior.interface';
 import { enemyConfig } from './enemy-config';
 import type { EnemyAttackPresentation } from './enemy-presentation.interface';
 import type { EnemySteering } from './enemy-steering';
@@ -24,6 +24,10 @@ export class EnemyAttack {
     private isDirectionLocked = false;
     private dashedDistance = 0;
     private count = 0;
+    /** The salvo of the attack in progress, if it is one. */
+    private salvo: EnemySalvo | undefined;
+    private isSalvoNext = false;
+    private volleyCount = 0;
 
     constructor(
         private readonly type: EnemyType,
@@ -52,6 +56,7 @@ export class EnemyAttack {
     /** Prepares the first attack of a fight. */
     delay(duration: number) {
         this.cooldown = Math.max(this.cooldown, duration);
+        this.isSalvoNext = false;
     }
 
     cancel() {
@@ -70,6 +75,8 @@ export class EnemyAttack {
                 return false;
             }
             this.enter('windup');
+            this.salvo = this.isSalvoNext ? this.behavior.salvo : undefined;
+            this.volleyCount = 0;
             this.isDirectionLocked = false;
             this.direction = situation.targetDirection;
             return true;
@@ -96,12 +103,14 @@ export class EnemyAttack {
         }
         const { attackKind, dash } = this.behavior;
         return {
-            kind: attackKind,
+            kind: this.salvo ? 'salvo' : attackKind,
             phase: this.currentPhase,
             progress: this.phaseProgress,
             direction: this.direction,
             isDirectionLocked: this.isDirectionLocked,
             length: dash?.distance ?? this.type.stats.range,
+            volleyCount: this.volleyCount,
+            nextVolleyProgress: this.nextVolleyProgress,
         };
     }
 
@@ -110,13 +119,26 @@ export class EnemyAttack {
         this.elapsedTime = 0;
     }
 
+    private get nextVolleyProgress() {
+        if (!this.salvo || this.currentPhase !== 'strike' || this.volleyCount >= this.salvo.volleyCount) {
+            return 0;
+        }
+        return Math.max(0, Math.min(1, this.elapsedTime / this.salvo.interval - this.volleyCount + 1));
+    }
+
+    /** From the first volley to the end of the last one. */
+    private get shotStrikeDuration() {
+        const salvoDuration = this.salvo ? (this.salvo.volleyCount - 1) * this.salvo.interval : 0;
+        return salvoDuration + enemyConfig.shotStrikeDuration;
+    }
+
     private get phaseProgress() {
         const { dash } = this.behavior;
         switch (this.currentPhase) {
             case 'windup':
                 return Math.min(1, this.elapsedTime / this.type.windup);
             case 'strike':
-                return Math.min(1, dash ? this.dashedDistance / dash.distance : this.elapsedTime / enemyConfig.shotStrikeDuration);
+                return Math.min(1, dash ? this.dashedDistance / dash.distance : this.elapsedTime / this.shotStrikeDuration);
             case 'recover':
                 return Math.min(1, this.elapsedTime / this.type.recovery);
             case 'stunned':
@@ -139,13 +161,33 @@ export class EnemyAttack {
         this.enter('strike');
         this.dashedDistance = 0;
         this.startCooldown();
-        this.behavior.getShots?.(this.direction, this.count).forEach(this.options.fire);
-        this.count++;
+        const attackCount = this.count++;
+        this.isSalvoNext = !this.isSalvoNext;
+        if (this.salvo) {
+            this.updateSalvo(this.salvo);
+        }
+        else {
+            this.behavior.getShots?.(this.direction, attackCount).forEach(this.options.fire);
+            this.volleyCount = 1;
+        }
+    }
+
+    /** Sends the volleys that are due. The cooldown counts from the last one. */
+    private updateSalvo(salvo: EnemySalvo) {
+        while (this.volleyCount < salvo.volleyCount && this.elapsedTime >= this.volleyCount * salvo.interval) {
+            // The attack in progress is already counted.
+            salvo.getShots(this.volleyCount, this.count - 1).forEach(this.options.fire);
+            this.volleyCount++;
+            this.startCooldown();
+        }
     }
 
     private updateStrike(target: EnemyTarget, movementTime: number) {
         const { dash, attackKind } = this.behavior;
         if (!dash) {
+            if (this.salvo) {
+                this.updateSalvo(this.salvo);
+            }
             if (this.phaseProgress >= 1) {
                 this.enter('recover');
             }

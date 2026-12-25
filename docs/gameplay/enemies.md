@@ -50,10 +50,12 @@ Decisions are drawn from the world seed and the enemy's name (`math/random.ts`).
 | `shooter` | Comes to 70% of its range and circles, changing side after each shot | One straight shot |
 | `leaper` | Runs at the player | Leaps 110 units at 280/s, direction locked 0.15 s before |
 | `fan` | Stays around 175 | Three shots at −15°, 0°, +15° |
-| `ring` | Hardly moves | Ten shots all around, each ring shifted by half a step; needs no aim nor free line |
+| `ring` | Hardly moves | Ten shots all around, each ring shifted by half a step; needs no aim nor free line. One attack out of two is a salvo |
 | `sniper` | Stays around 320, backs away under 180 | One very fast shot, aim frozen for the last 0.2 s |
 | `charger` | Walks up to the player | Charges 280 units, direction locked 0.2 s before; an obstacle stuns it for 1.5 s |
 
+- **Salvo** (`EnemyBehavior.salvo`): successive volleys of one attack, sent while the enemy stands still. A fight starts with the normal attack, then the two alternate. The windup is the same, and the cooldown starts with the last volley. A salvo that has started runs to its end, unless the enemy dies or reaches the safe zone.
+- The salvo of the Spiker is 4 rings of 12 shots, 200 ms apart, each one turned by 6° (a fifth of the gap) from the previous one. At its preferred distance of 150, following a gap takes 79 units per second, less than the walk of the player (85). Farther away, the gaps are wide enough not to follow them exactly.
 - A dash hits by contact, with a test of circles, once at most. It ends on the player.
 - A player rolling through a dash is not touched while invulnerable.
 - `Enemy.speedMultiplier` and `Enemy.rateMultiplier` (1 by default, 0 to stop) are lasting factors. The first drives movement, the second the windups, rests and cooldowns. The cold multiplies both.
@@ -102,6 +104,6 @@ Gameplay describes, rendering draws (`enemy-presentation.interface.ts`).
 
 - `EnemyAppearance`, given once to `GameView.createEnemy`: `type`, `isElite`, `scale` (1 or 1.4), `radius` (`scale` included).
 - `EnemyBody.showRecovery`, called when an enemy forgets the player and gets all its health back: its health bar disappears.
-- `EnemyPresentation`, given to `EnemyBody.present` on every frame of a living enemy: `motion`, `motionProgress`, `movementSpeed`, `status` (the effect to show, or `null`), and `attack` (`kind`, `phase`, `progress`, `direction`, `isDirectionLocked`, `length`). The meaning of each field is documented in the file.
+- `EnemyPresentation`, given to `EnemyBody.present` on every frame of a living enemy: `motion`, `motionProgress`, `movementSpeed`, `status` (the effect to show, or `null`), and `attack` (`kind`, `phase`, `progress`, `direction`, `isDirectionLocked`, `length`, `volleyCount`, `nextVolleyProgress`). The meaning of each field is documented in the file.
 
 `EnemyView` (`rendering/characters/enemy-view.ts`) is a `MonsterView`, like the boss: an invisible cylinder with the model as its child. The cylinder moves, collides, blocks the view and gives the hit radius; the model is only decoration. Against the scenery, it uses 70% of its radius, so that big enemies can walk between trees. The animations, the ground announcements and the elite crown are described in [enemy-animation.md](../rendering/enemy-animation.md).

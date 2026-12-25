@@ -14,6 +14,12 @@ Short effects that stress what happens. They change no rule.
 | A chest opens | Chest (brown, gray-blue or gold), around a smaller pale burst | 34 and 18 |
 | The boss lands, a drop falls, the boss bursts | Boss projectile | See `boss-view.ts` |
 
+## Drawing order
+
+Every particle system, sparks and death clouds alike, goes through `drawAboveGrounds` (`rendering/effects/particle-layer.ts`). Roads, soft grounds, ground marks and the arena wall are transparent, and Babylon draws the particles of a rendering group before its transparent meshes: those would cover the particles. Particles are therefore alone in the next rendering group, which keeps the depth of the world: trees, houses and characters still hide the particles behind them.
+
+The muzzle flash is an opaque mesh, so it does not need it.
+
 ## Camera shake
 
 Gameplay reports what is heavy enough to be felt, as an `Impact` (`gameplay/combat/impact.interface.ts`). `Game.update` returns those of the frame, and `WorldView.present` gives them to `CameraShake` (`rendering/camera/camera-shake.ts`).

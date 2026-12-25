@@ -39,6 +39,8 @@ const stun = { squash: 0.25, roll: 0.12, pitch: 0.06, frequency: 0.7 };
 /** Largest shape of each announcement. */
 const shotSwell = 0.08;
 const burstSwell = 0.2;
+/** A salvo throbs while it gets ready, and swells again before each of its rings. */
+const salvoSwell = { size: 0.26, beats: 3, depth: 0.6 };
 const leapSquash = 0.35;
 /** The body stretches during the first part of the aim, then freezes. */
 const snipeTension = { stretch: 0.12, durationRatio: 0.35 };
@@ -74,6 +76,7 @@ export class EnemyAnimator {
     private readonly hopRateRatio: number;
     private mode: AnimationMode = 'rest';
     private modeTime = 0;
+    private volleyCount = 0;
     private breathPhase: number;
     private hopPhase: number;
 
@@ -88,7 +91,11 @@ export class EnemyAnimator {
 
     update(state: EnemyPresentation, deltaSeconds: number) {
         const mode = this.getMode(state);
-        if (mode === this.mode) {
+        const volleyCount = state.attack?.volleyCount ?? 0;
+        // Each ring of a salvo springs the body again.
+        const hasFiredAgain = mode === 'release' && volleyCount > this.volleyCount;
+        this.volleyCount = volleyCount;
+        if (mode === this.mode && !hasFiredAgain) {
             this.modeTime += deltaSeconds;
         }
         else {
@@ -181,7 +188,12 @@ export class EnemyAnimator {
                 }
                 break;
             default:
-                this.stretch(1 - breath.squash * (0.5 + 0.5 * Math.sin(turn * this.breathPhase)));
+                if (state.attack && state.attack.nextVolleyProgress > 0) {
+                    this.swell(1 + salvoSwell.size * state.attack.nextVolleyProgress ** 2);
+                }
+                else {
+                    this.stretch(1 - breath.squash * (0.5 + 0.5 * Math.sin(turn * this.breathPhase)));
+                }
         }
     }
 
@@ -209,6 +221,12 @@ export class EnemyAnimator {
             case 'ring':
                 this.swell(1 + burstSwell * easedProgress);
                 break;
+            case 'salvo': {
+                // The last beat is at its highest when the first ring leaves.
+                const beat = 0.5 - 0.5 * Math.cos(Math.PI * (2 * salvoSwell.beats - 1) * progress);
+                this.swell(1 + salvoSwell.size * easedProgress * (1 - salvoSwell.depth * (1 - beat)));
+                break;
+            }
             case 'leap':
                 this.stretch(1 - leapSquash * easedProgress);
                 break;

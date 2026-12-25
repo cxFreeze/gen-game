@@ -20,6 +20,8 @@ const emptyLaneRatio = 0.35;
 const leapDisc = { startOpacity: 0.15, endOpacity: 0.45 };
 /** Radii are ratios of the radius of the enemy. */
 const burstRing = { startRadius: 1.2, endRadius: 2.6, startOpacity: 0.35, endOpacity: 0.85, thickness: 0.09 };
+/** Two circles, one in the other, wider than the single one. */
+const salvoRing = { ...burstRing, startRadius: 1.6, endRadius: 3.6, innerRatio: 0.7 };
 
 const circleSegments = 40;
 const materialByScene = new WeakMap<Scene, StandardMaterial>();
@@ -48,14 +50,14 @@ export function createMarkMesh(name: string, scene: Scene, shape: VertexData, is
     return mesh;
 }
 
-/** A flat circle of radius 1, open up to its inner radius. */
-export function createCircleShape(innerRadius: number): VertexData {
+/** A flat circle, open up to its inner radius. */
+export function createCircleShape(innerRadius: number, outerRadius = 1): VertexData {
     const positions: number[] = [];
     const indices: number[] = [];
     for (let segment = 0; segment < circleSegments; segment++) {
         const angle = 2 * Math.PI * segment / circleSegments;
         const [x, z] = [Math.sin(angle), Math.cos(angle)];
-        positions.push(x * innerRadius, 0, z * innerRadius, x, 0, z);
+        positions.push(x * innerRadius, 0, z * innerRadius, x * outerRadius, 0, z * outerRadius);
         const inner = segment * 2;
         const nextInner = (segment + 1) % circleSegments * 2;
         indices.push(inner, inner + 1, nextInner + 1, inner, nextInner + 1, nextInner);
@@ -79,11 +81,10 @@ function isMarked(kind: EnemyAttackKind): kind is MarkedAttack {
 
 /**
  * The mark on the ground that announces the attack of one enemy, during its windup only.
- * Its mesh is created by the first marked attack, then hidden and shown again.
+ * The mesh of each kind of attack is created the first time, then hidden and shown again.
  */
 export class TelegraphView {
-    private mesh: Mesh | undefined;
-    private meshKind: MarkedAttack | undefined;
+    private readonly meshes = new Map<MarkedAttack, Mesh>();
     /** Ends of the two parts of a lane, in lengths of the lane. */
     private readonly lanePositions = new Float32Array(8 * 3);
 
@@ -117,35 +118,34 @@ export class TelegraphView {
                 mesh.scaling.set(radius, 1, radius);
                 mesh.visibility = leapDisc.startOpacity + (leapDisc.endOpacity - leapDisc.startOpacity) * progress;
                 break;
-            case 'ring': {
-                const size = radius * (burstRing.startRadius + (burstRing.endRadius - burstRing.startRadius) * progress);
+            case 'ring':
+            case 'salvo': {
+                const { startRadius, endRadius, startOpacity, endOpacity } = attack.kind === 'salvo' ? salvoRing : burstRing;
+                const size = radius * (startRadius + (endRadius - startRadius) * progress);
                 mesh.scaling.set(size, 1, size);
-                mesh.visibility = burstRing.startOpacity + (burstRing.endOpacity - burstRing.startOpacity) * progress;
+                mesh.visibility = startOpacity + (endOpacity - startOpacity) * progress;
                 break;
             }
         }
     }
 
     hide() {
-        if (this.mesh) {
-            this.mesh.isVisible = false;
-        }
+        this.meshes.forEach(mesh => mesh.isVisible = false);
     }
 
     dispose() {
-        this.mesh?.dispose();
-        this.mesh = undefined;
+        this.meshes.forEach(mesh => mesh.dispose());
+        this.meshes.clear();
     }
 
     private getMesh(kind: MarkedAttack): Mesh {
-        if (this.mesh && this.meshKind === kind) {
-            return this.mesh;
+        const existingMesh = this.meshes.get(kind);
+        if (existingMesh) {
+            return existingMesh;
         }
-        this.mesh?.dispose();
         const mesh = createMarkMesh(this.name, this.scene, this.createShape(kind), kind === 'charge');
         mesh.hasVertexAlpha = kind === 'charge';
-        this.mesh = mesh;
-        this.meshKind = kind;
+        this.meshes.set(kind, mesh);
         return mesh;
     }
 
@@ -163,6 +163,10 @@ export class TelegraphView {
                 return createCircleShape(0);
             case 'ring':
                 return createCircleShape(1 - burstRing.thickness);
+            case 'salvo': {
+                const { innerRatio, thickness } = salvoRing;
+                return createCircleShape(1 - thickness).merge(createCircleShape(innerRatio - thickness, innerRatio));
+            }
         }
     }
 

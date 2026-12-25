@@ -37,6 +37,15 @@ export interface EnemyDash {
     readonly obstacleStun: number;
 }
 
+/** Successive volleys of one attack. The enemy stands still from the first to the last. */
+export interface EnemySalvo {
+    readonly volleyCount: number;
+    /** Milliseconds between two volleys. */
+    readonly interval: number;
+    /** Directions of the projectiles of one volley, from 0. */
+    getShots(volley: number, attackCount: number): number[];
+}
+
 /** What makes an enemy type different in a fight. The sequence of an attack is in `EnemyAttack`. */
 export interface EnemyBehavior {
     readonly attackKind: EnemyAttackKind;
@@ -46,6 +55,8 @@ export interface EnemyBehavior {
     readonly dash?: EnemyDash;
     /** Directions of the projectiles of one attack. */
     getShots?(direction: number, attackCount: number): number[];
+    /** Replaces the shots of `getShots` in one attack out of two, from the second attack of a fight. */
+    readonly salvo?: EnemySalvo;
     /** Movement between two attacks. */
     getMovement(situation: CombatSituation): MovementOrder;
     shouldAttack(situation: CombatSituation): boolean;

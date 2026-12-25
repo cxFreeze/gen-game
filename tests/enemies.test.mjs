@@ -330,14 +330,15 @@ test('every behavior announces its attack for its whole windup before launching 
         assert.equal(shots.length > 0, !isDash, type);
         assert.equal(player.hits.length > 0, isDash, `${type} hits by contact`);
         assert.ok(player.hits.every(damage => damage === stats.damage));
-        // One hit, or one volley, per attack.
-        const strikes = phases.filter(({ phase }, index) => phase === 'strike' && phases[index - 1]?.phase === 'windup').length;
+        // One hit, or one volley, per attack, and the four rings of a salvo.
+        const strikes = phases.filter(({ phase }, index) => phase === 'strike' && phases[index - 1]?.phase === 'windup');
         const volleys = new Set(shots.map(({ time }) => time)).size;
-        assert.ok((isDash ? player.hits.length : volleys) <= strikes);
+        const maxVolleys = strikes.reduce((sum, { attack }) => sum + (attack.kind === 'salvo' ? 4 : 1), 0);
+        assert.ok((isDash ? player.hits.length : volleys) <= maxVolleys);
     }
 });
 
-test('each shooter has its own pattern, and a ring fills the gaps of the previous one', () => {
+test('each shooter has its own pattern', () => {
     const getVolleys = type => {
         const volleys = new Map();
         for (const { time, direction } of watchFirstAttack(type).shots) {
@@ -349,10 +350,66 @@ test('each shooter has its own pattern, and a ring fills the gaps of the previou
     assert.equal(getVolleys('lancer')[0].length, 1);
     const [left, middle, right] = getVolleys('spitter')[0];
     assert.deepEqual([Math.round(middle - left), Math.round(right - middle)], [15, 15]);
-    const [first, second] = getVolleys('spiker');
-    assert.equal(first.length, 10);
-    assert.equal(Math.round(first[1] - first[0]), 36);
-    assert.equal(Math.round(second[0] - first[0]), 18);
+});
+
+test('the spiker alternates one ring and a salvo of four rings that turn, without moving during the salvo', () => {
+    const { phases, shots } = watchFirstAttack('spiker');
+    const attacks = [];
+    phases.forEach(({ phase, attack, time, position }, index) => {
+        if (phase === 'windup' && phases[index - 1]?.phase !== 'windup') {
+            attacks.push({ kind: attack.kind, windupStart: time, positions: [], rings: new Map() });
+        }
+        if (phase) {
+            const current = attacks.at(-1);
+            assert.equal(attack.kind, current.kind, 'An attack is announced for what it is');
+            current.positions.push(position);
+            const volley = shots.filter(shot => shot.time === time);
+            if (volley.length > 0) {
+                current.rings.set(time, volley.map(({ direction }) => direction * 180 / Math.PI));
+            }
+        }
+    });
+    assert.deepEqual(attacks.slice(0, 4).map(({ kind }) => kind), ['ring', 'salvo', 'ring', 'salvo']);
+    const [ring, salvo, nextRing] = attacks;
+    const [[, firstRing]] = ring.rings;
+    assert.equal(ring.rings.size, 1);
+    assert.equal(firstRing.length, 10);
+    assert.equal(Math.round(firstRing[1] - firstRing[0]), 36);
+    const [[, secondRing]] = nextRing.rings;
+    assert.equal(Math.round(secondRing[0] - firstRing[0]), 18, 'A ring fills the gaps of the previous one');
+
+    const times = [...salvo.rings.keys()];
+    const rings = [...salvo.rings.values()];
+    assert.equal(rings.length, 4);
+    assert.ok(times[0] - salvo.windupStart >= EnemyTypes.spiker.windup);
+    const gap = 30;
+    for (const [index, directions] of rings.entries()) {
+        assert.equal(directions.length, 12);
+        assert.equal(Math.round(directions[1] - directions[0]), gap);
+        if (index > 0) {
+            assert.ok(Math.abs(times[index] - times[index - 1] - 200) <= frame);
+            assert.equal(Math.round(directions[0] - rings[index - 1][0]), 6, 'Each ring turns the same way');
+        }
+    }
+    assert.ok(salvo.positions.every(position => distance(position, salvo.positions[0]) === 0), 'The spiker stands still');
+    assert.ok(nextRing.windupStart - times.at(-1) >= 1000 / EnemyTypes.spiker.stats.fireRate, 'The rest counts from the last ring');
+});
+
+test('a new fight of a spiker starts with the single ring', () => {
+    const { player, spawn, play } = createField();
+    const enemy = spawn('spiker', 0, 150);
+    const getLastAttack = () => enemy.body.presentations.findLast(({ attack }) => attack)?.attack;
+    while (getLastAttack()?.phase !== 'strike') {
+        play(frame);
+    }
+    const { position } = player;
+    player.position = { ...position, z: position.z - 3000 };
+    play(enemyConfig.lostDelay + 5000);
+    assert.notEqual(enemy.state.state, 'engage');
+    enemy.body.presentations.length = 0;
+    player.position = { ...enemy.body.position, z: enemy.body.position.z - 150 };
+    play(2000);
+    assert.equal(getLastAttack().kind, 'ring');
 });
 
 test('the lancer aim freezes before the shot, so a moving player escapes it', () => {

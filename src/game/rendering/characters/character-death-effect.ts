@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { drawAboveGrounds } from '../effects/particle-layer';
 
 const modelCoverDuration = 0.12;
 
@@ -78,7 +79,7 @@ export class CharacterDeathEffect {
         // Keep particle lifetimes in seconds, like the model-cover timer.
         particles.updateSpeed = 1 / 60;
         particles.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-        particles.renderingGroupId = mesh.renderingGroupId;
+        drawAboveGrounds(particles, this.scene);
         const dispersionDistance = Math.max(size.x, size.y, size.z) * 0.6;
         particles.direction1 = new Vector3(-dispersionDistance * 0.9, dispersionDistance * 0.15, -dispersionDistance * 0.9);
         particles.direction2 = new Vector3(dispersionDistance * 0.9, dispersionDistance * 0.65, dispersionDistance * 0.9);

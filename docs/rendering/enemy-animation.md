@@ -11,8 +11,8 @@ Enemy models have no skeleton and no animation. Gameplay describes each frame wi
 | `rest` | `idle` | Slow breathing |
 | `hop` | `moving` | Squashed on the ground, stretched in the air; the rate follows `movementSpeed` |
 | `alert` | `alert` | Short jump |
-| `windup` | Announcement | `shot`: slight swelling. `fan`, `ring`: swells by 20%. `leap`: squashed by 35%. `snipe`: stretches, then freezes. `charge`: trembles sideways, more and more |
-| `release` | Strike and rest of a shot | Springs back to the shape at rest, past it once |
+| `windup` | Announcement | `shot`: slight swelling. `fan`, `ring`: swells by 20%. `salvo`: throbs in three beats, up to 26%. `leap`: squashed by 35%. `snipe`: stretches, then freezes. `charge`: trembles sideways, more and more |
+| `release` | Strike and rest of a shot | Springs back to the shape at rest, past it once. During a salvo, the body swells again before each ring, and each ring springs it back (`volleyCount`, `nextVolleyProgress`) |
 | `dash` | Strike of a leap or a charge | Stretched forward; the leap also rises |
 | `landing` | Rest after a dash | Damped return |
 | `stunned` | `stunned` | Slumped, swaying slowly |
@@ -32,9 +32,10 @@ A mark is visible during the `windup` phase only.
 | `charge` | Lane as wide as the body, up to the farthest point its front can reach. It fills up from the enemy, and gets brighter once locked |
 | `leap` | Faint disc where the leap ends |
 | `ring` | Thin circle that grows around the enemy |
+| `salvo` | Two circles, one in the other, that grow wider than the single one |
 | `shot`, `fan` | None: the swelling is enough |
 
-- One mesh per enemy at most, created by its first marked attack, then hidden and shown again. It is released by `showDeath` and `dispose`.
+- One mesh per enemy and kind of attack, created the first time, then hidden and shown again. They are released by `showDeath` and `dispose`.
 - One material per scene, owned by the scene. The opacity of a mark is the `visibility` of its mesh.
 - Marks are not pickable and their names start with `noproj-`, so shots and sight ignore them.
 - They are drawn after the grounds and the roads (`groundMarkAlphaIndex` in `soft-edge.ts`), and characters hide them.

@@ -13,7 +13,8 @@ export interface EnemyAppearance {
     readonly radius: number;
 }
 
-export type EnemyAttackKind = 'shot' | 'leap' | 'fan' | 'ring' | 'snipe' | 'charge';
+/** A `salvo` is several rings in a row. */
+export type EnemyAttackKind = 'shot' | 'leap' | 'fan' | 'ring' | 'salvo' | 'snipe' | 'charge';
 
 export interface EnemyAttackPresentation {
     readonly kind: EnemyAttackKind;
@@ -21,12 +22,16 @@ export interface EnemyAttackPresentation {
     readonly phase: 'windup' | 'strike' | 'recover';
     /** Part of the phase already elapsed, from 0 to 1. */
     readonly progress: number;
-    /** World angle of the attack, in radians: 0 is +z, a quarter turn +x. Meaningless for a ring. */
+    /** World angle of the attack, in radians: 0 is +z, a quarter turn +x. Meaningless for a ring and a salvo. */
     readonly direction: number;
     /** The direction no longer follows the player: the attack will go exactly there. */
     readonly isDirectionLocked: boolean;
     /** Reach of the attack from the center of the enemy, in world units: length of a dash, or range of the shots. */
     readonly length: number;
+    /** Volleys of this attack already sent; more than 1 for a salvo only. */
+    readonly volleyCount: number;
+    /** Part of the wait for the next volley already elapsed, from 0 to 1; 0 when none is left. */
+    readonly nextVolleyProgress: number;
 }
 
 /** What an enemy looks like on this frame. */

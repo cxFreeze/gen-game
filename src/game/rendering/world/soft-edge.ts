@@ -10,6 +10,7 @@ export interface WobbleWave {
  * Soft edges make grounds and roads transparent. Babylon draws transparent meshes after the opaque ones, without depth,
  * by alpha index then back to front: grounds go first, then roads in their layer order, so that they never cover
  * the transparent meshes above them, such as projectiles, which keep the default, highest alpha index.
+ * Particles have no alpha index: `drawAboveGrounds` in `effects/particle-layer.ts` puts them after all of these.
  */
 export const groundAlphaIndex = 0;
 export function roadAlphaIndex(layer: number): number {

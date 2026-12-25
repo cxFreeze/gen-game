@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem.js';
 import { GameRuntime } from '../../runtime/game-runtime';
 import { AssetManager } from '../assets/assets';
+import { drawAboveGrounds } from './particle-layer';
 
 /** Beyond this many impacts at once, a new one takes over the oldest. */
 const maxImpactCount = 16;
@@ -38,6 +39,7 @@ export class ImpactEffects {
 
     private createSystem() {
         const particles = new ParticleSystem('impact', 100, GameRuntime.scene);
+        drawAboveGrounds(particles, GameRuntime.scene);
         particles.particleTexture = AssetManager.flareSprite;
         particles.color1 = new Color4();
         particles.color2 = new Color4();
