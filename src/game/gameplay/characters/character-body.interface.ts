@@ -28,7 +28,7 @@ export interface PlayerPresentation {
     /** Seconds. */
     readonly rollDuration: number;
     readonly aimDirection: number;
-    /** The body faces the aim: the trigger is held, or was a moment ago. */
+    /** The torso and the rifle face the aim: the trigger is held, or was a moment ago. */
     readonly isAiming: boolean;
     readonly range: number;
     /** The trigger is held, even when no shot can leave. */

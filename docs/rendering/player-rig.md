@@ -35,14 +35,14 @@ The bones of a glTF skeleton copy linked `TransformNode`s, which the animations 
 
 Rotations are around the model's vertical axis, converted to the space of each bone's parent. They do not rely on the axes of the bones.
 
-- **Torso** (`Spine`, `Spine1`, `Spine2`, one third each): turns toward the aim during the aiming stance (`PlayerPresentation.isAiming`), up to 100° from the body. It only covers the time the body takes to face the aim. When a shot leaves, it takes its final angle at once.
-- **Head** (`Neck`, `Head`, one half each): always turns toward the aim, up to 70° from the body.
+- **Torso** (`Spine`, `Spine1`, `Spine2`, one third each): turns toward the aim during the aiming stance (`PlayerPresentation.isAiming`), up to 110° from the body. The limit is the angle at which gameplay makes the player walk backward (`playerConfig.backwardWalk.start`), so the rifle reaches the aim whatever the movement. It only falls short for a moment, when the aim jumps behind the body. When a shot leaves, it takes its final angle at once.
+- **Head** (`Neck`, `Head`, one half each): always turns toward the aim, up to 70° from the body, or as far as the torso during the aiming stance, so that the player looks along its rifle.
 - The angles are relative to the body. When the body turns, the rig takes the same angle off them, so the head and an aimed rifle keep their direction instead of swinging with the body.
 - **Roll**: the animation turns the whole body over, and a turn around the vertical axis would twist it. The rig lets go of its pose within 0.05 s when a roll starts, and takes it back within 0.15 s afterwards.
 
 ## Shot
 
-- The projectile starts at the muzzle. `getMuzzlePosition(direction)` turns the current muzzle around the body by the angle the torso still has to cover, so the first shot is right even before the torso is drawn aiming.
+- The projectile starts at the muzzle. `getMuzzlePosition(direction)` turns the current muzzle around the body by the angle that separates the aim from the torso as last drawn (`posedTorsoAngle`), so the first shot is right even before the torso is drawn aiming.
 - The obstacle ray stays near the ground, and first checks the space between the body and the muzzle: a player standing against a wall cannot shoot through it.
 - Recoil: the rifle moves back along its barrel and the torso tilts by 4°, then both return within 0.12 s.
 - `MuzzleFlash` (`rendering/effects/muzzle-flash.ts`) shows an octahedron at the muzzle for 0.05 s, and for one drawn frame at least.
@@ -57,7 +57,7 @@ The `Roll` animation is played once, at the speed that makes it last as long as 
 
 ## Running
 
-The speed of the `Running` animation follows the real speed of the player, slower while the trigger is held. When the body faces away from the movement by more than 100°, the animation plays backward, until the angle is below 80° again.
+The speed of the `Running` animation follows the real speed of the player, slower while the trigger is held. When the body faces away from the movement by more than 100°, the animation plays backward, until the angle is below 80° again. While aiming, the body is either on the movement or opposite to it (see [player-combat.md](../gameplay/player-combat.md)), so the animation changes direction once, halfway through the turn.
 
 ## Passing through enemies
 

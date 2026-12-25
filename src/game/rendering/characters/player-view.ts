@@ -20,7 +20,10 @@ const everyCollisionGroup = -1;
 const aimLook = { color: Color3.Black(), opacity: 0.3, diameter: 1.2 };
 /** World units per second at which the running animation plays at its own speed. */
 const runningSpeed = 90;
-/** Angle between the body and the movement beyond which the player runs backward, and below which it runs forward again. */
+/**
+ * Angle between the body and the movement beyond which the player runs backward, and below which it runs
+ * forward again. The body only crosses them while it turns round.
+ */
 const backwardAngle = { start: 100 * Math.PI / 180, end: 80 * Math.PI / 180 };
 /** Milliseconds between two changes of visibility after a hit. */
 const blinkInterval = 70;

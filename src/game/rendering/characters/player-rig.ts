@@ -13,9 +13,10 @@ import { RifleAccessories } from './rifle-accessories';
 export const torsoBones = ['mixamorig:Spine', 'mixamorig:Spine1', 'mixamorig:Spine2'];
 export const headBones = ['mixamorig:Neck', 'mixamorig:Head'];
 const handBone = 'mixamorig:RightHand';
-/** Largest rotations from the body, on each side. The torso only covers the time the body takes to face the aim. */
+/** Largest rotation of the head from the body, on each side. An aiming player also looks along its rifle, as far as the torso. */
 const maxHeadAngle = 70 * Math.PI / 180;
-const maxTorsoAngle = 100 * Math.PI / 180;
+/** At least the angle at which gameplay makes the player walk backward (`playerConfig.backwardWalk`), so that the rifle always reaches the aim. */
+const maxTorsoAngle = 110 * Math.PI / 180;
 /** Part of the remaining angle covered per second, as an exponential rate: higher is faster. */
 const torsoTurnRate = 20;
 const headTurnRate = 15;
@@ -61,6 +62,8 @@ export class PlayerRig {
     private readonly recoilOffset = Vector3.Zero();
     private readonly overlay;
     private torsoAngle = 0;
+    /** Rotation of the torso in the pose of the last frame, which is also the one of the rifle. */
+    private posedTorsoAngle = 0;
     private headAngle = 0;
     private torsoTarget = 0;
     private headTarget = 0;
@@ -88,14 +91,16 @@ export class PlayerRig {
         // and an aimed rifle keep their direction instead of swinging with it.
         const bodyTurn = MathUtils.angleDifference(this.bodyDirection, bodyDirection);
         this.bodyDirection = bodyDirection;
-        this.headAngle = clampAngle(this.headAngle - bodyTurn, maxHeadAngle);
+        // A head that has just stopped aiming can be beyond its limit: it comes back smoothly.
+        const headLimit = state.isAiming ? maxTorsoAngle : maxHeadAngle;
+        this.headAngle = clampAngle(this.headAngle - bodyTurn, Math.max(headLimit, Math.abs(this.headAngle)));
         if (state.isAiming) {
             this.torsoAngle = clampAngle(this.torsoAngle - bodyTurn, maxTorsoAngle);
         }
         const aimAngle = MathUtils.angleDifference(bodyDirection, state.aimDirection);
         this.isRolling = state.isRolling;
         this.torsoTarget = state.isAiming ? clampAngle(aimAngle, maxTorsoAngle) : 0;
-        this.headTarget = clampAngle(aimAngle, maxHeadAngle);
+        this.headTarget = clampAngle(aimAngle, headLimit);
         if (state.hasFired) {
             // The rifle already points where the shot leaves.
             this.torsoAngle = this.torsoTarget;
@@ -108,7 +113,7 @@ export class PlayerRig {
     getMuzzlePosition(direction: number): Position {
         this.playerMesh.computeWorldMatrix(true);
         const muzzle = Vector3.TransformCoordinates(muzzlePosition, this.rifle.computeWorldMatrix(true));
-        const turn = MathUtils.angleDifference(this.playerMesh.rotation.y, direction) - this.torsoAngle * this.weight;
+        const turn = MathUtils.angleDifference(this.playerMesh.rotation.y, direction) - this.posedTorsoAngle;
         const { x, z } = this.playerMesh.position;
         const offsetX = muzzle.x - x;
         const offsetZ = muzzle.z - z;
@@ -126,6 +131,7 @@ export class PlayerRig {
         const recoil = (this.recoilTime / recoilDuration) ** 2;
         const torsoAngle = this.torsoAngle * this.weight;
         const headAngle = this.headAngle * this.weight;
+        this.posedTorsoAngle = torsoAngle;
 
         if (this.weight > 0) {
             const torsoTurn = Quaternion.RotationAxis(up, torsoAngle / this.torso.length);

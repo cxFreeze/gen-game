@@ -34,8 +34,10 @@ export class Player extends Character {
     private hasMoved = false;
     private isPassing = false;
     private aimDirection = 0;
-    /** Milliseconds left of the aiming stance, in which the body faces the aim. */
+    /** Milliseconds left of the aiming stance, in which the torso and the rifle face the aim. */
     private aimHold = 0;
+    /** The aim is too far behind the movement for the torso alone. */
+    private isWalkingBackward = false;
     /** Milliseconds of invulnerability left after a hit. */
     private hitProtection = 0;
     private projectileCount = 0;
@@ -97,7 +99,7 @@ export class Player extends Character {
         this.hitProtection = Math.max(0, this.hitProtection - deltaTime);
         this.shield.update(deltaTime, this.stats.shieldCapacity);
 
-        // The stance lasts a moment after the trigger, so that the body does not swing between two shots.
+        // The stance lasts a moment after the trigger, so that the player does not swing between two shots.
         this.aimHold = commands.isFiring ? playerConfig.aimHold : Math.max(0, this.aimHold - deltaTime);
         const isAiming = this.aimHold > 0;
         // The speed only depends on the trigger: it comes back the moment it is released.
@@ -106,6 +108,7 @@ export class Player extends Character {
         const movementDirection = movement && getDirectionRotation(movement.direction);
         if (commands.rollPressed && this.roll.start(movementDirection ?? this.rotation)) {
             this.rotation = this.roll.direction;
+            this.isWalkingBackward = false;
             this.setPassingThroughEnemies(true);
         }
         const isRolling = this.roll.isActive;
@@ -117,13 +120,7 @@ export class Player extends Character {
             if (movement) {
                 this.moveBy(movement.x, movement.z);
             }
-            // Aiming, the body faces the aim and can walk backward; otherwise it faces where it goes.
-            const facesMovement = movementDirection !== null && !isAiming;
-            this.rotation = MathUtils.turnToward(
-                this.rotation,
-                facesMovement ? movementDirection : this.aimDirection,
-                (facesMovement ? playerConfig.movingTurnSpeed : playerConfig.aimTurnSpeed) * deltaTime / 1000,
-            );
+            this.turnBody(movementDirection, isAiming, deltaTime / 1000);
         }
         // A roll or a teleport can end inside an enemy: blocking the player again right away would trap it there.
         if (this.isPassing && !this.roll.isActive && !this.playerBody.isOverlappingEnemy()) {
@@ -146,6 +143,32 @@ export class Player extends Character {
             hitProtection: this.hitProtection,
             rifleAccessories: this.rifleAccessories,
         });
+    }
+
+    /** A walking body stays on the axis of its movement, and a still one faces the aim. */
+    private turnBody(movementDirection: number | null, isAiming: boolean, deltaSeconds: number) {
+        if (movementDirection !== null && !isAiming) {
+            this.isWalkingBackward = false;
+            this.rotation = MathUtils.turnToward(this.rotation, movementDirection, playerConfig.movingTurnSpeed * deltaSeconds);
+            return;
+        }
+        let bodyDirection = this.aimDirection;
+        if (movementDirection === null) {
+            this.isWalkingBackward = false;
+        }
+        else {
+            const { start, end } = playerConfig.backwardWalk;
+            const angle = Math.abs(MathUtils.angleDifference(movementDirection, this.aimDirection));
+            this.isWalkingBackward = angle > (this.isWalkingBackward ? end : start);
+            bodyDirection = this.isWalkingBackward ? movementDirection + Math.PI : movementDirection;
+        }
+        // The body turns round on the side of the aim, even when it is the longer way: the torso cannot follow the aim
+        // while the body turns its back on it.
+        const angle = MathUtils.angleDifference(this.aimDirection, this.rotation);
+        const targetAngle = MathUtils.angleDifference(this.aimDirection, bodyDirection);
+        const maxTurn = playerConfig.aimTurnSpeed * deltaSeconds;
+        const turn = Math.max(-maxTurn, Math.min(maxTurn, targetAngle - angle));
+        this.rotation = MathUtils.normalizeAngle(this.rotation + turn);
     }
 
     /** Slides along the wall of the arena. A player already outside, after a debug teleport, is free. */

@@ -96,7 +96,7 @@ test('a shot leaves in every direction at once, even behind a moving player', ()
     }
 });
 
-test('firing slows the player down and turns its body to the aim, until a moment after the trigger is released', () => {
+test('firing slows the player down and makes it walk backward from an aim behind it, until a moment after the trigger is released', () => {
     const walk = (commands, modifiers = []) => {
         const session = createSession();
         session.player.setStatModifiers(modifiers);
@@ -107,7 +107,7 @@ test('firing slows the player down and turns its body to the aim, until a moment
     const distance = walk({}).player.position.z;
     const firing = walk({ isFiring: true, aimDirection });
     assert.ok(Math.abs(firing.player.position.z / distance - playerConfig.stats.firingSpeed) < 1e-9);
-    assert.ok(Math.abs(firing.player.rotation - aimDirection) < 1e-9, 'The player walks backward, facing its aim');
+    assert.ok(Math.abs(firing.player.rotation - aimDirection) < 1e-9, 'The player walks backward');
     assert.deepEqual([firing.body.presentation.movementDirection, firing.body.presentation.isAiming], [0, true]);
 
     // The speed comes back with the first frame without the trigger; the body keeps facing the aim a moment longer.
@@ -123,6 +123,49 @@ test('firing slows the player down and turns its body to the aim, until a moment
     const harness = { stat: 'firingSpeed', add: 0.15 };
     assert.ok(Math.abs(walk({ isFiring: true }, [harness]).player.position.z / distance - 0.85) < 1e-9);
     assert.ok(Math.abs(walk({ isFiring: true }, [harness, harness, harness]).player.position.z / distance - 1) < 1e-9, 'Firing never speeds up');
+});
+
+test('an aiming player walks straight, and only turns round when its aim is too far behind', () => {
+    const { player, play } = createSession();
+    /** Angle of the body from the movement, in degrees, once it has turned. */
+    const walk = (aim, commands = { forwardPressed: true }) => {
+        play({ ...commands, isFiring: true, aimDirection: aim * degrees }, 480);
+        return Math.round(MathUtils.normalizeAngle(player.rotation) / degrees) % 360;
+    };
+    assert.deepEqual([0, 45, 90, 109].map(aim => walk(aim)), [0, 0, 0, 0], 'The body stays on the movement');
+    assert.equal(walk(111), 180, 'The aim is too far behind');
+    assert.deepEqual([109, 90, 71].map(aim => walk(aim)), [180, 180, 180], 'It does not turn back at once');
+    assert.equal(walk(69), 0);
+    assert.equal(walk(-111), 180);
+    assert.equal(walk(0, { backwardsPressed: true }), 0, 'Going back while aiming ahead keeps the body in place');
+    assert.equal(walk(90, {}), 90, 'A still body faces the aim');
+});
+
+test('the aim stays within reach of the torso while the body turns round', () => {
+    const { player, shots, play } = createSession();
+    const { start } = playerConfig.backwardWalk;
+    const checkTurn = (commands, message) => {
+        const from = player.rotation;
+        for (let elapsed = 0; elapsed < 480; elapsed += frame) {
+            play({ ...commands, isFiring: true });
+            const angle = Math.abs(MathUtils.angleDifference(player.rotation, commands.aimDirection));
+            assert.ok(angle <= start + 1e-9, `${message}: ${angle / degrees}°`);
+        }
+        assert.ok(Math.abs(MathUtils.angleDifference(from, player.rotation)) > 179 * degrees, message);
+    };
+    for (const side of [1, -1]) {
+        play({ forwardPressed: true, isFiring: true, aimDirection: side * 105 * degrees }, 480);
+        checkTurn({ forwardPressed: true, aimDirection: side * 111 * degrees }, 'To backward');
+        checkTurn({ forwardPressed: true, aimDirection: side * 69 * degrees }, 'To forward');
+        checkTurn({ backwardsPressed: true, aimDirection: side * 80 * degrees }, 'Opposite movement');
+        play({}, 1000);
+        player.rotation = 0;
+    }
+    assert.ok(shots.length > 6);
+    for (const { direction } of shots) {
+        const isOnAim = [105, 111, 69, 80].some(angle => Math.abs(Math.abs(MathUtils.angleDifference(0, direction)) - angle * degrees) < 1e-9);
+        assert.ok(isOnAim, 'Every shot follows the aim exactly');
+    }
 });
 
 test('a still body turns to the aim by the shortest way, at a limited speed, and fires at once', () => {

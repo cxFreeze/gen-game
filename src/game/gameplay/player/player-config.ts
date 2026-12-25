@@ -48,10 +48,15 @@ export const playerConfig = {
     /** Health restored by a defeated enemy, when the draw succeeds. */
     recoveryHealth: 5,
     hitRadius: 6,
-    /** Turn speeds of the body, in radians per second: toward the movement, and toward the aim. */
+    /** Turn speeds of the body, in radians per second: toward the movement, and in the aiming stance. */
     movingTurnSpeed: 8,
     aimTurnSpeed: 540 * Math.PI / 180,
-    /** After the trigger is released, the player keeps facing its aim for this long. Its speed comes back at once. */
+    /**
+     * Angle between the movement and the aim beyond which an aiming player walks backward, and below which it walks
+     * forward again. The torso can turn as far as `start`, so the rifle reaches the aim in both cases.
+     */
+    backwardWalk: { start: 110 * Math.PI / 180, end: 70 * Math.PI / 180 },
+    /** After the trigger is released, the player keeps aiming for this long. Its speed comes back at once. */
     aimHold: 400,
     roll: {
         distance: 65,

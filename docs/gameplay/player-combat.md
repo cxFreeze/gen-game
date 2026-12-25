@@ -46,8 +46,10 @@ A projectile is orange with burn, green with poison and light blue with cold. Wi
 A shot leaves in the direction of the aim, whatever the direction of the body.
 
 - **Speed**: while the trigger is held, the player walks at its `firingSpeed` (70% of its speed). The full speed comes back the moment the trigger is released.
-- **Aiming stance**: while the trigger is held, and 0.4 s after (`aimHold`), the body turns toward the aim, at 540° per second at most. The player can therefore walk backward or sideways. The 0.4 s keep the body from swinging between two shots.
-- Otherwise: a moving body turns toward the movement, a still one toward the aim.
+- **Aiming stance**: while the trigger is held, and 0.4 s after (`aimHold`), the torso and the rifle face the aim. The 0.4 s keep the player from swinging between two shots.
+- **Walking in the stance**: the body stays on the axis of the movement, so the player walks straight and aims to the side. When the aim is more than 110° away from the movement, the player turns round and walks backward; it walks forward again below 70° (`backwardWalk`). Between the two, it keeps going the way it was; it starts forward.
+- **Turning round in the stance**: 540° per second at most (`aimTurnSpeed`), so 0.33 s for a half-turn. The body always turns on the side of the aim, even when it is the longer way: the aim is then never more than 110° away from it, which the torso can cover ([player-rig.md](../rendering/player-rig.md)).
+- **Out of the stance**: a moving body turns toward the movement. A still one faces the aim, in the stance or not.
 - The roll is never slowed down.
 
 ## Roll
