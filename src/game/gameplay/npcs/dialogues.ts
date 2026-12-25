@@ -8,8 +8,8 @@ const fredLines = [
     'fred.moon', 'fred.quantum', 'fred.blackHoles', 'fred.stars', 'fred.gravity', 'fred.lard',
     'fred.universe', 'fred.parallel', 'fred.retrograde', 'fred.time', 'fred.light',
 ] as const;
-const pipLines = ['pip.brother', 'pip.night', 'pip.road', 'pip.walls', 'pip.count'] as const;
-const rustyLines = ['rusty.fields', 'rusty.winter', 'rusty.family', 'rusty.barn', 'rusty.last'] as const;
+const pipLines = ['pip.brother', 'pip.night', 'pip.road', 'pip.walls', 'pip.count', 'pip.spared'] as const;
+const rustyLines = ['rusty.spared', 'rusty.attack', 'rusty.watch', 'rusty.family', 'rusty.last'] as const;
 
 /** Identifiers only: the interface owns the texts and their pages. */
 export type DialogueId =

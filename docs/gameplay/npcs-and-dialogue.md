@@ -11,11 +11,11 @@ Code in `src/game/gameplay/npcs/`. The game chooses what is said and publishes i
 | Barnaby | Mayor | 180 | 45 | — |
 | Ozric | Wizard | −65 | 95 | `upgrades` |
 | Berta | Armorer | 60 | 105 | `armory` |
-| Fred | Astrologer | −38 | 112 | — |
+| Fred | Astrologer | −61 | 204 | — |
 | Pip | Villager | 24 | 108 | — |
 | Rusty | Villager | 160 | 120 | — |
 
-Everyone faces the plaza, except Barnaby, who faces the spot where the player starts. A test checks that nobody stands in a building, against a wall or on a road, and that no building stands just south of a villager: the camera looks north, so it would hide the villager, its name and its role.
+Everyone faces the plaza, except Barnaby, who faces the spot where the player starts. Fred stands apart from the others, to the left of the tower on screen, with his telescope on the outer side. A test checks that nobody stands in a building, against a wall or on a road, and that no building stands just south of a villager: the camera looks north, so it would hide the villager, its name and its role.
 
 ## Talking
 
@@ -31,7 +31,7 @@ Everyone faces the plaza, except Barnaby, who faces the spot where the player st
 - **Ozric**: a line, then his shop.
 - **Berta**: her offer, then her armory, where one item is free. Once it is taken, only her closing line, which also replaces the armory right after the choice.
 - **Fred**: a random line among his theories and `fred.lard`, which is one of them.
-- **Pip, Rusty**: random worries about the blobs, the missing soldiers and the land that changes. No NPC explains how to play, apart from the introduction of the mayor.
+- **Pip, Rusty**: random worries about the blobs and the missing soldiers. They fear an attack on the village, and wonder why it is spared for now. They do not talk about harvests or farm work. No NPC explains how to play, apart from the introduction of the mayor.
 - Random lines never repeat twice in a row.
 
 ## Adding a line

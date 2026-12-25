@@ -52,7 +52,7 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 `item-definitions.ts` describes each item as a list of `StatModifier`s. `Inventory` keeps the items held and gives all the modifiers to `Player.setStatModifiers`. Nothing else knows what an item does. Items last for the run and are not saved.
 
 - An item is unique: it is held or not, and never offered again once it is held.
-- An item only brings gains: no modifier takes anything from the player, and no text announces a loss.
+- An item only brings gains: no modifier takes anything from the player, and no text announces the loss of a statistic. `twin-barrel` states the damage of each of its projectiles: the damage of the player does not change, and the whole shot deals more.
 - Every item has the same chance to be drawn.
 - Names and effects refer to equipment, not to creatures or legends.
 
@@ -64,7 +64,7 @@ The rules live in `src/game/gameplay/loot/` and `src/game/gameplay/items/`, with
 | `hollow-points` | +20% critical chance |
 | `light-stock` | Speed ×1.1, roll recharged 15% faster (cooldown ÷ 1.15) |
 | `lucky-clover` | +25% crystals, chance of hearts ×1.5 |
-| `twin-barrel` | +1 projectile per shot |
+| `twin-barrel` | +1 projectile per shot, each dealing 70% of the damage (`shot.damageRatios`) |
 | `piercing-rounds` | +2 enemies pierced |
 | `ember-rounds` | 1 charge of burn per hit |
 | `venom-rounds` | 1 charge of poison per hit |

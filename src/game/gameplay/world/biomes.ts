@@ -99,7 +99,7 @@ export class Biomes {
                 { asset: 'tower', chunkPlacement: aroundPlaza(-45, 170) },
                 { asset: 'cauldron', chunkPlacement: aroundPlaza(-75, 95) },
                 { asset: 'anvil', chunkPlacement: aroundPlaza(70, 105) },
-                { asset: 'telescope', chunkPlacement: aroundPlaza(-50, 118) },
+                { asset: 'telescope', chunkPlacement: aroundPlaza(-66, 211) },
             ],
         },
         // A few houses around a small clearing, on a main road or at the end of a branch; houses that would block a road are left out.
